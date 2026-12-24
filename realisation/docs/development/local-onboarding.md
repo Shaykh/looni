@@ -10,7 +10,7 @@ Sauf mention contraire, les commandes se lancent depuis la racine du dépôt.
 Les validations qui exigent Docker ont été différées. Ce guide décrit le dépôt tel qu'il est écrit ; les points suivants **ne sont pas prouvés** :
 
 - `docker compose up -d` complet : santé de tous les services, issuer Keycloak, import du realm, extensions PostgreSQL, vhost RabbitMQ, buckets et verrouillage d'objets ;
-- le service S3 local, qui reste à choisir (ADR-002) ;
+- le service S3 local (RustFS, ADR-002) : buckets et verrouillage créés par `s3-init` ;
 - le démarrage de l'API et des workers contre les dépendances réelles (`/health/ready`) ;
 - les tests d'intégration (Testcontainers) ;
 - la construction des images et le pipeline GitHub Actions.
@@ -70,13 +70,13 @@ cp -n .env.example .env        # PowerShell : Copy-Item .env.example .env
 
 Remplacez les valeurs factices si vous le souhaitez, avant le premier démarrage (PostgreSQL, RabbitMQ et Keycloak conservent l'ancien mot de passe tant que leurs volumes existent). `.env` n'est pas suivi par Git.
 
-### Stockage S3 : état provisoire
+### Stockage S3
 
-Les images MinIO ne sont plus téléchargeables. L'ADR-002 (DAT §9.1) retient Ceph RGW en production et une implémentation S3 légère en local, **pas encore choisie** (à compléter après l'essai). Les services `minio` et `minio-init` du compose sont provisoires : `docker compose up -d` sans liste de services échoue. Démarrez les autres services en les nommant :
+L'ADR-002 (DAT §9.1) retient Ceph RGW en production et **RustFS 1.1.0** en local (repli documenté : SeaweedFS 4.59). Le service `s3` écoute sur le port 9000 et `s3-init` crée les buckets. Renseignez `S3_ACCESS_KEY` et `S3_SECRET_KEY` dans `.env` (un ancien `.env` avec `MINIO_*` doit être mis à jour), puis :
 
 ```bash
-docker compose up -d postgres rabbitmq opensearch opensearch-dashboards redis keycloak clamav mailhog sftp
-docker compose ps
+docker compose up -d
+docker compose ps -a
 ```
 
 Arrêt : `docker compose stop` ou `docker compose down` (volumes conservés). `docker compose down -v` supprime les données locales.
@@ -96,7 +96,7 @@ Tous les ports du compose sont liés à `127.0.0.1`.
 | RabbitMQ | AMQP `127.0.0.1:5672`, console <http://127.0.0.1:15672> (vhost `pnmt`) |
 | OpenSearch / Dashboards | <http://127.0.0.1:9200> / <http://127.0.0.1:5601> |
 | Valkey (service `redis`) | `127.0.0.1:6379` |
-| S3 | <http://localhost:9000> (console MinIO 9001) — provisoire, aucun service disponible |
+| S3 (RustFS) | <http://localhost:9000> |
 | ClamAV | `127.0.0.1:3310` |
 | MailHog | SMTP `127.0.0.1:1025`, console <http://127.0.0.1:8025> |
 | SFTP | `sftp -P 2222 provider-dev@127.0.0.1` |
@@ -109,7 +109,7 @@ Aucun secret n'est dans les `appsettings*.json`. Les valeurs suivantes sont à f
 |---|---|
 | `ConnectionStrings:Pnmt` | Chaîne complète, mot de passe compris (`POSTGRES_PASSWORD` du `.env`) |
 | `Pnmt:Messaging:Password` | `RABBITMQ_DEFAULT_PASS` du `.env` |
-| `Pnmt:Storage:AccessKey`, `Pnmt:Storage:SecretKey` | Identifiants S3. Obligatoires au démarrage, même sans service S3 (à compléter avec le service retenu) |
+| `Pnmt:Storage:AccessKey`, `Pnmt:Storage:SecretKey` | `S3_ACCESS_KEY` et `S3_SECRET_KEY` du `.env`. Obligatoires au démarrage |
 
 ```bash
 API=realisation/src/backend/src/Pnmt.Api
@@ -138,7 +138,7 @@ dotnet run --project realisation/src/backend/src/Pnmt.Workers
 
 Sous Git Bash : `ASPNETCORE_ENVIRONMENT=Development dotnet run --project ...`.
 
-L'API et les workers ont besoin de PostgreSQL et de RabbitMQ pour démarrer. Tant qu'aucun service S3 n'est en place, `/health/ready` de l'API devrait répondre 503 (non vérifié). Tous les endpoints protégés par une politique `POL-xxx` sont refusés (aucun endpoint métier n'existe encore).
+L'API et les workers ont besoin de PostgreSQL et de RabbitMQ pour démarrer. Sans le service S3, `/health/ready` de l'API devrait répondre 503 (non vérifié). Tous les endpoints protégés par une politique `POL-xxx` sont refusés (aucun endpoint métier n'existe encore).
 
 ## 5. Build et tests backend
 
@@ -150,14 +150,7 @@ dotnet format realisation/src/backend/Pnmt.sln --verify-no-changes
 
 ### Tests d'intégration (non encore exécutés)
 
-Ils utilisent Testcontainers (`postgres:17.12`, `rabbitmq:4.4.2-management`, plus un S3) et exigent un démon Docker accessible depuis le processus `dotnet test`. Les tests S3 exigent les trois variables suivantes, sans lesquelles ils échouent avec un message explicite :
-
-| Variable | Contenu |
-|---|---|
-| `PNMT_TEST_S3_IMAGE` | Image S3 exposant l'API en HTTP sur le port 9000 — à compléter après l'essai ADR-002 |
-| `PNMT_TEST_S3_ACCESS_KEY`, `PNMT_TEST_S3_SECRET_KEY` | Identifiants transmis à l'API |
-
-L'injection des identifiants dans le conteneur S3 reste à coder après le choix de l'image.
+Ils utilisent Testcontainers (`postgres:17.12`, `rabbitmq:4.4.2-management`, `rustfs/rustfs:1.1.0`) et exigent un démon Docker accessible depuis le processus `dotnet test`. Aucune variable n'est requise : les identifiants S3 sont générés à chaque exécution. `PNMT_TEST_S3_IMAGE` (facultative) remplace l'image S3, qui doit exposer l'API en HTTP sur le port 9000 et lire `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`.
 
 ```bash
 dotnet test realisation/src/backend/Pnmt.sln --filter "Category=Integration"
@@ -221,6 +214,5 @@ Les 12 modules du DAT existent. Un module de plus est une décision d'architectu
 | Testcontainers ne trouve pas Docker sous Windows, Docker étant dans WSL | Exposer le démon WSL ou lancer les tests d'intégration dans WSL. La solution retenue reste à décider (à compléter) |
 | L'API s'arrête : `ConnectionStrings:Pnmt is required` ou `Pnmt:Messaging:... are required` | Variable d'environnement de l'hôte non définie ou secrets absents (§4) |
 | `WORKER_PROFILE is not set` | Définir un profil connu (§4) |
-| `HealthAndErrorsTests` : `PNMT_TEST_S3_... is not set` | Voir §5 |
 
 Aucune donnée réelle en local : données fictives uniquement. Ne commitez jamais de secret.

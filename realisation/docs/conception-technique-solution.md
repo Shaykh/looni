@@ -102,9 +102,9 @@ Les applications n'appellent pas encore l'API et n'ont pas d'authentification.
 
 ## 8. Infrastructure locale
 
-`realisation/infra/local-dev/docker-compose.yml`, ports liés à `127.0.0.1` : PostgreSQL 17.12, RabbitMQ 4.4.2, OpenSearch et Dashboards 2.19.9, Valkey 8.1.13, Keycloak 26.8.4, ClamAV 1.5.5, MailHog 1.0.1, SFTP (`atmoz/sftp:alpine`, digest à épingler), plus `minio`/`minio-init` **provisoires et inutilisables** (images retirées des registres).
+`realisation/infra/local-dev/docker-compose.yml`, ports liés à `127.0.0.1` : PostgreSQL 17.12, RabbitMQ 4.4.2, OpenSearch et Dashboards 2.19.9, Valkey 8.1.13, Keycloak 26.8.4, ClamAV 1.5.5, MailHog 1.0.1, SFTP (`atmoz/sftp:alpine`, digest à épingler), plus `s3` (RustFS 1.1.0, port 9000) et `s3-init` (`amazon/aws-cli` 2.44.8, création des 10 buckets dont 2 verrouillés), non exécutés (D8).
 
-**ADR-002** : Ceph RGW en production ; en local et en tests, implémentation S3 légère avec Object Lock, **non choisie**. Le code se limite à l'API S3 standard.
+**ADR-002** : Ceph RGW en production ; en local, en tests et en recette transitoire, **RustFS 1.1.0** (repli SeaweedFS 4.59), retenu par l'essai `s3-trial` du 2026-12-24. Le code se limite à l'API S3 standard.
 
 ## 9. Intégration continue
 
@@ -120,7 +120,7 @@ Fichiers livrés par la Task 9 (confrontés à la clôture). **Aucun workflow n'
 
 Compléments livrés : `.dockerignore` ; listes blanches de licences et script de contrôle npm dans `.github/licenses/` (contrôles exécutés localement : 202 paquets NuGet et 366 npm conformes) ; sonde de santé .NET minimale `realisation/deploy/docker/healthcheck/` (les images *chiseled* n'ont ni shell ni `curl`) ; image API en variante `chiseled-extra` (ICU). Actions épinglées par SHA (tableau dans la note), permissions minimales, gitleaks par l'action officielle. CodeQL actif (C# et JavaScript/TypeScript ; dépôt public confirmé le 2026-12-24).
 
-**Limites connues** : le statut `ci` sera rouge tant que `backend-integration` n'a pas les variables `PNMT_TEST_S3_*` (essai ADR-002) ; les workflows ciblent `main` alors que la branche par défaut du dépôt distant est `master` (à décider) ; la CI cible du DAT §16 (SBOM, Trivy, signature Cosign, couverture publiée, lint Markdown des contrats) n'est pas livrée en 00 : itération 09 (durcissement) ; les projets `Pnmt.<Module>.UnitTests` du DAT §4.2 seront créés avec le premier code métier de chaque module.
+**Limites connues** : `backend-integration` ne demande plus de variable S3 : la cause du statut `ci` rouge est levée, sous réserve du passage en CI ; les workflows ciblent `main` alors que la branche par défaut du dépôt distant est `master` (à décider) ; la CI cible du DAT §16 (SBOM, Trivy, signature Cosign, couverture publiée, lint Markdown des contrats) n'est pas livrée en 00 : itération 09 (durcissement) ; les projets `Pnmt.<Module>.UnitTests` du DAT §4.2 seront créés avec le premier code métier de chaque module.
 
 ## 10. Décisions
 
@@ -132,7 +132,7 @@ Compléments livrés : `.dockerignore` ; listes blanches de licences et script d
 | D4 | Majeures fixées par le plan, versions exactes consignées dans la note | Appliquée |
 | D5 | Image worker minimale ; outils OCR/PDF à l'itération 02 | Dockerfile livré (runtime .NET seul), image non construite |
 | D6 | Bibliothèques sous licence libre (Guide C4) ; MediatR, MassTransit ≥ 9, FluentAssertions ≥ 8 interdits | Vérifiée pour NuGet et npm |
-| D7 | Stockage objet : ADR-002 | S3 de développement à choisir |
+| D7 | Stockage objet : ADR-002 | RustFS 1.1.0 retenu (repli SeaweedFS 4.59) ; fixture et compose à prouver |
 | D8 | Validations Docker différées ; aucune n'est réputée passée sans exécution | En cours (§12) |
 
 ### Versions et écarts arbitrés
@@ -156,7 +156,7 @@ Compléments livrés : `.dockerignore` ; listes blanches de licences et script d
 - Frontaux sans authentification ; pas de tests `axe` ni Playwright.
 - Aucun environnement déployé ; recette (D-1) à l'itération 01, Kubernetes et Ceph RGW à l'itération 09.
 - Outils OCR/PDF absents de l'image worker (itération 02).
-- S3 de développement non choisi ; écart de comportement possible avec Ceph RGW (test WORM à l'itération 09).
+- S3 de développement (RustFS) non éprouvé par la fixture ni par le compose ; écart de comportement possible avec Ceph RGW (test WORM à l'itération 09).
 - **D-7 ouvert** : accord du client sur l'usage de l'IA dans la réalisation à confirmer.
 - Wolverine ne découvre que les handlers de l'assembly hôte : `Discovery.IncludeAssembly` à ajouter à l'itération 01.
 - `/health/ready` ne couvre pas OpenSearch.
@@ -166,12 +166,12 @@ Compléments livrés : `.dockerignore` ; listes blanches de licences et script d
 
 | Validation | Tâche |
 |---|---|
-| Essai ADR-002, service `s3`/`s3-init`, variables `S3_ACCESS_KEY`/`S3_SECRET_KEY`, `.env.example` et README alignés | 3 |
+| Service `s3`/`s3-init` avec RustFS : montage `/data`, image sans commande explicite, image `amazon/aws-cli`, Object Lock par défaut | 3 / 12 |
 | `docker compose up -d` : services sains en moins de 3 min, issuer, buckets, Object Lock COMPLIANCE 1 jour, extensions PostgreSQL, vhost, `init.sql` | 3 |
 | Jeton du realm : `sub`, `resource_access.pnmt-api.roles`, `email`, `acr` | 3 / itération 01 |
 | Épinglage de `atmoz/sftp` par digest | 3 |
 | Santé de l'API contre les dépendances réelles et 500 `server.error` (`HealthAndErrorsTests`) | 5 |
-| Variables `PNMT_TEST_S3_*` et injection des identifiants dans le conteneur de test | 5 |
+| Fixture d'intégration sur RustFS (identifiants injectés, attente HTTP) : job `backend-integration` | 12 |
 | Construction des 4 images (démarrage, `HEALTHCHECK`, `WORKER_PROFILE=unknown` dans l'image) et `actionlint` | 9 |
 | Push de la branche, pull request et statut `ci` vert (dont gitleaks) — après accord de l'utilisateur | 9 |
 

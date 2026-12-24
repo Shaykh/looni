@@ -38,34 +38,28 @@ services:
       retries: 18
       start_period: 20s
 
-  minio:
-    # PROVISOIRE : image retiree du registre ; service remplace par s3/s3-init apres l'essai ADR-002 (DAT 9.1, README "Stockage S3 provisoire").
-    image: ${MINIO_IMAGE:-minio/minio:RELEASE.2025-09-07T16-13-09Z}
-    command: ["server", "/data", "--console-address", ":9001"]
+  s3:
+    # RustFS (ADR-002, DAT 9.1). Repli documente : SeaweedFS.
+    image: ${S3_IMAGE:-rustfs/rustfs:1.1.0}
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?}
     ports:
       - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
     volumes:
-      - minio-data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 5s
-      retries: 24
+      - s3-data:/data
 
-  minio-init:
-    image: ${MINIO_MC_IMAGE:-minio/mc:RELEASE.2025-08-13T08-35-41Z}
+  s3-init:
+    image: amazon/aws-cli:2.44.8
     depends_on:
-      minio:
-        condition: service_healthy
+      s3:
+        condition: service_started
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+      AWS_DEFAULT_REGION: us-east-1
     volumes:
-      - ./minio/init-buckets.sh:/init-buckets.sh:ro
+      - ./s3/init-buckets.sh:/init-buckets.sh:ro
     entrypoint: ["/bin/sh", "/init-buckets.sh"]
     # Tache ponctuelle : pas de healthcheck, attendu "exited (0)".
 
@@ -184,7 +178,7 @@ services:
 volumes:
   postgres-data:
   rabbitmq-data:
-  minio-data:
+  s3-data:
   opensearch-data:
   redis-data:
   clamav-data:

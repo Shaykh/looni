@@ -408,9 +408,19 @@ Accès : identifiants S3 distincts par composant (API : lecture `access`, `suppo
 
 **Décision**
 - **Production et préproduction** (infrastructure cible, à partir de l'itération 09) : Ceph RGW déployé par **Rook** sur les nœuds du pool `storage` (DAT §15), un cluster par site, réplication multisite RGW vers le site secondaire pour les buckets répliqués (tableau ci-dessus).
-- **Recette transitoire D-1** (VM Docker Compose, itérations 01 à 08, `planning/README.md`) : même implémentation S3 légère que le poste de développement ; la recette bascule sur Ceph RGW avec l'infrastructure cible (itération 09).
-- **Poste de développement et tests d'intégration** : une implémentation S3 légère prenant en charge la création de bucket avec Object Lock et l'API S3 utilisée par l'application. Elle est choisie après un court essai (Object Lock compliance, compatibilité `AWSSDK.S3`, licence libre, image maintenue, moins de 1 Go de mémoire). L'essai demande Docker ; il est réalisé dès que l'environnement Docker du poste est disponible et son résultat est consigné ici.
+- **Poste de développement, tests d'intégration et recette transitoire D-1** (VM Docker Compose, itérations 01 à 08, `planning/README.md`) : **RustFS 1.1.0** (`rustfs/rustfs:1.1.0`, Apache-2.0), retenu le 2026-12-24 à l'issue de l'essai ci-dessous ; **SeaweedFS 4.59** (Apache-2.0) est le repli documenté. La recette bascule sur Ceph RGW avec l'infrastructure cible (itération 09). Critères de l'essai : Object Lock compliance, compatibilité `AWSSDK.S3`, licence libre, image maintenue, moins de 1 Go de mémoire.
 - **Code applicatif** : uniquement l'API S3 standard via `AWSSDK.S3` (Apache 2.0) derrière `IObjectStorage` ; aucune API propriétaire d'un fournisseur. Le comportement WORM des buckets `masters` et `masters-tiff` est vérifié par un test sur Ceph RGW en préproduction (itération 09) ; la réplication multisite RGW est mise en place et testée à l'itération 07 (sur une instance Ceph de test si l'infrastructure cible n'est pas encore disponible) puis sur l'infrastructure cible à l'itération 09.
+
+**Résultat de l'essai** (workflow `s3-trial`, 2026-12-24)
+
+| Candidat | 1 Bucket | 2 Objets | 3 Bucket verrouillé | 4 Configuration | 5 WORM | Mémoire | Démarrage |
+|---|---|---|---|---|---|---|---|
+| SeaweedFS 4.59 | PASS | PASS | PASS | PASS | PASS | 358,8 Mio | 10 739 ms |
+| RustFS 1.1.0 | PASS | PASS | PASS | PASS | PASS | 84,7 Mio | 5 398 ms |
+| Versity S3 Gateway v1.12.0 | injoignable | injoignable | injoignable | injoignable | injoignable | n/d | n/d |
+| Zenko CloudServer 9.7.2 | PASS | FAIL | PASS | PASS | FAIL | 695,2 Mio | 10 120 ms |
+
+Versity et CloudServer ne sont pas diagnostiqués plus avant (deux candidats conformes). L'essai ne couvre ni la réplication, ni le comportement après redémarrage, ni les objets de plus de 20 Mio. RustFS est un projet jeune : en cas de défaut bloquant, repli sur SeaweedFS ; le workflow `s3-trial` permet de rejouer l'essai à chaque montée de version.
 
 **Conséquences** : pool `storage` dimensionné pour Ceph (disques dédiés, 3 nœuds minimum par site) ; compétence Ceph à prévoir dans l'équipe d'exploitation (R12) ; un écart de comportement entre l'implémentation de développement et Ceph RGW est possible, d'où le test WORM sur Ceph avant la mise en production.
 
@@ -692,4 +702,4 @@ Web : voir `PNMT-CI-Guide-Conception-Technique.md` partie Web.
 | R9 | Complexité du modèle à 8 types documentaires dès la V1 | Moyenne | Délai | Tronc commun Dublin Core, schémas JSON par type, priorisation des types dans le planning |
 | R10 | Couplage Workflow / Catalog (propriété du statut) | Moyenne | Bugs de cohérence | Décision en phase 3 (fusion possible), tests d'intégration du cycle de vie |
 | R11 | Qualité d'extraction insuffisante en V1 ou hallucinations lors d'un passage à l'IA (ADR-001) | Moyenne | Recherche dégradée, corpus de similitudes pollué | Extractions versionnées et réversibles, contrôle anti-hallucination, critères de passage mesurés, maîtres conservés pour retraitement |
-| R12 | Exploitation de Ceph (compétence rare, opérations disques) (ADR-002) | Moyenne | Incident de stockage, perte de disponibilité | Rook, procédures d'exploitation et de restauration testées (itération 09), formation de l'équipe d'exploitation, support communautaire ou commercial à prévoir |
+| R12 | Exploitation de Ceph (compétence rare, opérations disques) (ADR-002) ; maturité du S3 de développement et de recette transitoire (RustFS, projet jeune) | Moyenne | Incident de stockage, perte de disponibilité | Rook, procédures d'exploitation et de restauration testées (itération 09), formation de l'équipe d'exploitation, support communautaire ou commercial à prévoir ; repli SeaweedFS pour le développement et la recette transitoire, essai `s3-trial` rejoué à chaque montée de version |

@@ -206,7 +206,7 @@ Run:
 ```
 cd realisation/infra/local-dev && cp -n .env.example .env && docker compose up -d && docker compose ps --format "table {{.Service}}\t{{.Status}}"
 ```
-Expected: tous les services `healthy` (ou `exited (0)` pour `s3-init`) en moins de 3 minutes ; `curl -s http://127.0.0.1:8081/realms/pnmt/.well-known/openid-configuration` renvoie un JSON contenant `"issuer"` ; `docker compose run --rm s3-init aws --endpoint-url http://s3:9000 s3api list-buckets` liste les 10 buckets et `s3api get-object-lock-configuration --bucket masters` (et `masters-tiff`) renvoie `ObjectLockEnabled: Enabled` avec une règle par défaut `Mode: COMPLIANCE`, `Days: 1`.
+Expected: tous les services `healthy` (ou `exited (0)` pour `s3-init`) en moins de 3 minutes ; `curl -s http://127.0.0.1:8081/realms/pnmt/.well-known/openid-configuration` renvoie un JSON contenant `"issuer"` ; `docker compose run --rm --entrypoint aws s3-init --endpoint-url http://s3:9000 s3api list-buckets` liste les 10 buckets et `docker compose run --rm --entrypoint aws s3-init --endpoint-url http://s3:9000 s3api get-object-lock-configuration --bucket masters` (et `masters-tiff`) renvoie `ObjectLockEnabled: Enabled` avec une règle par défaut `Mode: COMPLIANCE`, `Days: 1`.
 
 > **Point d'arrêt — groupe 1 (tâches 1 à 3)**
 
@@ -609,6 +609,55 @@ Déclencheurs `workflow_dispatch` et `pull_request` limité aux chemins de l'ess
 - [x] **Step 4: Vérifier localement (sans Docker)**
 
 `dotnet build realisation/tools/s3-trial -c Release` sans avertissement ; validation YAML du workflow ; exécution de `S3Trial` contre un endpoint injoignable → message clair et code non nul. L'exécution réelle du workflow est lancée par l'utilisateur sur GitHub (onglet Actions) ; son rapport est versé dans la note et l'ADR-002.
+
+### Task 12: Adopter RustFS, résultat de l'essai ADR-002
+
+**Résultat de l'essai (workflow `s3-trial`, 2026-12-24)** :
+
+| Candidat | 1 | 2 | 3 | 4 | 5 WORM | Mémoire | Démarrage |
+|---|---|---|---|---|---|---|---|
+| SeaweedFS 4.59 | PASS | PASS | PASS | PASS | PASS | 358,8 Mio | 10 739 ms |
+| RustFS 1.1.0 | PASS | PASS | PASS | PASS | PASS | 84,7 Mio | 5 398 ms |
+| Versity S3 Gateway v1.12.0 | injoignable | injoignable | injoignable | injoignable | injoignable | n/d | n/d |
+| Zenko CloudServer 9.7.2 | PASS | FAIL | PASS | PASS | FAIL | 695,2 Mio | 10 120 ms |
+
+**Décision de l'utilisateur (2026-12-24)** : **RustFS 1.1.0** (`rustfs/rustfs:1.1.0`, Apache-2.0) pour le développement, les tests et la recette transitoire D-1 ; **SeaweedFS 4.59** est le repli documenté. La production et la préproduction restent sur Ceph RGW (ADR-002 inchangé sur ce point). Versity et CloudServer ne sont pas diagnostiqués plus avant (deux candidats conformes).
+
+**Files:**
+- Modify: `realisation/src/backend/tests/Pnmt.IntegrationTests/Fixtures/PlatformContainersFixture.cs`
+- Modify: `realisation/infra/local-dev/docker-compose.yml`, `realisation/infra/local-dev/.env.example`, `realisation/infra/local-dev/README.md`
+- Create: `realisation/infra/local-dev/s3/init-buckets.sh` ; Delete: `realisation/infra/local-dev/minio/init-buckets.sh`
+- Modify (si elles visent MinIO) : `realisation/src/backend/src/Pnmt.Api/appsettings.Development.json`, `realisation/src/backend/src/Pnmt.Workers/appsettings.Development.json`
+- Modify: `PNMT-CI-Architecture-Technique.md` (§9.1 ADR-002, risque R12), `realisation/docs/conception-technique-solution.md`, `realisation/docs/development/local-onboarding.md`, `realisation/docs/implementation-notes/iteration-00.md`, `CLAUDE.md` (ligne `Category=Integration`)
+
+- [x] **Step 1: Fixture d'intégration sur RustFS**
+
+- Image : constante `rustfs/rustfs:1.1.0`, surchargeable par `PNMT_TEST_S3_IMAGE` (facultative désormais).
+- Identifiants : générés à chaque exécution (valeurs aléatoires, jamais commitées), injectés dans le conteneur par `WithEnvironment("RUSTFS_ACCESS_KEY", …)` / `WithEnvironment("RUSTFS_SECRET_KEY", …)` et transmis à l'API (`Pnmt:Storage:AccessKey`/`SecretKey`). `PNMT_TEST_S3_ACCESS_KEY` et `PNMT_TEST_S3_SECRET_KEY` sont supprimées : plus aucune variable n'est requise, `ci.yml` reste inchangé.
+- Attente : réponse HTTP sur le port 9000 (tout code de statut, une requête non signée recevant un refus une fois le serveur prêt), et non la simple ouverture du port TCP.
+- Si `S3HealthCheck` exige des buckets, la fixture les crée avant de démarrer l'API ; sinon rien.
+- Commentaire XML de la classe mis à jour (ADR-002 tranché).
+
+- [x] **Step 2: Compose local**
+
+- Services `minio` et `minio-init` remplacés par `s3` (image `${S3_IMAGE:-rustfs/rustfs:1.1.0}`, `RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY` lus dans `.env` via `${S3_ACCESS_KEY:?}`/`${S3_SECRET_KEY:?}`, volume nommé `s3-data` monté sur `/data`, port 9000 lié à `127.0.0.1`) et `s3-init`.
+- `s3-init` : image `amazon/aws-cli` épinglée sur un tag de version (Apache-2.0 ; épinglage par digest différé avec les autres images, D8), script `s3/init-buckets.sh` idempotent : attente d'un `aws s3api list-buckets` réussi (boucle bornée), création des buckets standard du DAT §9 (`quarantine deliveries masters-staging access text thumbs supporting exports`), création de `masters` et `masters-tiff` avec `--object-lock-enabled-for-bucket` puis rétention par défaut `COMPLIANCE` d'un jour (`put-object-lock-configuration`), contrôle par `get-object-lock-configuration` (échec si un bucket préexistant n'est pas verrouillé).
+- `.env.example` : `MINIO_*` remplacées par `S3_ACCESS_KEY`/`S3_SECRET_KEY` (valeurs factices) ; endpoints de dev des `appsettings.Development.json` alignés sur `http://localhost:9000` si nécessaire.
+- Le montage `/data` et le comportement de l'image sans commande explicite sont des hypothèses (l'essai a lancé l'image sans volume) : à valider avec l'infra locale (D8), à consigner.
+
+- [x] **Step 3: Documentation**
+
+ADR-002 (DAT §9.1) : résultat de l'essai (tableau ci-dessus), choix RustFS, repli SeaweedFS, risque R12 mis à jour (projet jeune : repli SeaweedFS ; le workflow `s3-trial` permet de rejouer l'essai à chaque montée de version). Note de réalisation (sections Task 11 résultat et Task 12), `conception-technique-solution.md` (limites : `ci` rouge levé sous réserve du passage CI), onboarding §5 (plus de variable requise), `infra/local-dev/README.md`, `CLAUDE.md` (variables `PNMT_TEST_S3_*` retirées de la ligne d'intégration, qui reste « non exécutée localement (D8) »).
+
+- [x] **Step 4: Vérifier**
+
+Run:
+```
+dotnet build  realisation/src/backend/Pnmt.sln -c Release
+dotnet format realisation/src/backend/Pnmt.sln --verify-no-changes
+dotnet test   realisation/src/backend/Pnmt.sln --filter "Category!=Integration"
+```
+Expected: 0 avertissement, tests verts. `docker compose config` si Docker disponible, sinon lecture YAML ; `bash -n` / `sh -n` sur `init-buckets.sh`. Les tests d'intégration et le compose sont prouvés par la CI (`backend-integration`) et, pour le compose, à l'infra locale (D8).
 
 ## Dependances
 

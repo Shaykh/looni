@@ -2,7 +2,9 @@
 
 Dépendances de développement (Docker Compose, projet `pnmt`). **Usage local uniquement** : OpenSearch sans sécurité, Keycloak en `start-dev`, mots de passe factices.
 
-> **Stockage S3 provisoire** : les images `minio/minio` et `minio/mc` ne sont plus téléchargeables. Décision prise (ADR-002, DAT §9.1) : Ceph RGW en production, implémentation S3 légère en local, choisie après un court essai. Les services `minio` et `minio-init` de ce fichier sont provisoires et seront remplacés par `s3` et `s3-init` (variables `S3_ACCESS_KEY`, `S3_SECRET_KEY`). D'ici là, démarrer les autres services en les nommant (voir ci-dessous).
+> **Stockage S3** : RustFS 1.1.0 (`rustfs/rustfs:1.1.0`, Apache-2.0), retenu par l'essai ADR-002 (DAT §9.1) ; repli documenté : SeaweedFS 4.59. La production reste sur Ceph RGW. L'image se surcharge par `S3_IMAGE` (elle doit lire `RUSTFS_ACCESS_KEY` et `RUSTFS_SECRET_KEY` : un repli SeaweedFS demande d'adapter le service). Ce compose n'a pas encore été exécuté avec RustFS (D8).
+>
+> Un `.env` créé avant ce changement doit remplacer `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` par `S3_ACCESS_KEY` / `S3_SECRET_KEY`. Les anciens conteneurs MinIO se suppriment avec `docker compose up -d --remove-orphans`.
 
 ## Démarrage
 
@@ -10,12 +12,6 @@ Dépendances de développement (Docker Compose, projet `pnmt`). **Usage local un
 cp -n .env.example .env
 docker compose up -d
 docker compose ps --format "table {{.Service}}\t{{.Status}}"
-```
-
-Sans MinIO :
-
-```bash
-docker compose up -d postgres rabbitmq opensearch opensearch-dashboards redis keycloak clamav mailhog sftp
 ```
 
 Sous Windows sans Docker Desktop (Docker dans WSL2), depuis PowerShell, dans ce dossier :
@@ -34,7 +30,7 @@ Tous les ports sont liés à `127.0.0.1`. Identifiants dans `.env`.
 |---|---|---|
 | PostgreSQL (`pnmt`, `keycloak`) | `127.0.0.1:5432` | `postgres` / `POSTGRES_PASSWORD` |
 | RabbitMQ (vhost `pnmt`) | AMQP `127.0.0.1:5672`, console <http://127.0.0.1:15672> | `RABBITMQ_DEFAULT_USER` / `RABBITMQ_DEFAULT_PASS` |
-| MinIO | S3 <http://127.0.0.1:9000>, console <http://127.0.0.1:9001> | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` |
+| S3 (RustFS, service `s3`) | <http://127.0.0.1:9000> | `S3_ACCESS_KEY` / `S3_SECRET_KEY` |
 | OpenSearch | <http://127.0.0.1:9200> | aucun |
 | OpenSearch Dashboards | <http://127.0.0.1:5601> | aucun |
 | Valkey (`redis`) | `127.0.0.1:6379` | aucun |
@@ -43,7 +39,7 @@ Tous les ports sont liés à `127.0.0.1`. Identifiants dans `.env`.
 | MailHog | SMTP `127.0.0.1:1025`, console <http://127.0.0.1:8025> | aucun |
 | SFTP | `sftp -P 2222 provider-dev@127.0.0.1`, dossier `deliveries` | `provider-dev` / `SFTP_DEV_PASSWORD` (sans `:`) |
 
-Buckets créés par `minio-init` : `quarantine`, `deliveries`, `masters-staging`, `masters` et `masters-tiff` (verrouillage d'objets), `access`, `text`, `thumbs`, `supporting`, `exports`. Liste : `docker compose exec minio sh -c 'mc alias set local http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" && mc ls local'`.
+Buckets créés par `s3-init` (`s3/init-buckets.sh`, idempotent) : `quarantine`, `deliveries`, `masters-staging`, `masters` et `masters-tiff` (verrouillage d'objets, rétention par défaut `COMPLIANCE` d'un jour), `access`, `text`, `thumbs`, `supporting`, `exports`. Liste : `docker compose run --rm --entrypoint aws s3-init --endpoint-url http://s3:9000 s3api list-buckets` ; verrouillage : `docker compose run --rm --entrypoint aws s3-init --endpoint-url http://s3:9000 s3api get-object-lock-configuration --bucket masters` (idem `masters-tiff`). Le service `s3` n'a pas de healthcheck : `s3-init` attend lui-même sa disponibilité et doit finir en `exited (0)` (`docker compose logs s3-init`).
 
 ## Arrêt et remise à zéro
 

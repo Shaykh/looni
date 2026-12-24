@@ -504,6 +504,50 @@ Essai ADR-002 préparé le 2026-12-24 (Steps 1 à 4). **L'essai n'a pas été ex
 
 **Arbitrage de l'orchestrateur (Task 11)** : ajout d'un déclencheur `pull_request` filtré sur `.github/workflows/s3-trial.yml` et `realisation/tools/s3-trial/**`, pour que l'essai tourne dès le push sur la branche de la PR (sinon il faudrait fusionner sur `main` avant de pouvoir le lancer) ; `actions/download-artifact` ajouté (job d'agrégation) et `timeout-minutes: 15` acceptés.
 
+## Avancement Task 11 : résultat de l'essai
+
+Workflow `s3-trial` exécuté en CI le 2026-12-24 (rapport transmis par l'utilisateur) ; la mention « essai non exécuté » ci-dessus est antérieure.
+
+| Candidat | 1 Bucket | 2 Objets | 3 Bucket verrouillé | 4 Configuration | 5 WORM | Mémoire | Démarrage |
+|---|---|---|---|---|---|---|---|
+| SeaweedFS 4.59 | PASS | PASS | PASS | PASS | PASS | 358,8 Mio | 10 739 ms |
+| RustFS 1.1.0 | PASS | PASS | PASS | PASS | PASS | 84,7 Mio | 5 398 ms |
+| Versity S3 Gateway v1.12.0 | injoignable | injoignable | injoignable | injoignable | injoignable | n/d | n/d |
+| Zenko CloudServer 9.7.2 | PASS | FAIL | PASS | PASS | FAIL | 695,2 Mio | 10 120 ms |
+
+Cause rapportée pour Versity : « S3Trial non execute » (non diagnostiquée). **Décision de l'utilisateur** : RustFS 1.1.0 ; repli SeaweedFS 4.59.
+
+## Avancement Task 12
+
+Adoption de RustFS, le 2026-12-24.
+
+### Livré
+
+- `PlatformContainersFixture` : image `rustfs/rustfs:1.1.0` (surchargeable par `PNMT_TEST_S3_IMAGE`, facultative), identifiants aléatoires par exécution (`RandomNumberGenerator`) injectés dans le conteneur et transmis à l'API, attente d'une réponse HTTP (tout statut) sur le port 9000. `PNMT_TEST_S3_ACCESS_KEY` et `PNMT_TEST_S3_SECRET_KEY` supprimées ; `ci.yml` inchangé. `S3HealthCheck` ne fait qu'un `ListBuckets` : aucun bucket créé par la fixture.
+- Compose : `minio`/`minio-init` remplacés par `s3`/`s3-init`, volume `s3-data`, `s3/init-buckets.sh` (remplace `minio/init-buckets.sh`), `.env.example` en `S3_ACCESS_KEY`/`S3_SECRET_KEY`, README.
+- Documents : DAT §9.1 (ADR-002) et R12, document « tel que réalisé », onboarding ; `CLAUDE.md` (ligne `Category=Integration`, modifiée par l'orchestrateur).
+- `amazon/aws-cli:2.44.8` : dernier tag de version publié sur Docker Hub au 2026-12-24 (majeure 2, non fixée par le plan).
+- `appsettings.Development.json` : inchangés, ils visent déjà `http://localhost:9000`.
+
+### Écarts et choix
+
+- **`CLAUDE.md`** (Step 3) : l'implémenteur ne modifie pas ce fichier sur consigne d'un agent ; la ligne `Category=Integration` a été mise à jour par l'orchestrateur (« non encore exécuté localement (D8) : Docker ; S3 = RustFS (ADR-002), aucune variable requise »), à relire par l'utilisateur avant commit.
+- `s3` n'a pas de healthcheck (non prévu par le plan, outils de l'image non vérifiés) : `s3-init` dépend de `service_started` et attend par `list-buckets` (30 essais, 2 s entre deux). Le critère d'acceptation « tous sains » ne peut pas être constaté pour ce service.
+- Le contrôle de verrouillage vérifie `ObjectLockEnabled=Enabled` et le mode `COMPLIANCE`, sans `grep`.
+- Revue 1 (`iteration-00-t12-revue-1.md`, verdict Conforme, 4 mineurs) corrigée par l'orchestrateur : REV-00-409 note alignée sur la modification de `CLAUDE.md` ; REV-00-410 commandes `--entrypoint aws` (plan Task 3, README) ; REV-00-411 ADR-002 : recette D-1 décrite en une seule puce ; REV-00-412 `timeout-minutes: 30` sur le job `backend-integration` (borne l'attente sans réponse ; préféré à un délai propre à la stratégie d'attente Testcontainers).
+- Critère et tableaux historiques de la note (« Etat constate », « Limites restantes », « Validations restant à jouer ») non réécrits : ce qui concerne MinIO et les variables `PNMT_TEST_S3_*` y est remplacé par la présente section.
+
+### Hypothèses à valider (D8 / CI)
+
+- RustFS persiste ses données dans `/data` et démarre sans commande explicite (l'essai l'a lancé sans volume) ; droits d'écriture de l'utilisateur de l'image sur le volume nommé.
+- `amazon/aws-cli:2.44.8` fournit `/bin/sh` et exécute le script ; la surcharge d'`entrypoint` suffit.
+- `put-object-lock-configuration` et `get-object-lock-configuration` se comportent sur RustFS comme à l'essai (mené avec `AWSSDK.S3`, non avec l'AWS CLI) ; un bucket préexistant sans verrouillage fait échouer le script.
+- L'attente HTTP de Testcontainers suffit : RustFS accepte les requêtes signées dès sa première réponse.
+
+### Vérifications
+
+Poste Windows, sans Docker : `dotnet build -c Release` 0 avertissement, 0 erreur ; `dotnet format --verify-no-changes` sans écart ; `dotnet test --filter "Category!=Integration"` 244 tests réussis (SharedKernel 5, Integration 28, Architecture 190, Contract 21) ; `sh -n s3/init-buckets.sh` sans erreur ; compose lu par PyYAML (`docker compose config` non joué). **Non exécutés** : tests d'intégration (preuve attendue du job `backend-integration`), compose et `init-buckets.sh` (D8).
+
 ## Corrections d'alignement post-revue
 
 ### Groupe 4 — revue 1 (`iteration-00-g4-revue-1.md`)

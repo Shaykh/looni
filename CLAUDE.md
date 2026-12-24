@@ -32,7 +32,7 @@ docker compose -f realisation/infra/local-dev/docker-compose.yml up -d
 dotnet build  realisation/src/backend/Pnmt.sln -c Release          # 0 avertissement exigé
 dotnet format realisation/src/backend/Pnmt.sln --verify-no-changes
 dotnet test   realisation/src/backend/Pnmt.sln --filter "Category!=Integration"
-dotnet test   realisation/src/backend/Pnmt.sln --filter "Category=Integration"   # NON ENCORE EXÉCUTÉ (D8) : Docker + PNMT_TEST_S3_* (ADR-002)
+dotnet test   realisation/src/backend/Pnmt.sln --filter "Category=Integration"   # NON ENCORE EXÉCUTÉ localement (D8) : Docker ; S3 = RustFS (ADR-002), aucune variable requise
 # web (pnpm 10 requis : `npm i -g pnpm@10` ; via corepack, pnpm -C depuis la racine prend une autre version)
 pnpm -C realisation/src/web install --frozen-lockfile
 pnpm -C realisation/src/web gen:api        # schema.d.ts versionné, doit rester identique
