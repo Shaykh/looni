@@ -61,7 +61,7 @@ Bibliothèque numérique nationale, préservation durable, accès facilité, dif
 | C5 | Détection de similitudes et IA en **V2** ; la V1 prépare le socle (texte extrait, index, file de traitements) |
 | C6 | Hébergement souverain en Côte d'Ivoire, stack open source |
 | C7 | Identité centralisée Keycloak, MFA pour les rôles sensibles |
-| C8 | Documents en français, code en anglais, CI GitLab |
+| C8 | Documents en français, code en anglais, dépôt GitHub et CI GitHub Actions (décision du 2026-12-24, remplace GitLab) |
 
 ### 1.5 Hors périmètre V1
 
@@ -416,7 +416,7 @@ L'état **Rejeté** est ajouté aux 6 états du cahier (VAL-006 impose un rejet 
 | Cache | Redis (ou Valkey) | — | Standard |
 | Observabilité | OpenTelemetry, Prometheus, Grafana, Loki, Alertmanager | — | Stack libre standard |
 | Conteneurs | Docker, Kubernetes (voir §14) | — | — |
-| CI/CD | GitLab CI, registre GitLab | — | Décision C8 |
+| CI/CD | GitHub Actions, registre GitHub Container Registry (GHCR) | GitLab CI | Décision C8 |
 
 **Communication** : synchrone HTTP/JSON entre clients et API ; asynchrone par RabbitMQ entre API et workers ; appels internes aux modules par interfaces en mémoire.
 
@@ -531,7 +531,7 @@ Environnements : développement (local Docker Compose), intégration, recette, p
 
 ### 14.4 Livraison
 
-GitLab CI : build, tests (unitaires, architecture, intégration avec conteneurs, contrats), analyse de sécurité, images signées, déploiement par environnement (manifestes Helm ou Kustomize), migrations de base automatisées et réversibles, smoke tests post-déploiement. Sauvegarde/restauration **testée** à chaque trimestre (QUA-012, REC-012).
+GitHub Actions : build, tests (unitaires, architecture, intégration avec conteneurs, contrats), analyse de sécurité, images signées, déploiement par environnement (manifestes Helm ou Kustomize), migrations de base automatisées et réversibles, smoke tests post-déploiement. Sauvegarde/restauration **testée** à chaque trimestre (QUA-012, REC-012).
 
 ---
 

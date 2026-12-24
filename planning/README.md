@@ -1,6 +1,6 @@
 # PNMT-CI — Planning par itérations
 
-> Version 0.1 · 2026-12-24 · Statut : **découpage à valider (Gate 4)**
+> Version 0.1 · 2026-12-24 · Statut : **découpage validé ; plan de l'itération 00 à valider**
 
 ## 1. Rôle du dossier
 
@@ -52,7 +52,7 @@ Taille indicative : S ≈ 2 semaines, M ≈ 3 semaines, L ≈ 4 semaines pour un
 
 | NN | Sujet | Objectif | US / exigences | Dépendances | Taille | Statut |
 |---|---|---|---|---|---|---|
-| 00 | **Socle technique** | Arborescence `realisation/`, solution .NET compilable avec les 12 modules vides et les building blocks (SharedKernel, Outbox Wolverine, OpenTelemetry, problem+json), monorepo web (portail + back-office + client généré), infra locale Docker Compose, harnais de tests (architecture, intégration Testcontainers, couverture du contrat), CI GitLab minimale, sous-agents, onboarding | — (socle) | Phase 3 validée ; accès GitLab ASI | M | À planifier |
+| 00 | **Socle technique** | Arborescence `realisation/`, solution .NET compilable avec les 12 modules vides et les building blocks (SharedKernel, Outbox Wolverine, OpenTelemetry, problem+json), monorepo web (portail + back-office + client généré), infra locale Docker Compose, harnais de tests (architecture, intégration Testcontainers, couverture du contrat), CI GitHub Actions minimale, sous-agents, onboarding | — (socle) | Phase 3 validée ; dépôt GitHub créé | M | Plan rédigé — à valider |
 | 01 | **Référentiel et identité** | Arbre organisationnel, disciplines, Keycloak (realm, MFA conditionnelle), comptes, rôles avec portée, inscription, affiliations, registre des politiques et garde de portée, journal d'audit (écriture), écrans back-office correspondants ; environnement de recette | US-001 à US-017 ; POL-001 à 008, POL-034 ; REC-001 | 00 ; environnement de recette (D-1) | L | À planifier |
 | 02 | **Dépôt, catalogage et ingestion** | Assistant de dépôt (8 types, schémas JSON), fichiers et annexes, chaîne d'ingestion (quarantaine, ClamAV, empreintes, OCRmyPDF/Tesseract, PDF/A, veraPDF, miniatures) avec format d'extraction normalisé (ADR-001), complétude, doublons, historique, politique de diffusion par défaut | US-020 à US-027, US-036, US-040, US-041 ; REC-002 | 01 | L | À planifier |
 | 03 | **Circuit de validation et droits de diffusion** | Workflow (soumission, avis encadrant, multi-niveaux, correction, rejet), décision d'accès, politiques de diffusion, autorisations, licences, embargo et levée automatique, invitations, scellement des maîtres, notifications courriel du circuit | US-028 à US-035, US-037, US-045 à US-050, US-101, US-102 ; REC-007 | 02 | L | À planifier |
@@ -112,4 +112,5 @@ Les itérations 04 et 05 peuvent être menées en parallèle par deux binômes a
 | Date | Événement |
 |---|---|
 | 2026-12-24 | Phases 0 à 3 validées (cadrage, architecture, documentation technique, spécifications fonctionnelles) |
-| 2026-12-24 | Découpage en itérations proposé — **à valider** |
+| 2026-12-24 | Découpage en itérations validé (Gate 4) ; commit `f1df48a` |
+| 2026-12-24 | Plan de l'itération 00 rédigé — **à valider** |

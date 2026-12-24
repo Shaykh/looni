@@ -12,7 +12,7 @@ Plateforme Nationale des Mémoires et Thèses de Côte d'Ivoire. Méthode : skil
 
 ## Stack
 
-.NET 10 (monolithe modulaire, Minimal APIs, EF Core/PostgreSQL, Wolverine + RabbitMQ, Outbox), Next.js (portail) + React/Vite (back-office) en monorepo pnpm, OpenSearch, MinIO (S3), Keycloak, OCRmyPDF/Tesseract (substituable hybride ou IA, ADR-001 du DAT), Kubernetes, GitLab CI.
+.NET 10 (monolithe modulaire, Minimal APIs, EF Core/PostgreSQL, Wolverine + RabbitMQ, Outbox), Next.js (portail) + React/Vite (back-office) en monorepo pnpm, OpenSearch, MinIO (S3), Keycloak, OCRmyPDF/Tesseract (substituable hybride ou IA, ADR-001 du DAT), Kubernetes, dépôt GitHub et CI GitHub Actions.
 
 ## Conventions essentielles
 

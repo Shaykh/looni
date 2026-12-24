@@ -7,7 +7,7 @@
 
 - **Partie A — Backend (.NET)** : [A1 Organisation](#a1-organisation) · [A2 Nommage](#a2-nommage) · [A3 Domaine](#a3-domaine) · [A4 Cas d'usage](#a4-cas-dusage) · [A5 Persistance](#a5-persistance) · [A6 API](#a6-api) · [A7 Erreurs](#a7-erreurs-et-codes-stables) · [A8 Autorisation](#a8-autorisation) · [A9 Événements](#a9-événements-et-outbox) · [A10 Fichiers](#a10-fichiers) · [A11 Résilience](#a11-résilience) · [A12 Observabilité](#a12-observabilité) · [A13 Configuration](#a13-configuration-et-secrets) · [A14 Tests](#a14-tests)
 - **Partie B — Web** : [B1 Organisation](#b1-organisation) · [B2 Client API](#b2-client-api-et-état-serveur) · [B3 Authentification](#b3-authentification) · [B4 Composants et formulaires](#b4-composants-et-formulaires) · [B5 Portail public](#b5-portail-public) · [B6 Accessibilité et i18n](#b6-accessibilité-et-internationalisation) · [B7 Tests](#b7-tests)
-- **Partie C — Transverse** : [C1 Langue](#c1-langue) · [C2 Git](#c2-git) · [C3 Contrats](#c3-contrats-et-précédence) · [C4 Dépendances](#c4-dépendances) · [C5 Checklist de merge request](#c5-checklist-de-merge-request)
+- **Partie C — Transverse** : [C1 Langue](#c1-langue) · [C2 Git](#c2-git) · [C3 Contrats](#c3-contrats-et-précédence) · [C4 Dépendances](#c4-dépendances) · [C5 Checklist de pull request](#c5-checklist-de-pull-request)
 
 ---
 
@@ -414,7 +414,7 @@ Documents et messages utilisateurs en français (avec accents) ; code, identifia
 
 ## C2. Git
 
-- Branche principale `main` protégée ; branches `iteration-NN/<sujet>` ou `feature/<sujet>` ; merge requests obligatoires avec CI verte et relecture.
+- Dépôt **GitHub** ; branche principale `main` protégée (règles de protection : pull request obligatoire, statuts `ci` requis, relecture approuvée, historique linéaire) ; branches `iteration-NN/<sujet>` ou `feature/<sujet>` ; pull requests avec CI GitHub Actions verte et relecture.
 - Commits : `Iteration NN : <sujet> (taches x a y)` pour les lots d'itération ; sinon `<type>: <sujet>` (`fix`, `docs`, `chore`).
 - Aucun commit sans relecture explicite (voir `CLAUDE.md`).
 - Tags : `vX.Y.Z` (production), `vX.Y.Z-rc.N` (recette).
@@ -423,7 +423,7 @@ Documents et messages utilisateurs en français (avec accents) ; code, identifia
 ## C3. Contrats et précédence
 
 1. **Les documents de la racine et les contrats de `docs/` font foi.** Le code s'y conforme.
-2. En cas de divergence découverte en développement : **on corrige d'abord le contrat** (merge request dédiée ou même MR, contrat en premier commit), avec validation, puis le code.
+2. En cas de divergence découverte en développement : **on corrige d'abord le contrat** (pull request dédiée ou même pull request, contrat en premier commit), avec validation, puis le code.
 3. Aucune route sans `operationId` au contrat ; aucun événement sans entrée au catalogue ; aucune politique sans entrée dans `PNMT-CI-Securite.md`.
 4. Le client web est généré depuis le contrat ; la CI échoue si le code généré diffère.
 5. Toute évolution incompatible d'un contrat public (`/api/public`, `/api/partners`, événements) passe par une nouvelle version.
@@ -432,9 +432,11 @@ Documents et messages utilisateurs en français (avec accents) ; code, identifia
 
 - Licences autorisées sans décision : MIT, Apache 2.0, BSD, ISC, MPL 2.0, PostgreSQL. LGPL : au cas par cas (liaison dynamique). GPL/AGPL : uniquement pour des outils exécutés en processus séparé (Tesseract Apache, Ghostscript AGPL : **à valider** — exécuté comme outil externe non modifié) ; licences commerciales ou « source-available » : décision documentée.
 - Inventaire automatique des licences en CI (`dotnet-project-licenses`, `license-checker` pnpm).
-- Mises à jour : Renovate (hebdomadaire), correctifs de sécurité sous 7 jours pour une criticité haute.
+- Mises à jour : Dependabot (hebdomadaire, NuGet, npm, Docker, GitHub Actions), correctifs de sécurité sous 7 jours pour une criticité haute ; actions tierces épinglées par SHA de commit.
 
-## C5. Checklist de merge request
+## C5. Checklist de pull request
+
+Reprise dans le modèle `.github/pull_request_template.md`.
 
 - [ ] Le changement est relié à une tâche de plan d'itération (ou à un point de revue `REV-xxx`).
 - [ ] Contrats mis à jour **avant** le code si nécessaire (OpenAPI, catalogue d'événements, sécurité).

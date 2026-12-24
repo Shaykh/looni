@@ -574,7 +574,7 @@ Pipeline d'une requête back-office :
 
 ## 16. Pipeline CI/CD
 
-GitLab CI (`realisation/.gitlab-ci.yml`), étapes :
+GitHub Actions — workflows dans `.github/workflows/` (emplacement imposé par GitHub) : `ci.yml` (pull requests et `main`), `images.yml` (`main` et tags), `codeql.yml`, `deploy.yml` (à partir de l'itération 09) ; mises à jour de dépendances par Dependabot (`.github/dependabot.yml`). Runners hébergés par GitHub (Docker disponible nativement pour Testcontainers) ; runners auto-hébergés dans l'infrastructure cible pour le déploiement. Étapes :
 
 | Étape | Jobs | Bloquant |
 |---|---|---|
@@ -582,11 +582,11 @@ GitLab CI (`realisation/.gitlab-ci.yml`), étapes :
 | `build` | `dotnet build -c Release`, `pnpm build` (portail, back-office) | Oui |
 | `test` | Tests unitaires + architecture (.NET), Vitest (web) ; couverture publiée | Oui |
 | `integration` | Tests d'intégration Testcontainers (service Docker-in-Docker), tests de contrat (OpenAPI, événements, politiques) | Oui |
-| `security` | SAST (Semgrep ou GitLab SAST), analyse de dépendances, détection de secrets (gitleaks) | Oui sur criticité haute |
-| `package` | Images Docker (API, workers, portail, back-office), SBOM, scan Trivy, signature Cosign, push registre GitLab | Oui |
-| `deploy` | Intégration (auto sur `main`), recette (manuel sur tag `vX.Y.Z-rc.N`), préproduction et production (manuel sur tag `vX.Y.Z`, approbation) ; Job de migration puis `helm upgrade --atomic` | — |
+| `security` | SAST CodeQL (C#, TypeScript ; nécessite GitHub Advanced Security si le dépôt est privé), analyse de dépendances (Dependabot, `dotnet list package --vulnerable`, `pnpm audit`), détection de secrets (gitleaks, et *secret scanning* GitHub si disponible) | Oui sur criticité haute |
+| `package` | Images Docker (API, workers, portail, back-office), SBOM, scan Trivy, signature Cosign, push vers GHCR (`ghcr.io/<organisation>/pnmt-*`) ; miroir possible vers un registre de l'infrastructure cible pour le déploiement | Oui |
+| `deploy` | Environnements GitHub avec règles de protection : intégration (auto sur `main`), recette (manuel sur tag `vX.Y.Z-rc.N`), préproduction et production (manuel sur tag `vX.Y.Z`, approbateurs requis) ; Job de migration puis `helm upgrade --atomic` | — |
 | `smoke` | Scripts `realisation/deploy/scripts/smoke-*.sh` : santé, connexion, recherche, consultation d'un document public de référence | Oui (rollback auto si échec) |
-| `e2e` | Playwright sur l'environnement d'intégration (nocturne) | Non bloquant sur MR |
+| `e2e` | Playwright sur l'environnement d'intégration (nocturne) | Non bloquant sur pull request |
 
 Versionnement sémantique, tags Git, notes de version générées.
 
