@@ -25,7 +25,7 @@ L'objectif « socle lancé en moins d'une heure » n'a pas été mesuré. Signal
 |---|---|---|
 | Git | récente | Fins de ligne LF imposées par `.gitattributes` |
 | Docker + Docker Compose | 8 Go de mémoire alloués | Docker Desktop ou équivalent (voir variante WSL2) |
-| SDK .NET | 10 (`global.json` : 10.0.100, `latestFeature`) | |
+| SDK .NET | 10 (`global.json` à la racine du dépôt : 10.0.100, `latestFeature`) | |
 | Node.js | 24 LTS, au moins 24.15.0 (`realisation/src/web/.nvmrc`, `engines`) | |
 | pnpm | 10 (le dépôt fixe 10.34.10) | Installation globale recommandée |
 

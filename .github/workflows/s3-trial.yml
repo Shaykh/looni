@@ -68,7 +68,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: realisation/src/backend/global.json
+          global-json-file: global.json
       - run: dotnet build realisation/tools/s3-trial -c Release
 
       - name: Demarrer le candidat et attendre sa disponibilite (60 s)

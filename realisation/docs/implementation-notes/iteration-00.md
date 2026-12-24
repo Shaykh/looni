@@ -628,6 +628,12 @@ Revue 2 (`iteration-00-t11-revue-2.md`, verdict Conforme) : REV-00-408 (Mineur) 
 
 Vérifications : `dotnet build realisation/tools/s3-trial -c Release` 0 avertissement ; YAML lu par PyYAML, `bash -n` sur les scripts `run` ; expressions `jq` non exécutées (`jq` absent). `S3Trial` contre un endpoint injoignable : code 2, rapport `reachable: false`. Bouchon S3 local en mémoire (hors dépôt) : conforme, tout `PASS` ; `400` ou `403` à tout sauf `ListBuckets`, ou `400` sur `PUT ?retention` et `DELETE ?versionId` : 5b à 5e en `ERROR` ; refus en `400` après positifs réussis : `ERROR` « refus a analyser » ; protection ignorée : 5b à 5e `FAIL` ; Object Lock ignoré à la création : 3 `FAIL` ; `503` pendant 5 s : attente de 5,7 s puis contrôles joués. Ces bouchons ne remplacent pas l'essai réel des candidats.
 
+### Correction CI : SDK .NET (2026-12-24)
+
+- **Constat** : le job `s3-trial` échoue à la restauration (`MSB4181`) avec le SDK **11.0.101** préinstallé sur le runner. `global.json` était dans `realisation/src/backend/` ; or `dotnet` le cherche à partir du répertoire courant en remontant, et toutes les commandes de CI (et de `CLAUDE.md`) sont lancées depuis la racine : `setup-dotnet` installait le SDK 10 mais le SDK le plus récent était utilisé. `ci.yml` et `codeql.yml` étaient exposés de la même façon.
+- **Correction** : `global.json` déplacé à la racine du dépôt (contenu inchangé : 10.0.100, `latestFeature`) ; `global-json-file: global.json` dans `ci.yml`, `codeql.yml`, `s3-trial.yml` ; onboarding aligné. Le plan (Task 4) cite l'emplacement initial : historique, non modifié.
+- **Limite** : la cause exacte de l'échec de restauration sous SDK 11 n'est pas analysée (l'alignement sur le SDK prévu la rend sans objet) ; à confirmer au prochain passage de la CI.
+
 ### Premier passage de la CI (2026-12-24)
 
 - **backend-integration** : 3 tests passés (`OutboxAtomicityTests` commit et rollback, `EnvelopeTests`) avec PostgreSQL et RabbitMQ réels sur le runner GitHub — **D1 prouvée** (DAT §6 mis à jour) ; 3 échecs attendus (`HealthAndErrorsTests`) : `PNMT_TEST_S3_IMAGE` non définie, en attente de l'essai ADR-002. Constat : les runners GitHub disposent de Docker, l'essai ADR-002 peut y être mené sans attendre WSL.
