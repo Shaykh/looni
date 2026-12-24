@@ -259,7 +259,7 @@ Une transaction n'englobe jamais deux modules. Lorsqu'une action touche deux mod
 **Outil** : **Wolverine** (licence MIT) — bus de commandes en mémoire (remplace MediatR, passé sous licence commerciale), transport RabbitMQ, Outbox/Inbox durables sur PostgreSQL intégrés à EF Core. Alternative si Wolverine était écarté : `RabbitMQ.Client` + Outbox maison (table + relais `BackgroundService`), ≈ 2 jours de développement. Licence à revérifier à l'itération 00.
 
 **Configuration**
-- Tables d'enveloppes Outbox/Inbox Wolverine dans un schéma commun `wolverine` de la base PNMT ; l'atomicité avec les écritures des modules est garantie par le partage de la connexion et de la transaction EF Core (décision D1 de l'itération 00, à prouver par `OutboxAtomicityTests` (validation différée, D8 de l'itération 00)).
+- Tables d'enveloppes Outbox/Inbox Wolverine dans un schéma commun `wolverine` de la base PNMT ; l'atomicité avec les écritures des modules est garantie par le partage de la connexion et de la transaction EF Core (décision D1 de l'itération 00, **prouvée** par `OutboxAtomicityTests` et `EnvelopeTests` (CI GitHub Actions, conteneurs PostgreSQL et RabbitMQ réels, 2026-12-24)).
 - Relais : agent durable Wolverine, intervalle de scrutation 1 s, envoi par lots de 100.
 - Sérialisation : System.Text.Json, enveloppe du catalogue (§3) construite par un `IIntegrationEventPublisher` commun qui renseigne `eventId`, `correlationId` (Activity courante), `producer`, `dataClassification`.
 - Consommateurs : `MaxDegreeOfParallelism` par file selon le profil (OCR : 1 message par pod et par cœur alloué) ; `prefetch` = parallélisme.

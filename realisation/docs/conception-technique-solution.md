@@ -75,7 +75,7 @@ Reprises Wolverine : 1 s, 10 s, 1 min, 5 min, 5 min, puis file de rejet par déf
 
 - Aucune table métier, aucun `DbContext` de module, aucune migration.
 - Convention : un module = un schéma PostgreSQL (constante `Name` de la classe de module) ; base `pnmt`, base `keycloak` distincte pour Keycloak.
-- **D1** : les tables d'Outbox/Inbox Wolverine sont dans un schéma commun `wolverine`, créé au démarrage des hôtes. L'atomicité avec les écritures des modules (même connexion, même transaction EF Core) **n'est pas prouvée** : `OutboxAtomicityTests` n'a pas été exécuté (D8).
+- **D1** : les tables d'Outbox/Inbox Wolverine sont dans un schéma commun `wolverine`, créé au démarrage des hôtes. L'atomicité avec les écritures des modules (même connexion, même transaction EF Core) est **prouvée** par `OutboxAtomicityTests` et `EnvelopeTests` (CI GitHub Actions, conteneurs PostgreSQL et RabbitMQ réels, 2026-12-24).
 - Buckets : `quarantine`, `deliveries`, `masters-staging`, `masters`, `masters-tiff`, `access`, `text`, `thumbs`, `supporting`, `exports`. `masters` et `masters-tiff` verrouillables (compliance 1 jour en local, 100 ans uniquement sur Ceph RGW).
 
 ## 6. Sécurité
@@ -126,7 +126,7 @@ Compléments livrés : `.dockerignore` ; listes blanches de licences et script d
 
 | # | Décision | État |
 |---|---|---|
-| D1 | Schéma commun `wolverine` pour l'Outbox/Inbox (écart au DAT §6, mis à jour) | Codée, non prouvée |
+| D1 | Schéma commun `wolverine` pour l'Outbox/Inbox (écart au DAT §6, mis à jour) | Prouvée en CI |
 | D2 | CI GitHub Actions, job d'agrégation `ci`, images sur GHCR | Workflows livrés, jamais exécutés |
 | D3 | Couverture progressive du contrat par `contract-coverage.json` | Appliquée |
 | D4 | Majeures fixées par le plan, versions exactes consignées dans la note | Appliquée |
@@ -156,7 +156,6 @@ Compléments livrés : `.dockerignore` ; listes blanches de licences et script d
 - Frontaux sans authentification ; pas de tests `axe` ni Playwright.
 - Aucun environnement déployé ; recette (D-1) à l'itération 01, Kubernetes et Ceph RGW à l'itération 09.
 - Outils OCR/PDF absents de l'image worker (itération 02).
-- Outbox atomique (D1) non prouvée.
 - S3 de développement non choisi ; écart de comportement possible avec Ceph RGW (test WORM à l'itération 09).
 - **D-7 ouvert** : accord du client sur l'usage de l'IA dans la réalisation à confirmer.
 - Wolverine ne découvre que les handlers de l'assembly hôte : `Discovery.IncludeAssembly` à ajouter à l'itération 01.
@@ -172,7 +171,6 @@ Compléments livrés : `.dockerignore` ; listes blanches de licences et script d
 | Jeton du realm : `sub`, `resource_access.pnmt-api.roles`, `email`, `acr` | 3 / itération 01 |
 | Épinglage de `atmoz/sftp` par digest | 3 |
 | Santé de l'API contre les dépendances réelles et 500 `server.error` (`HealthAndErrorsTests`) | 5 |
-| Outbox : commit, rollback, enveloppe | 6 |
 | Variables `PNMT_TEST_S3_*` et injection des identifiants dans le conteneur de test | 5 |
 | Construction des 4 images (démarrage, `HEALTHCHECK`, `WORKER_PROFILE=unknown` dans l'image) et `actionlint` | 9 |
 | Push de la branche, pull request et statut `ci` vert (dont gitleaks) — après accord de l'utilisateur | 9 |
