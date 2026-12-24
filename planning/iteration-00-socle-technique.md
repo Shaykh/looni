@@ -21,9 +21,9 @@ Livrer un socle exécutable localement et en CI qui garantit, par des tests auto
 **Inclus**
 - Arborescence `realisation/` complète (src, tests, infra, deploy, docs).
 - Solution .NET : hôtes `Pnmt.Api` et `Pnmt.Workers` (profils), `Pnmt.SharedKernel`, `Pnmt.Infrastructure.Common`, 12 modules + 12 projets `Contracts` **vides de métier**.
-- Building blocks : `Result`/`Error`, traduction problem+json, catalogue des codes d'erreur, registre des 35 politiques (refus par défaut), `ICurrentUser` (lecture des claims), `IIntegrationEventPublisher` + enveloppe du catalogue, Wolverine (bus, RabbitMQ, Outbox PostgreSQL), `IObjectStorage` (S3/MinIO), OpenTelemetry + Serilog, health checks, `TimeProvider`.
+- Building blocks : `Result`/`Error`, traduction problem+json, catalogue des codes d'erreur, registre des 35 politiques (refus par défaut), `ICurrentUser` (lecture des claims), `IIntegrationEventPublisher` + enveloppe du catalogue, Wolverine (bus, RabbitMQ, Outbox PostgreSQL), `IObjectStorage` (API S3 standard via `AWSSDK.S3`, ADR-002), OpenTelemetry + Serilog, health checks, `TimeProvider`.
 - Monorepo web : `apps/portal` (Next.js), `apps/backoffice` (Vite), `packages/api-client` (généré), `packages/ui` (thème Mantine), `packages/config`.
-- Infra locale Docker Compose : PostgreSQL, RabbitMQ, MinIO (+ buckets), OpenSearch (+ Dashboards), Redis, Keycloak (import du realm), ClamAV, MailHog, SFTP.
+- Infra locale Docker Compose : PostgreSQL, RabbitMQ, stockage S3 de développement (ADR-002, + buckets), OpenSearch (+ Dashboards), Redis, Keycloak (import du realm), ClamAV, MailHog, SFTP.
 - Harnais de tests : unitaires, architecture, intégration (Testcontainers), contrat (OpenAPI, politiques, événements, codes d'erreur).
 - Dockerfiles API, workers, portail, back-office ; CI GitHub Actions (lint, build, test, intégration, sécurité, images, CodeQL), Dependabot, modèle de pull request.
 - Sous-agents `implementeur` et `relecteur` ; `realisation/README.md` ; documentation d'onboarding.
@@ -43,6 +43,8 @@ Livrer un socle exécutable localement et en CI qui garantit, par des tests auto
 | D4 | **Versions épinglées** : majeures fixées dans ce plan ; versions exactes (tags d'images, paquets) épinglées au moment de l'implémentation et consignées dans la note de réalisation | Reproductibilité ; l'implémenteur ne choisit pas de technologie, seulement la version stable courante de la majeure indiquée |
 | D5 | **Image worker minimale** en 00 (runtime .NET seul) ; OCRmyPDF, Tesseract, Ghostscript, qpdf, poppler, veraPDF ajoutés en 02 | Pas d'outil installé sans usage ni test |
 | D6 | **Bibliothèques sous licence libre** conformes au Guide C4 ; Wolverine (MIT), Shouldly (BSD) ; MediatR, MassTransit ≥ 9 et FluentAssertions ≥ 8 interdits. Vérification des licences en Task 4 | Règle de réalisation n° 8 |
+| D7 | **Stockage objet : ADR-002** (décision du 2026-12-24) — Ceph RGW en production ; en local et en tests d'intégration, implémentation S3 légère avec Object Lock retenue après un court essai ; code limité à l'API S3 standard (`AWSSDK.S3`) | MinIO n'est plus distribué (images introuvables, dépôts archivés, constat de la Task 3) |
+| D8 | **Validations Docker différées** (décision du 2026-12-24) — l'environnement Docker du poste (WSL) est occupé par une autre charge : les tâches et étapes qui exigent Docker (Task 3 Steps 1 et 4, essai ADR-002, tests d'intégration Testcontainers des Tasks 5 et 6, construction des images et `actionlint` en Task 9) sont réalisées sans leur validation Docker, qui est rejouée dès que WSL est libéré ; chaque point d'arrêt liste les validations restant à jouer | Avancer sur le code et les contrats sans bloquer l'itération ; aucune validation n'est réputée passée sans avoir été exécutée |
 
 ## Livrables
 
@@ -70,15 +72,15 @@ Livrer un socle exécutable localement et en CI qui garantit, par des tests auto
 - Create: `realisation/README.md`
 - Create: `realisation/docs/implementation-notes/corrections-transverses.md`
 
-- [ ] **Step 1: Créer la branche et la note de réalisation**
+- [x] **Step 1: Créer la branche et la note de réalisation**
 
 Créer la branche `iteration-00/socle-technique`. Créer `iteration-00.md` selon le canevas de la note de réalisation (sections : Décisions initiales — reprendre D1 à D6 ; Validations attendues — reprendre « Tests et validations » ; une section « Avancement Task N » par tâche ; Etat constate ; Limites restantes ; Decision de sortie). Consigner la référence de base : sortie de `git rev-parse HEAD`.
 
-- [ ] **Step 2: Créer `realisation/README.md`**
+- [x] **Step 2: Créer `realisation/README.md`**
 
 Contenu :
 1. Objectif de `realisation/` (arborescence exécutable canonique).
-2. Structure cible (arborescence du DAT §4.2 + `src/web`, `infra/local-dev`, `deploy/docker`, `ci`, `docs/{implementation-notes,recette,revues,development,deployment,operations,observability}`).
+2. Structure cible (arborescence du DAT §4.2 + `src/web`, `infra/local-dev`, `deploy/docker`, `docs/{implementation-notes,recette,revues,development,deployment,operations,observability}`).
 3. Références obligatoires (liste des documents racine et contrats).
 4. **Règles de réalisation** :
    1. aucune route exposée sans `operationId` au contrat OpenAPI (mise à jour préalable du contrat) ;
@@ -92,11 +94,11 @@ Contenu :
 5. Section « Iteration 00 - Socle technique » : contrats auxquels l'implémentation reste alignée (`openapi.yaml` v0.2, catalogue v0.2, realm dev, DAT §2/§4/§6/§16, Guide A1-A14, B1-B7).
 6. Statut : tableau itération / état (00 : en cours).
 
-- [ ] **Step 3: Créer `corrections-transverses.md`**
+- [x] **Step 3: Créer `corrections-transverses.md`**
 
 Titre et rappel du format **constat → correction → limite** ; aucune entrée.
 
-- [ ] **Step 4: Vérifier**
+- [x] **Step 4: Vérifier**
 
 Run:
 ```
@@ -110,7 +112,7 @@ Expected: les trois fichiers apparaissent, sur la branche `iteration-00/socle-te
 - Create: `.claude/agents/implementeur.md`
 - Create: `.claude/agents/relecteur.md`
 
-- [ ] **Step 1: Créer `implementeur.md`**
+- [x] **Step 1: Créer `implementeur.md`**
 
 ```markdown
 ---
@@ -133,7 +135,7 @@ Regles :
 Compte rendu final : taches ou points traites ; fichiers crees/modifies ; commandes executees et resultat (extraits de sortie) ; ecarts au document ; blocages eventuels.
 ```
 
-- [ ] **Step 2: Créer `relecteur.md`**
+- [x] **Step 2: Créer `relecteur.md`**
 
 ```markdown
 ---
@@ -155,7 +157,7 @@ Gravites : Bloquant = contrat ou securite viole, test en echec, perte de donnees
 Tu n'ecris QUE le document de revue. Ne modifie aucun autre fichier, ne committe pas. Pour une contre-revue, verifie chaque point de la revue precedente et ne liste que les points restants ou nouveaux.
 ```
 
-- [ ] **Step 3: Vérifier**
+- [x] **Step 3: Vérifier**
 
 Run:
 ```
@@ -168,7 +170,7 @@ Expected: `implementeur.md  relecteur.md`.
 **Files:**
 - Create: `realisation/infra/local-dev/docker-compose.yml`
 - Create: `realisation/infra/local-dev/.env.example`
-- Create: `realisation/infra/local-dev/minio/init-buckets.sh`
+- Create: `realisation/infra/local-dev/s3/init-buckets.sh`
 - Create: `realisation/infra/local-dev/postgres/init.sql`
 - Create: `realisation/infra/local-dev/README.md`
 - Modify: `.gitignore` (ajouter `realisation/infra/local-dev/.env`)
@@ -181,7 +183,7 @@ Projet Compose `pnmt`. Services, avec **healthcheck** pour chacun, volumes nomm�
 |---|---|---|---|
 | `postgres` | `postgres:17` | 5432 | Bases `pnmt` et `keycloak` créées par `postgres/init.sql` ; extensions `pg_trgm`, `citext`, `pgcrypto` dans `pnmt` |
 | `rabbitmq` | `rabbitmq:4-management` | 5672, 15672 | Vhost `pnmt` |
-| `minio` | `minio/minio` (dernier `RELEASE.*` épinglé) | 9000, 9001 | Service `minio-init` (`minio/mc`) exécutant `init-buckets.sh` : buckets `quarantine`, `deliveries`, `masters-staging`, `masters` (avec `--with-lock`), `masters-tiff` (avec `--with-lock`), `access`, `text`, `thumbs`, `supporting`, `exports` |
+| `s3` | Implémentation S3 de développement retenue par l'essai de l'ADR-002 (DAT §9.1), tag épinglé | 9000 (API S3) | Service `s3-init` (`amazon/aws-cli`, ou client de l'implémentation si l'AWS CLI ne suffit pas) exécutant `init-buckets.sh` : buckets `quarantine`, `deliveries`, `masters-staging`, `masters` et `masters-tiff` (avec Object Lock : `--object-lock-enabled-for-bucket`, rétention par défaut **COMPLIANCE de 1 jour en local** pour que les objets de test restent supprimables ; les 100 ans du DAT §9 ne s'appliquent qu'aux environnements Ceph RGW), `access`, `text`, `thumbs`, `supporting`, `exports` |
 | `opensearch` | `opensearchproject/opensearch:2` (dernière 2.x) | 9200 | Nœud unique, `plugins.security.disabled=true` **en local uniquement**, heap 1 Go |
 | `opensearch-dashboards` | `opensearchproject/opensearch-dashboards:2` | 5601 | Sécurité désactivée en local |
 | `redis` | `valkey/valkey:8` | 6379 | — |
@@ -192,7 +194,7 @@ Projet Compose `pnmt`. Services, avec **healthcheck** pour chacun, volumes nomm�
 
 - [ ] **Step 2: Écrire `.env.example`**
 
-Toutes les variables utilisées par Compose avec des valeurs factices explicites (`change-me-local`) : `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `SFTP_DEV_PASSWORD`. Ajouter `realisation/infra/local-dev/.env` à `.gitignore`.
+Toutes les variables utilisées par Compose avec des valeurs factices explicites (`change-me-local`) : `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `SFTP_DEV_PASSWORD`. Ajouter `realisation/infra/local-dev/.env` à `.gitignore`.
 
 - [ ] **Step 3: Écrire le README de l'infra locale**
 
@@ -204,7 +206,7 @@ Run:
 ```
 cd realisation/infra/local-dev && cp -n .env.example .env && docker compose up -d && docker compose ps --format "table {{.Service}}\t{{.Status}}"
 ```
-Expected: tous les services `healthy` (ou `exited (0)` pour `minio-init`) en moins de 3 minutes ; `curl -s http://127.0.0.1:8081/realms/pnmt/.well-known/openid-configuration` renvoie un JSON contenant `"issuer"` ; `docker compose exec minio-init mc ls local` (ou console MinIO) liste les 10 buckets.
+Expected: tous les services `healthy` (ou `exited (0)` pour `s3-init`) en moins de 3 minutes ; `curl -s http://127.0.0.1:8081/realms/pnmt/.well-known/openid-configuration` renvoie un JSON contenant `"issuer"` ; `docker compose run --rm s3-init aws --endpoint-url http://s3:9000 s3api list-buckets` liste les 10 buckets et `s3api get-object-lock-configuration --bucket masters` (et `masters-tiff`) renvoie `ObjectLockEnabled: Enabled` avec une règle par défaut `Mode: COMPLIANCE`, `Days: 1`.
 
 > **Point d'arrêt — groupe 1 (tâches 1 à 3)**
 
@@ -239,14 +241,14 @@ Expected: tous les services `healthy` (ou `exited (0)` pour `minio-init`) en moi
 </Project>
 ```
 
-`Directory.Packages.props` : versions centralisées de tous les paquets du DAT §19 utilisés en 00 (ASP.NET Core OpenAPI, JwtBearer, EF Core, Npgsql EF Core, EFCore.NamingConventions, WolverineFx, WolverineFx.EntityFrameworkCore, WolverineFx.Postgresql, WolverineFx.RabbitMQ, FluentValidation, Minio, OpenTelemetry.Extensions.Hosting, OpenTelemetry.Instrumentation.AspNetCore/Http/EntityFrameworkCore, OpenTelemetry.Exporter.OpenTelemetryProtocol, Serilog.AspNetCore, Serilog.Sinks.OpenTelemetry, AspNetCore.HealthChecks.NpgSql/Rabbitmq, Microsoft.OpenApi.Readers, YamlDotNet, xunit.v3, xunit.runner.visualstudio, Microsoft.NET.Test.Sdk, Shouldly, NSubstitute, TngTech.ArchUnitNET.xUnitV3 (ou équivalent xUnit v3), Testcontainers.PostgreSql, Testcontainers.RabbitMq, Testcontainers.Minio, Microsoft.AspNetCore.Mvc.Testing, Meziantou.Analyzer).
+`Directory.Packages.props` : versions centralisées de tous les paquets du DAT §19 utilisés en 00 (ASP.NET Core OpenAPI, JwtBearer, EF Core, Npgsql EF Core, EFCore.NamingConventions, WolverineFx, WolverineFx.EntityFrameworkCore, WolverineFx.Postgresql, WolverineFx.RabbitMQ, FluentValidation, AWSSDK.S3, OpenTelemetry.Extensions.Hosting, OpenTelemetry.Instrumentation.AspNetCore/Http/EntityFrameworkCore, OpenTelemetry.Exporter.OpenTelemetryProtocol, Serilog.AspNetCore, Serilog.Sinks.OpenTelemetry, AspNetCore.HealthChecks.NpgSql/Rabbitmq, Microsoft.OpenApi.Readers, YamlDotNet, xunit.v3, xunit.runner.visualstudio, Microsoft.NET.Test.Sdk, Shouldly, NSubstitute, TngTech.ArchUnitNET.xUnitV3 (ou équivalent xUnit v3), Testcontainers.PostgreSql, Testcontainers.RabbitMq, Testcontainers (conteneur générique pour le S3 de développement, ADR-002), Microsoft.AspNetCore.Mvc.Testing, Meziantou.Analyzer).
 
 - [ ] **Step 2: Projets**
 
 | Projet | Type | Références |
 |---|---|---|
 | `Pnmt.SharedKernel` | classlib | aucune |
-| `Pnmt.Infrastructure.Common` | classlib | SharedKernel ; paquets EF Core, Wolverine, Minio, OpenTelemetry, Serilog |
+| `Pnmt.Infrastructure.Common` | classlib | SharedKernel ; paquets EF Core, Wolverine, AWSSDK.S3, OpenTelemetry, Serilog |
 | `Pnmt.<Module>.Contracts` (×12) | classlib | SharedKernel |
 | `Pnmt.<Module>` (×12) | classlib (`Microsoft.AspNetCore.App` en FrameworkReference) | SharedKernel, Infrastructure.Common, son propre `Contracts` |
 | `Pnmt.Api` | web | Infrastructure.Common, les 12 modules |
@@ -294,7 +296,7 @@ Expected: `Build succeeded`, 0 avertissement, 0 erreur ; 32 projets (2 hôtes, 2
 - Create: `Pnmt.Infrastructure.Common/Http/` : `ProblemDetailsMapping.cs`, `ResultHttpExtensions.cs`, `ETag.cs`, `GlobalExceptionHandler.cs`
 - Create: `Pnmt.Infrastructure.Common/Security/` : `Policies.cs`, `Role.cs`, `ICurrentUser.cs`, `ClaimsCurrentUser.cs`, `AuthorizationSetup.cs`
 - Create: `Pnmt.Infrastructure.Common/Observability/ObservabilitySetup.cs`
-- Create: `Pnmt.Infrastructure.Common/Storage/` : `IObjectStorage.cs`, `MinioObjectStorage.cs`, `StorageOptions.cs`, `Buckets.cs`
+- Create: `Pnmt.Infrastructure.Common/Storage/` : `IObjectStorage.cs`, `S3ObjectStorage.cs`, `StorageOptions.cs`, `Buckets.cs`
 - Create: `Pnmt.Api/Program.cs`, `appsettings.json`, `appsettings.Development.json`
 - Test: `tests/Pnmt.SharedKernel.UnitTests/ResultTests.cs`, `tests/Pnmt.IntegrationTests/Api/HealthAndErrorsTests.cs`
 
@@ -325,7 +327,7 @@ Expected: `Build succeeded`, 0 avertissement, 0 erreur ; 32 projets (2 hôtes, 2
 
 - [ ] **Step 5: Hôte API**
 
-`Program.cs` : observabilité, problem details, `GlobalExceptionHandler`, authentification/autorisation, `TimeProvider.System`, enregistrement des 12 modules (`AddXModule`), health checks `/health/live` (processus) et `/health/ready` (PostgreSQL, RabbitMQ, MinIO), document OpenAPI généré (`MapOpenApi` sur `/openapi/v1.json` en Development et Test), mappage des 12 modules (`MapXEndpoints`). `appsettings.Development.json` pointant sur l'infra locale (sans secret : mots de passe par variables d'environnement ou `dotnet user-secrets`). Exposer `public partial class Program;` pour les tests.
+`Program.cs` : observabilité, problem details, `GlobalExceptionHandler`, authentification/autorisation, `TimeProvider.System`, enregistrement des 12 modules (`AddXModule`), health checks `/health/live` (processus) et `/health/ready` (PostgreSQL, RabbitMQ, S3), document OpenAPI généré (`MapOpenApi` sur `/openapi/v1.json` en Development et Test), mappage des 12 modules (`MapXEndpoints`). `appsettings.Development.json` pointant sur l'infra locale (sans secret : mots de passe par variables d'environnement ou `dotnet user-secrets`). Exposer `public partial class Program;` pour les tests.
 
 - [ ] **Step 6: Ajouter le code `server.error` au catalogue**
 
@@ -334,7 +336,7 @@ Modify `PNMT-CI-Guide-Conception-Technique.md` §A7 : ajouter la ligne `| server
 - [ ] **Step 7: Tests**
 
 - `ResultTests` : succès/échec, conversions implicites.
-- `HealthAndErrorsTests` (intégration via `WebApplicationFactory` + Testcontainers PostgreSQL, RabbitMQ, MinIO) : `/health/live` → 200 ; `/health/ready` → 200 avec les conteneurs ; une route de test enregistrée **uniquement dans la factory de test** et levant une exception renvoie `500` `application/problem+json` avec `code = server.error` et un `traceId`.
+- `HealthAndErrorsTests` (intégration via `WebApplicationFactory` + Testcontainers PostgreSQL, RabbitMQ, S3 de développement) : `/health/live` → 200 ; `/health/ready` → 200 avec les conteneurs ; une route de test enregistrée **uniquement dans la factory de test** et levant une exception renvoie `500` `application/problem+json` avec `code = server.error` et un `traceId`.
 
 - [ ] **Step 8: Vérifier**
 
@@ -552,7 +554,7 @@ Puis, **si le dépôt GitHub est disponible** : pousser la branche `iteration-00
 
 - [ ] **Step 1: Onboarding**
 
-Prérequis (Docker Desktop ou équivalent avec 8 Go, .NET SDK 10, Node 24, pnpm 10, Git), cloner, infra locale, `dotnet user-secrets` pour l'API, build et tests backend, web (`install`, `gen:api`, `dev`), URL locales (API 8080, portail 3000, back-office 5173, Keycloak 8081, MinIO 9001, RabbitMQ 15672, OpenSearch Dashboards 5601, MailHog 8025), ajout d'un module ou d'un endpoint (renvoi au Guide), dépannage (WSL2, ports occupés, Testcontainers et Docker).
+Prérequis (Docker Desktop ou équivalent avec 8 Go, .NET SDK 10, Node 24, pnpm 10, Git), cloner, infra locale, `dotnet user-secrets` pour l'API, build et tests backend, web (`install`, `gen:api`, `dev`), URL locales (API 8080, portail 3000, back-office 5173, Keycloak 8081, S3 9000, RabbitMQ 15672, OpenSearch Dashboards 5601, MailHog 8025), ajout d'un module ou d'un endpoint (renvoi au Guide), dépannage (WSL2, ports occupés, Testcontainers et Docker).
 
 - [ ] **Step 2: Conception « tel que réalisé »**
 

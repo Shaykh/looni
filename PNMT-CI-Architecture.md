@@ -109,7 +109,7 @@ flowchart LR
   subgraph Données
     PG[(PostgreSQL)]
     OS[(OpenSearch)]
-    S3[(Stockage objet S3<br/>MinIO, verrouillage WORM)]
+    S3[(Stockage objet S3<br/>Ceph RGW, verrouillage WORM)]
     MQ[[RabbitMQ]]
     RD[(Redis cache)]
   end
@@ -289,7 +289,7 @@ sequenceDiagram
 |---|---|---|
 | **PostgreSQL 16+** | Données métier, workflow, droits, audit, Outbox | Un schéma par module ; réplication en streaming (primaire + secours) ; PITR (archivage WAL) |
 | **OpenSearch 2.x** | Index de recherche (métadonnées + texte intégral), agrégations des facettes | Analyseur français (et anglais pour les résumés en anglais), 3 nœuds ; index **reconstruisible** depuis PostgreSQL + texte stocké ; plugin k-NN disponible pour la V2 |
-| **Stockage objet S3 (MinIO)** | Fichiers : quarantaine, maîtres, diffusion, annexes, justificatifs, texte OCR, miniatures | Buckets séparés ; maîtres en **verrouillage d'objet (WORM)** ; chiffrement côté serveur ; réplication vers le site secondaire (ARC-004, INT-010) |
+| **Stockage objet S3 (Ceph RGW)** | Fichiers : quarantaine, maîtres, diffusion, annexes, justificatifs, texte OCR, miniatures | Buckets séparés ; maîtres en **verrouillage d'objet (WORM)** ; chiffrement côté serveur ; réplication vers le site secondaire (ARC-004, INT-010) |
 | **Redis** | Cache (facettes, fiches publiques), limitation de débit, sessions du portail | Non persistant, perte acceptable |
 | **RabbitMQ** | Files de traitements et événements | Cluster 3 nœuds, files quorum |
 
@@ -411,7 +411,7 @@ L'état **Rejeté** est ajouté aux 6 états du cahier (VAL-006 impose un rejet 
 | OCR | **OCRmyPDF + Tesseract** (fra, eng) en V1 | ABBYY FineReader Engine ; modèle vision-langage auto-hébergé | Libre, produit du PDF/A avec couche texte positionnée, sur CPU. Moteur substituable par une approche **hybride OCR + IA** ou **entièrement IA** sans refonte (ADR-001, DAT §10.1) |
 | Validation PDF/A | veraPDF | — | Référence libre |
 | Antivirus | ClamAV | — | QUA-010 |
-| Stockage objet | **MinIO** (ou stockage S3 de l'hébergeur) | Système de fichiers partagé | Indépendance application/stockage (INT-010), WORM, réplication |
+| Stockage objet | **Ceph RGW** (passerelle S3 de Ceph, déployée par Rook) ; poste de développement, tests d'intégration et recette transitoire D-1 : implémentation S3 légère avec Object Lock | MinIO (images introuvables et dépôts archivés, constat du 2026-12-24) ; système de fichiers partagé ; stockage S3 de l'hébergeur | Indépendance application/stockage (INT-010), Object Lock (WORM), réplication multisite, licence libre à confirmer à l'inventaire des licences (ADR-002, DAT §9.1) |
 | Identité | **Keycloak** | Annuaire maison | OIDC, MFA, fédération SAML/OIDC ultérieure (USR-008) |
 | Cache | Redis (ou Valkey) | — | Standard |
 | Observabilité | OpenTelemetry, Prometheus, Grafana, Loki, Alertmanager | — | Stack libre standard |

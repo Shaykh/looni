@@ -308,7 +308,7 @@ public static class AuthorizationSetup
 |---|---|---|---|
 | Unitaire | xUnit v3, Shouldly, NSubstitute | Domaine (transitions, invariants), décision d'accès (table de vérité), validateurs | `tests/Pnmt.<Module>.UnitTests` |
 | Architecture | ArchUnitNET | Règles de dépendance, conventions de nommage | `tests/Pnmt.ArchitectureTests` |
-| Intégration | Testcontainers (PG, RabbitMQ, MinIO, OpenSearch, Keycloak) + `WebApplicationFactory` | Endpoints de bout en bout, Outbox, consommateurs, migrations | `tests/Pnmt.IntegrationTests` |
+| Intégration | Testcontainers (PG, RabbitMQ, S3 de développement ADR-002, OpenSearch, Keycloak) + `WebApplicationFactory` | Endpoints de bout en bout, Outbox, consommateurs, migrations | `tests/Pnmt.IntegrationTests` |
 | Contrat | Tests dédiés | OpenAPI ↔ endpoints, `x-policy` ↔ politiques, événements ↔ catalogue, codes d'erreur ↔ catalogue | `tests/Pnmt.ContractTests` |
 | Sécurité | Intégration | Pour chaque POL : cas autorisé + refus par rôle + refus par portée ; non-fuite de la recherche | `tests/Pnmt.IntegrationTests/Security` |
 

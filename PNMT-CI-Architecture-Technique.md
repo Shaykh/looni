@@ -1,6 +1,6 @@
 # PNMT-CI — Dossier d'Architecture Technique (DAT)
 
-> Version 0.2 · 2026-12-24 · Statut : **validé (Gate 2), mis à jour en phase 3** (scellement à la validation, décisions Workflow/Catalog, ADR-001)
+> Version 0.3 · 2026-12-24 · Statut : **validé (Gate 2), mis à jour en phase 3** (scellement à la validation, décisions Workflow/Catalog, ADR-001) **et en itération 00** (CI GitHub Actions, ADR-002 stockage objet)
 > Détaille `PNMT-CI-Architecture.md` jusqu'au niveau implémentable. Contrats : `docs/api-reference/openapi.yaml`, `docs/events/catalogue-evenements.md`. Sécurité : `PNMT-CI-Securite.md`. Conventions de code : `PNMT-CI-Guide-Conception-Technique.md`.
 
 ## Table des matières
@@ -13,7 +13,7 @@
 6. [Messagerie, Outbox et Inbox](#6-messagerie-outbox-et-inbox)
 7. [Persistance par module](#7-persistance-par-module)
 8. [Modèle de données détaillé](#8-modèle-de-données-détaillé)
-9. [Stockage des fichiers](#9-stockage-des-fichiers)
+9. [Stockage des fichiers (ADR-002)](#9-stockage-des-fichiers)
 10. [Chaîne d'ingestion et OCR (ADR-001)](#10-chaîne-dingestion-et-ocr)
 11. [Recherche](#11-recherche)
 12. [Résolution de la portée et décision d'accès](#12-résolution-de-la-portée-et-décision-daccès)
@@ -58,7 +58,7 @@
 | PostgreSQL | Opérateur CloudNativePG | 1 primaire + 2 répliques | Vertical |
 | OpenSearch | Opérateur OpenSearch | 3 nœuds | Horizontal |
 | RabbitMQ | Opérateur RabbitMQ Cluster | 3 nœuds | Fixe |
-| MinIO | Opérateur MinIO | 4 nœuds minimum (erasure coding) | Horizontal |
+| Ceph RGW | Opérateur Rook (Ceph) | 3 nœuds `storage` minimum par site (moniteurs + OSD), passerelles RGW répliquées | Horizontal (OSD, passerelles) |
 | Redis / Valkey | — | 1 + réplique (Sentinel) | Fixe |
 | Keycloak | Keycloak 26+ | 2 | Fixe |
 | SFTP | `atmoz/sftp` ou équivalent durci, monté sur un bucket `deliveries` | 1 | Fixe |
@@ -74,7 +74,7 @@ sequenceDiagram
   actor D as Déposant
   participant BO as Back-office
   participant API as API (Catalog/Ingestion)
-  participant S3 as MinIO
+  participant S3 as Stockage S3
   participant PG as PostgreSQL
   participant MQ as RabbitMQ
   participant WI as Worker ingestion
@@ -118,7 +118,7 @@ sequenceDiagram
   participant P as Portail
   participant API as API (Discovery/Rights)
   participant PG as PostgreSQL
-  participant S3 as MinIO
+  participant S3 as Stockage S3
   U->>P: ouvrir la fiche PNMT-2027-000123
   P->>API: GET /public/v1/documents/{pnmtId} (jeton optionnel)
   API->>PG: fiche + access_policy (cache Redis 60 s)
@@ -136,7 +136,7 @@ sequenceDiagram
   end
 ```
 
-Les URL présignées pointent vers le reverse proxy public (`/files/...`) qui relaie vers MinIO : MinIO n'est jamais exposé directement. Pour le niveau `institution` ou `guests` avec filigrane, l'API diffuse le flux elle-même (filigrane appliqué à la volée, mis en cache 24 h par utilisateur).
+Les URL présignées pointent vers le reverse proxy public (`/files/...`) qui relaie vers le stockage S3 (Ceph RGW) : le stockage n'est jamais exposé directement. Pour le niveau `institution` ou `guests` avec filigrane, l'API diffuse le flux elle-même (filigrane appliqué à la volée, mis en cache 24 h par utilisateur).
 
 ### 3.4 Livraison d'un prestataire
 
@@ -204,7 +204,7 @@ realisation/src/backend/
 └── tests/
     ├── Pnmt.ArchitectureTests/
     ├── Pnmt.<Module>.UnitTests/
-    ├── Pnmt.IntegrationTests/       # Testcontainers : PostgreSQL, RabbitMQ, MinIO, OpenSearch, Keycloak
+    ├── Pnmt.IntegrationTests/       # Testcontainers : PostgreSQL, RabbitMQ, S3 (ADR-002), OpenSearch, Keycloak
     └── Pnmt.ContractTests/          # OpenAPI ↔ endpoints, événements ↔ catalogue, politiques
 ```
 
@@ -275,11 +275,11 @@ Une transaction n'englobe jamais deux modules. Lorsqu'une action touche deux mod
 | Catalog | `catalog` | PostgreSQL (JSONB pour `specific_metadata`) | Recherche de doublons par trigramme (`pg_trgm`) |
 | Workflow | `workflow` | PostgreSQL | Historique append-only des décisions |
 | Rights | `rights` | PostgreSQL | Cache Redis des politiques publiées (60 s) |
-| Ingestion | `ingestion` | PostgreSQL + MinIO | `stored_file` : registre de tous les objets |
+| Ingestion | `ingestion` | PostgreSQL + S3 | `stored_file` : registre de tous les objets |
 | Digitization | `digitization` | PostgreSQL | — |
 | Discovery | `discovery` | OpenSearch (+ PG pour `access_log`, `index_state`) | Projection reconstruisible |
 | Reporting | `reporting` | PostgreSQL (vues matérialisées, tables d'agrégats) | Rafraîchies sur événement + chaque nuit |
-| Preservation | `preservation` | PostgreSQL + MinIO | `fixity_check` partitionnée par mois |
+| Preservation | `preservation` | PostgreSQL + S3 | `fixity_check` partitionnée par mois |
 | Notification | `notification` | PostgreSQL | Historique d'envoi 6 mois |
 | Audit | `audit` | PostgreSQL | `audit_entry` partitionnée par mois, `INSERT` seul pour le rôle applicatif |
 
@@ -389,7 +389,30 @@ Types d'unités et parents autorisés : `university|school|institute` (racine) �
 | `supporting` | `{documentId}/{storedFileId}` | — | Oui | Selon conservation |
 | `exports` | `{exportId}.{ext}` | — | Non | Expiration 7 j |
 
-Accès : identifiants S3 distincts par composant (API : lecture `access`, `supporting`, écriture `quarantine` ; worker ingestion : `quarantine`, écriture `masters`/`access`/`text`/`thumbs` ; préservation : lecture `masters` sur les deux sites). Chiffrement côté serveur (SSE avec KMS MinIO).
+Accès : identifiants S3 distincts par composant (API : lecture `access`, `supporting`, écriture `quarantine` ; worker ingestion : `quarantine`, écriture `masters`/`access`/`text`/`thumbs` ; préservation : lecture `masters` sur les deux sites). Chiffrement côté serveur (SSE de Ceph RGW, clés dans un KMS : Vault ou OpenBao).
+
+### 9.1 ADR-002 — Stockage objet S3
+
+**Statut** : accepté le 2026-12-24 (remplace le choix initial de MinIO).
+
+**Contexte** : la plateforme dépend d'un stockage objet compatible S3 pour tous ses fichiers, avec un **verrouillage d'objet en mode compliance** pour les copies maîtresses scellées (RG-260, rétention 100 ans), une réplication vers un site secondaire et un hébergement souverain sur une stack libre (C6). MinIO avait été retenu en phase 1. **Constat du 2026-12-24** (itération 00, Task 3) : les images `minio/minio` et `minio/mc` sont introuvables sur Docker Hub et sur Quay, et les dépôts GitHub `minio/minio` et `minio/mc` sont archivés ; l'édition communautaire ne reçoit donc plus de correctifs. Les annonces de l'éditeur à l'origine de cet arrêt ne sont pas reproduites ici.
+
+**Options étudiées**
+
+| Option | Pour | Contre |
+|---|---|---|
+| **Ceph RGW** (passerelle S3 de Ceph, opérateur Rook) | Object Lock (modes governance et compliance), versionnement, réplication multisite, chiffrement côté serveur ; licence libre (LGPL, à confirmer lors de l'inventaire des licences, Guide C4) ; projet communautaire de longue date, porté par une fondation, déployé par de nombreux hébergeurs (références à recueillir lors de la qualification) | Exploitation plus exigeante (cluster Ceph : moniteurs, OSD, disques dédiés) ; empreinte élevée pour un poste de développement |
+| MinIO compilé depuis les sources | Aucun changement de code | Projet archivé, aucun correctif de sécurité, AGPL |
+| SeaweedFS, RustFS, Garage | Légers | Maturité de l'Object Lock en mode compliance et de la réplication insuffisamment prouvée pour la copie maîtresse d'archives nationales (Garage : pas d'Object Lock) |
+| Stockage S3 de l'hébergeur | Pas d'exploitation | Dépend d'une offre souveraine disponible en Côte d'Ivoire ; reste possible si elle offre l'Object Lock compliance |
+
+**Décision**
+- **Production et préproduction** (infrastructure cible, à partir de l'itération 09) : Ceph RGW déployé par **Rook** sur les nœuds du pool `storage` (DAT §15), un cluster par site, réplication multisite RGW vers le site secondaire pour les buckets répliqués (tableau ci-dessus).
+- **Recette transitoire D-1** (VM Docker Compose, itérations 01 à 08, `planning/README.md`) : même implémentation S3 légère que le poste de développement ; la recette bascule sur Ceph RGW avec l'infrastructure cible (itération 09).
+- **Poste de développement et tests d'intégration** : une implémentation S3 légère prenant en charge la création de bucket avec Object Lock et l'API S3 utilisée par l'application. Elle est choisie après un court essai (Object Lock compliance, compatibilité `AWSSDK.S3`, licence libre, image maintenue, moins de 1 Go de mémoire). L'essai demande Docker ; il est réalisé dès que l'environnement Docker du poste est disponible et son résultat est consigné ici.
+- **Code applicatif** : uniquement l'API S3 standard via `AWSSDK.S3` (Apache 2.0) derrière `IObjectStorage` ; aucune API propriétaire d'un fournisseur. Le comportement WORM des buckets `masters` et `masters-tiff` est vérifié par un test sur Ceph RGW en préproduction (itération 09) ; la réplication multisite RGW est mise en place et testée à l'itération 07 (sur une instance Ceph de test si l'infrastructure cible n'est pas encore disponible) puis sur l'infrastructure cible à l'itération 09.
+
+**Conséquences** : pool `storage` dimensionné pour Ceph (disques dédiés, 3 nœuds minimum par site) ; compétence Ceph à prévoir dans l'équipe d'exploitation (R12) ; un écart de comportement entre l'implémentation de développement et Ceph RGW est possible, d'où le test WORM sur Ceph avant la mise en production.
 
 ## 10. Chaîne d'ingestion et OCR
 
@@ -562,15 +585,15 @@ Pipeline d'une requête back-office :
 
 ### 15.2 Kubernetes
 
-- Distribution : **RKE2** (ou offre managée de l'hébergeur) — 3 nœuds de contrôle, nœuds de travail par pool : `general` (API, portail, Keycloak), `data` (PG, OpenSearch, RabbitMQ, avec disques locaux NVMe), `ocr` (nœuds CPU dédiés, autoscaling), `storage` (MinIO), `gpu` (**optionnel**, non provisionné en V1 ; prévu pour l'extraction IA, ADR-001).
+- Distribution : **RKE2** (ou offre managée de l'hébergeur) — 3 nœuds de contrôle, nœuds de travail par pool : `general` (API, portail, Keycloak), `data` (PG, OpenSearch, RabbitMQ, avec disques locaux NVMe), `ocr` (nœuds CPU dédiés, autoscaling), `storage` (Ceph, Rook), `gpu` (**optionnel**, non provisionné en V1 ; prévu pour l'extraction IA, ADR-001).
 - Ingress : **Traefik** ou **ingress-nginx** + cert-manager (certificats ACME ou PKI de l'hébergeur), ModSecurity.
-- Opérateurs : CloudNativePG, OpenSearch Operator, RabbitMQ Cluster Operator, MinIO Operator, KEDA, External Secrets.
+- Opérateurs : CloudNativePG, OpenSearch Operator, RabbitMQ Cluster Operator, Rook (Ceph), KEDA, External Secrets.
 - Manifestes : **Helm** chart `pnmt` (un sous-chart par composant applicatif) + valeurs par environnement dans `realisation/deploy/helm/` ; dépendances (opérateurs) en IaC séparée dans `realisation/infra/`.
 - IaC : Terraform/OpenTofu si l'hébergeur fournit une API ; sinon Ansible pour les VM et RKE2.
 
 ### 15.3 Local
 
-`realisation/infra/local-dev/docker-compose.yml` : PostgreSQL, RabbitMQ (management), MinIO (+ init des buckets), OpenSearch (1 nœud) + Dashboards, Redis, Keycloak (import de `docs/keycloak/realm-pnmt-dev.json`), ClamAV, MailHog (SMTP de test), SFTP. L'API et les workers tournent depuis l'IDE ou en conteneur.
+`realisation/infra/local-dev/docker-compose.yml` : PostgreSQL, RabbitMQ (management), stockage S3 de développement (ADR-002, + init des buckets), OpenSearch (1 nœud) + Dashboards, Redis, Keycloak (import de `docs/keycloak/realm-pnmt-dev.json`), ClamAV, MailHog (SMTP de test), SFTP. L'API et les workers tournent depuis l'IDE ou en conteneur.
 
 ## 16. Pipeline CI/CD
 
@@ -595,7 +618,7 @@ Versionnement sémantique, tags Git, notes de version générées.
 | Donnée | Méthode | Fréquence | Rétention | Cible RPO |
 |---|---|---|---|---|
 | PostgreSQL | CloudNativePG : sauvegarde de base + archivage WAL continu vers un bucket du **site secondaire** | Base quotidienne, WAL continu | 35 j + mensuelles 12 mois | 1 h (5 min réaliste) |
-| Stockage objet (maîtres et diffusion) | Réplication MinIO site à site (asynchrone) + versionnement | Continue | Permanente (maîtres) | 24 h (minutes réalistes) |
+| Stockage objet (maîtres et diffusion) | Réplication multisite Ceph RGW (asynchrone) + versionnement | Continue | Permanente (maîtres) | 24 h (minutes réalistes) |
 | OpenSearch | Snapshots vers S3 secondaire | Quotidienne | 14 j | Reconstruisible (P7) |
 | Keycloak | Base PostgreSQL dédiée, même politique | — | — | 1 h |
 | Configuration | Git (Helm, IaC) | — | — | 0 |
@@ -643,7 +666,7 @@ Versionnement sémantique, tags Git, notes de version générées.
 | Persistance | `Microsoft.EntityFrameworkCore`, `Npgsql.EntityFrameworkCore.PostgreSQL`, `EFCore.NamingConventions` | MIT / PostgreSQL |
 | Bus, Outbox, RabbitMQ | `WolverineFx`, `WolverineFx.EntityFrameworkCore`, `WolverineFx.Postgresql`, `WolverineFx.RabbitMQ` | MIT |
 | Validation | `FluentValidation`, `JsonSchema.Net` (schémas par type) | Apache 2.0 / MIT |
-| Stockage objet | `Minio` (ou `AWSSDK.S3`) | Apache 2.0 |
+| Stockage objet | `AWSSDK.S3` (API S3 standard, ADR-002) | Apache 2.0 |
 | Recherche | `OpenSearch.Client` | Apache 2.0 |
 | Cache | `StackExchange.Redis`, `Microsoft.Extensions.Caching.Hybrid` | MIT |
 | Keycloak (admin) | Appels REST typés générés depuis l'OpenAPI admin Keycloak (ou `Keycloak.AuthServices.Sdk`) | MIT |
@@ -665,7 +688,8 @@ Web : voir `PNMT-CI-Guide-Conception-Technique.md` partie Web.
 | R5 | Capacité réseau du datacenter (upload de livraisons volumineuses, consultation nationale) | Moyenne | Lenteurs | SFTP avec reprise, copie de diffusion compressée, cache, CDN national si disponible |
 | R6 | Licences de dépendances devenant commerciales (cas MediatR, MassTransit, FluentAssertions) | Moyenne | Coût, migration | Inventaire des licences en CI, abstractions minces, choix d'alternatives documentés |
 | R7 | Fuite de contenu restreint via la recherche (extraits) | Faible | Atteinte aux droits d'auteur | Filtre de consultation sur `content` et `highlight`, tests de non-fuite |
-| R8 | Croissance du stockage au-delà de l'hypothèse | Moyenne | Coût | Suivi trimestriel, MinIO extensible, compression de la copie de diffusion |
+| R8 | Croissance du stockage au-delà de l'hypothèse | Moyenne | Coût | Suivi trimestriel, Ceph extensible par ajout d'OSD, compression de la copie de diffusion |
 | R9 | Complexité du modèle à 8 types documentaires dès la V1 | Moyenne | Délai | Tronc commun Dublin Core, schémas JSON par type, priorisation des types dans le planning |
-| R11 | Qualité d'extraction insuffisante en V1 ou hallucinations lors d'un passage à l'IA (ADR-001) | Moyenne | Recherche dégradée, corpus de similitudes pollué | Extractions versionnées et réversibles, contrôle anti-hallucination, critères de passage mesurés, maîtres conservés pour retraitement |
 | R10 | Couplage Workflow / Catalog (propriété du statut) | Moyenne | Bugs de cohérence | Décision en phase 3 (fusion possible), tests d'intégration du cycle de vie |
+| R11 | Qualité d'extraction insuffisante en V1 ou hallucinations lors d'un passage à l'IA (ADR-001) | Moyenne | Recherche dégradée, corpus de similitudes pollué | Extractions versionnées et réversibles, contrôle anti-hallucination, critères de passage mesurés, maîtres conservés pour retraitement |
+| R12 | Exploitation de Ceph (compétence rare, opérations disques) (ADR-002) | Moyenne | Incident de stockage, perte de disponibilité | Rook, procédures d'exploitation et de restauration testées (itération 09), formation de l'équipe d'exploitation, support communautaire ou commercial à prévoir |
