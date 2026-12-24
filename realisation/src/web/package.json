@@ -1,0 +1,25 @@
+{
+  "name": "@pnmt/web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=24.15.0 <25",
+    "pnpm": ">=10.0.0 <11"
+  },
+  "scripts": {
+    "build": "pnpm -r run build",
+    "test": "pnpm -r run test",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "gen:api": "pnpm -r run gen:api",
+    "typecheck": "pnpm -r run typecheck"
+  },
+  "devDependencies": {
+    "@pnmt/config": "workspace:*",
+    "eslint": "9.39.5",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}

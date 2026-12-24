@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# sharp embarque libvips (LGPL, Guide C4 : decision au cas par cas) ; next/image n'est pas utilise.
+ignoredOptionalDependencies:
+  - sharp

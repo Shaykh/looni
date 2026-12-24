@@ -61,7 +61,7 @@ Environ 60 établissements, 150 000 documents d'archives à numériser (environ 
 - Hébergement **souverain en Côte d'Ivoire**, sauvegarde sur un second site distinct
 - Stack open source : .NET (back-end), React (web), PostgreSQL, OpenSearch, stockage objet compatible S3, OCRmyPDF/Tesseract
 - Identité : Keycloak central, MFA pour les rôles d'administration et de validation, fédération SSO avec les universités ultérieurement
-- Conventions : documents en français, code en anglais sans accent, CI GitLab, commits `Iteration NN : <sujet> (taches x a y)`
+- Conventions : documents en français, code en anglais sans accent, dépôt GitHub et CI GitHub Actions, commits `Iteration NN : <sujet> (taches x a y)`
 
 ## Documents du projet
 

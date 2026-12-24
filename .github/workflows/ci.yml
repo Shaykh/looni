@@ -1,0 +1,173 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  contracts-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: realisation/src/web/.nvmrc
+          package-manager-cache: false
+      - run: npx --yes @redocly/cli@2.99.0 lint docs/api-reference/openapi.yaml
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('realisation/src/backend/Directory.Packages.props', 'realisation/src/backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet format realisation/src/backend/Pnmt.sln --verify-no-changes
+      - run: dotnet build realisation/src/backend/Pnmt.sln -c Release
+      # Filtre par trait et non par projet : des tests unitaires vivent dans Pnmt.IntegrationTests (REV-00-107).
+      - run: dotnet test realisation/src/backend/Pnmt.sln -c Release --no-build --filter "Category!=Integration" --logger trx --results-directory TestResults
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trx-unit
+          path: TestResults/*.trx
+
+  backend-integration:
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('realisation/src/backend/Directory.Packages.props', 'realisation/src/backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet test realisation/src/backend/Pnmt.sln -c Release --filter "Category=Integration" --logger trx --results-directory TestResults
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trx-integration
+          path: TestResults/*.trx
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: realisation/src/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: realisation/src/web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: realisation/src/web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: realisation/src/web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm gen:api && git diff --exit-code packages/api-client/src/schema.d.ts
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks-action liste les commits de la pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Licence gitleaks-action non requise : le depot appartient a un compte personnel.
+      - name: Secrets (gitleaks)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('realisation/src/backend/Directory.Packages.props', 'realisation/src/backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: realisation/src/web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: realisation/src/web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: realisation/src/web/pnpm-lock.yaml
+      - run: dotnet restore realisation/src/backend/Pnmt.sln
+      - name: Vulnerabilites NuGet (High ou Critical)
+        run: |
+          dotnet list realisation/src/backend/Pnmt.sln package --vulnerable --include-transitive --format json > nuget-vulnerabilities.json
+          cat nuget-vulnerabilities.json
+          jq -e '[.. | objects | select(.severity? == "High" or .severity? == "Critical")] | length == 0' nuget-vulnerabilities.json
+      - name: Licences NuGet (Guide C4)
+        working-directory: realisation/src/backend
+        run: |
+          dotnet tool restore
+          dotnet nuget-license -i Pnmt.sln -t -a ../../../.github/licenses/nuget-allowed-licenses.json -o Table
+      - run: pnpm install --frozen-lockfile
+        working-directory: realisation/src/web
+      - name: Vulnerabilites npm
+        working-directory: realisation/src/web
+        run: pnpm audit --audit-level high
+      - name: Licences npm (Guide C4)
+        working-directory: realisation/src/web
+        run: pnpm licenses list --json | node ../../../.github/licenses/check-npm-licenses.mjs
+
+  # Seul statut a exiger dans la protection de main (D2).
+  ci:
+    if: always()
+    needs: [contracts-lint, backend, backend-integration, web, security]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verifier le resultat des jobs requis
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || exit 1
+          done

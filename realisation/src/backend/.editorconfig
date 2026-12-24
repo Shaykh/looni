@@ -1,0 +1,36 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.{csproj,props,json,yml,yaml}]
+indent_size = 2
+
+[*.sln]
+end_of_line = crlf
+indent_style = tab
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+
+# Règles abaissées (justification ; liste reprise dans la note de réalisation de l'itération 00).
+# SharedKernel.
+# CA1716 : le type « Error » est imposé par le plan et le guide ; le code n'est consommé qu'en C#.
+[src/BuildingBlocks/Pnmt.SharedKernel/**.cs]
+dotnet_diagnostic.CA1716.severity = none
+
+# MA0004 (ConfigureAwait) : sans objet dans le point d'entrée d'un hôte ASP.NET Core (aucun SynchronizationContext).
+[**/Program.cs]
+dotnet_diagnostic.MA0004.severity = none
+
+# Projets de tests.
+# CA1707 : noms de tests « Methode_condition_resultat » imposés par le guide A2.
+# MA0004 : ConfigureAwait(false) est déconseillé dans le code exécuté par xUnit (xUnit1030), sans SynchronizationContext utile.
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.MA0004.severity = none

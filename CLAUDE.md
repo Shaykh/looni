@@ -12,7 +12,7 @@ Plateforme Nationale des Mémoires et Thèses de Côte d'Ivoire. Méthode : skil
 
 ## Stack
 
-.NET 10 (monolithe modulaire, Minimal APIs, EF Core/PostgreSQL, Wolverine + RabbitMQ, Outbox), Next.js (portail) + React/Vite (back-office) en monorepo pnpm, OpenSearch, MinIO (S3), Keycloak, OCRmyPDF/Tesseract (substituable hybride ou IA, ADR-001 du DAT), Kubernetes, GitLab CI.
+.NET 10 (monolithe modulaire, Minimal APIs, EF Core/PostgreSQL, Wolverine + RabbitMQ, Outbox), Next.js (portail) + React/Vite (back-office) en monorepo pnpm, OpenSearch, stockage objet S3 (Ceph RGW en production, ADR-002 du DAT), Keycloak, OCRmyPDF/Tesseract (substituable hybride ou IA, ADR-001 du DAT), Kubernetes, dépôt GitHub et CI GitHub Actions.
 
 ## Conventions essentielles
 
@@ -23,20 +23,26 @@ Plateforme Nationale des Mémoires et Thèses de Côte d'Ivoire. Méthode : skil
 - Erreurs `problem+json` avec codes stables (catalogue : Guide A7).
 - Aucune donnée personnelle dans les logs ; aucun secret commité (`.env.example` seulement).
 
-## Commandes (disponibles à partir de l'itération 00)
+## Commandes (vérifiées à l'itération 00)
 
 ```
-# dépendances locales
+# dépendances locales (Docker ; sur ce poste, Docker est dans WSL2 — non encore validé, D8)
 docker compose -f realisation/infra/local-dev/docker-compose.yml up -d
 # backend
-dotnet build realisation/src/backend/Pnmt.sln
-dotnet test  realisation/src/backend/Pnmt.sln
-# web
-pnpm -C realisation/src/web install
-pnpm -C realisation/src/web gen:api
-pnpm -C realisation/src/web test
+dotnet build  realisation/src/backend/Pnmt.sln -c Release          # 0 avertissement exigé
+dotnet format realisation/src/backend/Pnmt.sln --verify-no-changes
+dotnet test   realisation/src/backend/Pnmt.sln --filter "Category!=Integration"
+dotnet test   realisation/src/backend/Pnmt.sln --filter "Category=Integration"   # vert en CI ; non exécuté localement (D8) : Docker ; S3 = RustFS (ADR-002), aucune variable requise
+# web (pnpm 10 requis : `npm i -g pnpm@10` ; via corepack, pnpm -C depuis la racine prend une autre version)
+pnpm -C realisation/src/web install --frozen-lockfile
+pnpm -C realisation/src/web gen:api        # schema.d.ts versionné, doit rester identique
+pnpm -C realisation/src/web lint && pnpm -C realisation/src/web format:check && pnpm -C realisation/src/web typecheck
+pnpm -C realisation/src/web test && pnpm -C realisation/src/web build
 # contrat
 npx @redocly/cli lint docs/api-reference/openapi.yaml
+# licences (listes blanches dans .github/licenses/, Guide C4)
+(cd realisation/src/backend && dotnet tool restore && dotnet nuget-license -i Pnmt.sln -t -a ../../../.github/licenses/nuget-allowed-licenses.json -o Table)
+(cd realisation/src/web && pnpm licenses list --json | node ../../../.github/licenses/check-npm-licenses.mjs)
 ```
 
 ## Environnement

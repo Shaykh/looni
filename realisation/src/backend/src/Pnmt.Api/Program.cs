@@ -1,0 +1,84 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Pnmt.Access;
+using Pnmt.Audit;
+using Pnmt.Catalog;
+using Pnmt.Digitization;
+using Pnmt.Discovery;
+using Pnmt.Ingestion;
+using Pnmt.Notification;
+using Pnmt.Organization;
+using Pnmt.Preservation;
+using Pnmt.Reporting;
+using Pnmt.Rights;
+using Pnmt.Workflow;
+using Pnmt.Infrastructure.Common.Http;
+using Pnmt.Infrastructure.Common.Messaging;
+using Pnmt.Infrastructure.Common.Observability;
+using Pnmt.Infrastructure.Common.Security;
+using Pnmt.Infrastructure.Common.Storage;
+
+const string ReadyTag = "ready";
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddPnmtObservability("pnmt-api");
+builder.Host.UsePnmtMessaging(builder.Configuration);
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddPnmtAuthorization(builder.Configuration);
+builder.Services.AddPnmtStorage();
+builder.Services.AddOpenApi();
+
+builder.Services.AddOrganizationModule(builder.Configuration);
+builder.Services.AddAccessModule(builder.Configuration);
+builder.Services.AddCatalogModule(builder.Configuration);
+builder.Services.AddWorkflowModule(builder.Configuration);
+builder.Services.AddRightsModule(builder.Configuration);
+builder.Services.AddIngestionModule(builder.Configuration);
+builder.Services.AddDigitizationModule(builder.Configuration);
+builder.Services.AddDiscoveryModule(builder.Configuration);
+builder.Services.AddReportingModule(builder.Configuration);
+builder.Services.AddPreservationModule(builder.Configuration);
+builder.Services.AddNotificationModule(builder.Configuration);
+builder.Services.AddAuditModule(builder.Configuration);
+
+builder.Services.AddOptions<MessagingOptions>().BindConfiguration(MessagingOptions.SectionName);
+builder.Services.AddSingleton<RabbitMqHealthConnection>();
+builder.Services.AddHealthChecks()
+    .AddNpgSql(builder.Configuration.GetConnectionString(MessagingSetup.DatabaseConnectionName)!, name: "postgresql", tags: [ReadyTag])
+    .AddRabbitMQ(provider => provider.GetRequiredService<RabbitMqHealthConnection>().GetAsync(), name: "rabbitmq", tags: [ReadyTag])
+    .AddCheck<S3HealthCheck>("s3", tags: [ReadyTag]);
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(ReadyTag) }).AllowAnonymous();
+
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Test"))
+{
+    app.MapOpenApi("/openapi/v1.json").AllowAnonymous();
+}
+
+app.MapOrganizationEndpoints();
+app.MapAccessEndpoints();
+app.MapCatalogEndpoints();
+app.MapWorkflowEndpoints();
+app.MapRightsEndpoints();
+app.MapIngestionEndpoints();
+app.MapDigitizationEndpoints();
+app.MapDiscoveryEndpoints();
+app.MapReportingEndpoints();
+app.MapPreservationEndpoints();
+app.MapNotificationEndpoints();
+app.MapAuditEndpoints();
+
+await app.RunAsync();
+
+/// <summary>Point d'entrée exposé aux tests (<c>WebApplicationFactory</c>).</summary>
+public partial class Program;
