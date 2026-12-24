@@ -251,11 +251,143 @@ Vérifié sans Docker par une sonde jetable hors dépôt (transports et persista
 
 ## Avancement Task 7
 
-_À compléter._
+**Step 1 réalisé par l'orchestrateur** (pour que l'implémenteur n'ait pas à deviner) : `realisation/contract-coverage.json` généré par script depuis les sections « Contrats » des US (spécifications par domaine) et la colonne « US / exigences » du tableau de découpage de `planning/README.md`. Règle : itération prévue = **itération de la première US qui cite l'opération**. 90 opérations, toutes rattachées ; 8 opérations citées par des US de plusieurs itérations (`listDisciplines` 1/2/4, `getPublicStatistics` 4/8, `getMyProfile` 1/4, `updateInstitutionSettings` 1/3, `getManagedDocument` 2/3, `updateDocument` 2/3/5, `uploadDocumentFile` 2/8, `submitDocument` 3/5/8) : la plus petite est retenue, les itérations suivantes enrichissent l'opération.
+
+**Statut : Steps 2 à 5 faits.** Aucune validation de cette tâche n'exige Docker.
+
+Livré :
+
+- `Pnmt.ArchitectureTests` : `ArchitectureFixture`, `ModuleDependencyTests`, `LayerDependencyTests`, `NamingTests`, `RuleSamples` (violations volontaires).
+- `Pnmt.ContractTests` : `ApiFactory`, `RepositoryFiles`, `OpenApiContract`, `ContractOperation`, `ContractCoverage`, `CoveragePlan`, `CoverageException`, `OpenApiCoverageTests`, `PolicyRegistryTests`, `EventCatalogueTests`, `ErrorCodeCatalogueTests`.
+- `Pnmt.Infrastructure.Common/Security/PublicPolicyMetadata.cs`.
+
+#### Techniques retenues
+
+- API démarrée sans Docker (environnement `Test`) : `DisableAllExternalWolverineTransports`, `DisableAllWolverineMessagePersistence`, `RunWolverineInSoloMode`, retrait des health checks « ready », configuration factice (hôtes `unused.invalid`). `Program.cs` n'est pas modifié.
+- Contrat lu avec `Microsoft.OpenApi` 2.x + `Microsoft.OpenApi.YamlReader`. La racine du dépôt est repérée par `docs/api-reference/openapi.yaml` (un dossier `docs/` seul désignerait `realisation/`).
+- Opération anonyme : `security: []` ou exigence vide `{}`.
+- Les références entre projets sont aussi contrôlées dans les `.csproj` : une référence inutilisée n'apparaît pas dans l'assembly compilée, l'analyse des types ne la voit pas.
+- La règle entre modules est limitée aux espaces de noms `Pnmt.*` : le type généré `JasperFx.Generated.DiscoveredEventModels` porte le même nom dans chaque module et provoquait 11 faux positifs.
+- Couches `Domain` / `Application` et événements vides en 00 : les règles et les comparaisons sont prouvées sur des violations et des endpoints fictifs, propres aux projets de tests.
+
+#### Écarts
+
+- `PublicPolicyMetadata` ajouté au code de production (non listé dans les fichiers de la tâche) : le Step 3 règle 2 et la Sécurité §9 exigent une « métadonnée de politique publique », qui n'existait pas. Aucun endpoint ne la porte encore.
+- Fichiers de tests ajoutés au-delà de la liste (un type par fichier, MA0048 ; utilitaires). `RuleSamples.cs` désactive MA0048.
+
+#### Vérification manuelle (Step 5)
+
+Référence temporaire `Pnmt.Catalog` → `Pnmt.Workflow`, référence seule :
+
+```
+ModuleDependencyTests.Module_project_only_references_other_modules_through_contracts(module: "Catalog") [FAIL]
+Pnmt.Catalog must only reference the Contracts project of another module
+échec : 1, réussite : 157, total : 158
+```
+
+Avec en plus une classe temporaire `Pnmt.Catalog.Domain.TemporaryViolation` utilisant `WorkflowModule` :
+
+```
+ModuleDependencyTests.Module_types_do_not_depend_on_another_module_internals(module: "Catalog", other: "Workflow") [FAIL]
+    Pnmt.Catalog.Domain.TemporaryViolation does depend on "Pnmt.Workflow.WorkflowModule"
+échec : 2, réussite : 156, total : 158
+```
+
+Référence et classe retirées ; `git diff --stat -- realisation/src/backend/src/Modules` est vide.
+
+#### Validation
+
+`dotnet build -c Release` : 0 avertissement, 0 erreur ; `dotnet format --verify-no-changes` : aucun écart ; `dotnet test --filter "Category!=Integration"` : 230 réussis (SharedKernel 5, Integration 28, Architecture 176, Contract 21). Commande du Step 5 : 197 réussis (Architecture 176, Contract 21).
 
 ## Avancement Task 8
 
-_À compléter._
+Statut : Steps 1 à 6 réalisés le 2026-12-24 (non commités). Contenu produit avec l'aide de l'IA.
+
+### Livré (`realisation/src/web/`)
+
+- Racine : `package.json` (pnpm 10.34.10 dans `packageManager`, scripts `build`, `test`, `lint`, `format`, `format:check`, `gen:api`, `typecheck`), `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc` (24), `tsconfig.base.json`, `eslint.config.js`, `.prettierrc`, `.prettierignore`, `.gitignore`, `pnpm-lock.yaml`.
+- `packages/config` : configurations ESLint, Prettier et tsconfig partagées.
+- `packages/api-client` : `schema.d.ts` généré et versionné, `createPnmtClient`, `ApiError`, 2 tests.
+- `packages/ui` : thème Mantine PNMT, `AppShellLayout`, `errors.fr.ts` (29 codes A7), 2 tests.
+- `apps/portal` (Next.js, App Router) : accueil, `/a-propos`, `/mentions-legales`, `/robots.txt` dynamique, `/api/health`, 7 tests.
+- `apps/backoffice` (React + Vite) : routes `/` et 404, TanStack Query (`staleTime` 30 s, Guide B2), aucune authentification, 1 test.
+
+### Environnement
+
+Node 24.22.1. pnpm absent du PATH : pnpm 10.34.10 installé par `npm i --prefix <dossier temporaire de session> pnpm@10.34.10`, puis ajouté au PATH de la session (rien d'installé globalement). Corepack a été essayé puis écarté : il lit `packageManager` dans le répertoire courant et non dans la cible de `-C` ; depuis la racine du dépôt, il lance pnpm 12, qui échoue (`ERR_PNPM_BAD_PM_VERSION`). Les commandes `pnpm -C realisation/src/web ...` supposent donc un pnpm 10 installé (`npm i -g pnpm@10.34.10`), ou un lancement depuis `realisation/src/web` avec corepack.
+
+### Versions et licences (dépendances directes, épinglées exactement)
+
+| Paquet | Version | Licence |
+|---|---|---|
+| pnpm (outil) | 10.34.10 | MIT |
+| next | 16.5.3 | MIT |
+| react, react-dom | 19.3.1 | MIT |
+| @mantine/core, @mantine/hooks | 9.9.2 | MIT |
+| @tanstack/react-query | 5.108.9 | MIT |
+| react-router | 8.5.5 | MIT |
+| openapi-fetch | 0.17.0 | MIT |
+| openapi-typescript | 7.13.0 | MIT |
+| typescript | 5.9.3 | Apache-2.0 |
+| vite | 8.4.6 | MIT |
+| @vitejs/plugin-react | 6.4.0 | MIT |
+| vitest | 5.1.2 | MIT |
+| jsdom | 31.3.0 | MIT |
+| @testing-library/react | 16.3.3 | MIT |
+| @testing-library/dom | 10.4.2 | MIT |
+| eslint, @eslint/js | 9.39.5 | MIT |
+| typescript-eslint | 8.77.0 | MIT |
+| eslint-plugin-react | 7.37.5 | MIT |
+| eslint-plugin-jsx-a11y | 6.10.2 | MIT |
+| prettier | 3.10.3 | MIT |
+| @types/node | 24.19.5 | MIT |
+| @types/react | 19.3.4 | MIT |
+| @types/react-dom | 19.3.0 | MIT |
+
+Inventaire transitif (`pnpm licenses list`) : MIT, Apache-2.0, BSD-2/3-Clause, 0BSD, ISC, MPL-2.0 (`axe-core`, `lightningcss`), et quatre licences **hors liste du Guide C4**, à arbitrer avant le contrôle de licences de la Task 9 :
+
+- `BlueOak-1.0.0` : `lru-cache`, `minimatch`, `@isaacs/nonrecursive-glob-match` ;
+- `Python-2.0` : `argparse` ;
+- `CC-BY-4.0` : `caniuse-lite` (données, dépendance de Next.js) ;
+- `CC0-1.0` : `language-subtag-registry`.
+
+`pnpm audit --audit-level high` : `No known vulnerabilities found` (idem sans seuil).
+
+### Validations
+
+`install`, `gen:api`, `lint`, `format:check`, `typecheck`, `test` (12 tests : ui 2, api-client 2, portail 7, back-office 1), `build` (les deux applications) : réussies. Second `gen:api` : `schema.d.ts` identique. `install --frozen-lockfile` : réussi. Le déterminisme est à reconfirmer par `git diff` après commit (job CI). Aucun serveur démarré : `robots.txt` et `/api/health` n'ont pas été appelés en HTTP (`robots` est testé unitairement et marqué dynamique au build).
+
+### Écarts et décisions
+
+1. **Chemin du contrat** : le plan (Step 2) et le Guide B2 donnent `../../../../docs/...`, qui ne mène pas à `docs/` depuis `packages/api-client`. Le script utilise `../../../../../docs/api-reference/openapi.yaml`. À corriger dans le plan et le Guide.
+2. **TypeScript 5.9.3** au lieu de 7.1.2 : `typescript-eslint` exige `<6.1.0` et `openapi-typescript` `^5.x`.
+3. **ESLint 9.39.5** au lieu de 10.x : `eslint-plugin-react` et `eslint-plugin-jsx-a11y` ne déclarent pas la prise en charge d'ESLint 10.
+4. **`sharp` non installé** (`ignoredOptionalDependencies`) : ses binaires libvips sont sous LGPL (Guide C4 : au cas par cas). `next/image` n'est pas utilisé ; à décider avant d'optimiser des images (Guide B5).
+5. **`errors.fr.ts`** : codes extraits du tableau A7 par script ; le test lit directement le Guide et vérifie l'égalité des deux ensembles.
+6. `lint` exécute `eslint .` à la racine (récursif par nature) au lieu de `pnpm -r`.
+7. Réponse `problem+json` illisible ou sans `code` : `ApiError` avec `code` = `server.error` et le statut HTTP réel.
+8. **i18n (Guide B6)** : textes regroupés dans des fichiers `messages/fr.ts`, sans `next-intl` ni `i18next` (hors périmètre de la tâche). Restent aussi hors périmètre : tests `axe`/Playwright (B7, checklist C5), React Hook Form/Zod, `If-Match` dans le client (B2), métadonnées de référencement avancées et `sitemap.xml` (B5).
+9. Couleur primaire (vert, contraste prévu pour du texte blanc, non mesuré) : hypothèse, aucune charte fournie.
+10. Aucune police distante. La télémétrie Next.js a été désactivée pendant les validations (`NEXT_TELEMETRY_DISABLED=1`) mais ne l'est pas par le dépôt.
+11. Ajouts non listés dans le plan : `.prettierignore`, `.gitignore` local (`.next/`, `next-env.d.ts`, `*.tsbuildinfo`), `apps/portal/app/PortalShell.tsx` (composant client requis pour passer `next/link` à Mantine).
+
+### Modifications proposées hors `realisation/src/web/` (non faites)
+
+- Task 9 : définir `NEXT_TELEMETRY_DISABLED=1` en CI et dans les Dockerfiles ; ajouter `output: 'standalone'` (et `outputFileTracingRoot`) à `next.config.ts` ; indiquer `package_json_file: realisation/src/web/package.json` à `pnpm/action-setup` ; Node >= 24.15.
+- Plan et Guide B2 : corriger le chemin du contrat.
+- `CLAUDE.md` / guide de démarrage : préciser que pnpm 10 doit être installé.
+
+### Arbitrages de l'orchestrateur sur la Task 8 (2026-12-24)
+
+| Écart | Décision |
+|---|---|
+| Chemin du contrat dans `gen:api` (5 niveaux, et non 4) | Accepté ; plan Task 8 Step 2 et Guide B2 corrigés |
+| TypeScript 5.9 et ESLint 9 (plugins incompatibles avec les majeures récentes) | Accepté ; montée via Dependabot quand les plugins suivront |
+| `sharp` non installé (binaires libvips LGPL) | Accepté : pas d'optimisation d'images Next.js en V1 de socle ; à réexaminer si des images sont servies par le portail |
+| Licences transitives BlueOak-1.0.0, Python-2.0, CC0-1.0, CC-BY-4.0 | Admises pour l'outillage transitif (Guide C4 complété) ; **soumis à l'utilisateur au point d'arrêt** |
+| pnpm 10 requis hors corepack depuis la racine | `CLAUDE.md` complété ; à reprendre dans `local-onboarding.md` (Task 10) |
+| Propositions pour la Task 9 (`output: 'standalone'`, `NEXT_TELEMETRY_DISABLED`, `pnpm/action-setup` sur le `package.json` web, Node depuis `.nvmrc`) | Intégrées au plan, Task 9 |
+| Non faits (i18n bibliothèque, axe/Playwright, sitemap, `If-Match`) | Hors périmètre de la Task 8 ; itérations 01 à 04 et 09 |
 
 ## Avancement Task 9
 
@@ -280,6 +412,12 @@ _À compléter._
 
 - **Revue 2 du groupe 2** (`iteration-00-g2-revue-2.md`, verdict Conforme) : REV-00-109 (ligne périmée de la note Task 5), REV-00-110 (`DeferredProblemResult` implémente `IStatusCodeHttpResult`) et REV-00-111 (message de la fixture en anglais) corrigés par l'orchestrateur.
 - **REV-00-107, emplacement des tests unitaires** (orchestrateur) : accepté dans `Pnmt.IntegrationTests/Unit/` et `Pnmt.ArchitectureTests` pour ne pas créer un 33e projet ; en contrepartie, la CI (Task 9) filtre par trait `Category` et non par nom de projet (plan amendé). Renommage ou projet `Pnmt.Infrastructure.UnitTests` à reconsidérer à l'itération 01.
+
+### Arbitrages de l'orchestrateur sur la Task 7 (2026-12-24)
+
+- `PublicPolicyMetadata` (production, `Infrastructure.Common/Security`) : **accepté** — exigé par `PNMT-CI-Securite.md` §9 et la règle 2 du Step 3 (opérations anonymes avec politique publique explicite) ; aucun endpoint ne le porte encore.
+- Contrôle des `ProjectReference` en plus d'ArchUnitNET, règle inter-modules par assembly limitée aux espaces de noms `Pnmt.*`, repérage de la racine par `docs/api-reference/openapi.yaml`, fichiers de tests supplémentaires : **acceptés** (nécessaires pour que les règles échouent réellement).
+- Plan : mention de `Microsoft.OpenApi.Readers` remplacée par `Microsoft.OpenApi.YamlReader`.
 
 ## Corrections d'alignement post-revue
 
@@ -317,12 +455,21 @@ Les 9 points ont été retenus. Ils portent sur des documents de pilotage et de 
 
 Validation : `dotnet build -c Release` 0 avertissement, 0 erreur ; `dotnet format --verify-no-changes` sans écart ; `dotnet test --filter "Category!=Integration"` 39 tests réussis (SharedKernel 5, Integration 28, Architecture 6). Tests d'intégration non exécutés (D8).
 
+### Groupe 3 — revue 1 (`realisation/docs/revues/iteration-00-g3-revue-1.md`)
+
+| Point | Correction |
+|---|---|
+| REV-00-201 | Règle `Domain` en liste blanche, évaluée pour chacun des 12 modules (`SharedKernel`, `Domain` du module, BCL dont `Microsoft.CSharp`) ; échantillon `DomainUsingInfrastructureCommon` détecté, témoin conforme `DomainUsingAllowedTypes`. `Application` : règle inchangée, témoin prouvant que `Infrastructure.Common` est autorisé. Guide A1 aligné sur le DAT §4.3. `Pnmt.ArchitectureTests` : 190 tests |
+| REV-00-202 | `apps/portal/test/health.test.ts` : appel de `GET()`, statut 200 et corps `{"status":"ok"}` (portail : 8 tests) |
+| REV-00-203 | Setup commun `packages/config/vitest.setup.ts` (export `@pnmt/config/vitest-setup`), référencé par les deux applications ; doublons supprimés. `@pnmt/config` ajouté en `devDependencies` des applications ; `@pnmt/config` déclare les paquets nécessaires au setup (versions déjà présentes dans le monorepo, lockfile mis à jour) et un script `typecheck` pour que le fichier déplacé reste vérifié |
+
 ## Etat constate
 
 _À compléter en fin d'itération._
 
 ## Limites restantes
 
+- Règle d'architecture `Domain` (REV-00-204) : la BCL est reconnue par le préfixe d'espace de noms `System` ; un paquet tiers publié sous `System.*` (ex. `System.Reactive`) ou un type de l'espace de noms global échapperait à la liste blanche. Parade : toute `PackageReference` ajoutée à un projet de module est revue en pull request (Guide C5) ; restreindre aux assemblies du framework partagé si le cas se présente.
 - Validations Docker différées (D8) : voir le tableau « Validations restant à jouer ».
 - Risque d'écart de comportement entre le S3 de développement et Ceph RGW (ADR-002) : test WORM sur Ceph prévu en itération 09.
 - D-7 : accord du client sur l'usage de l'IA dans la réalisation à confirmer.

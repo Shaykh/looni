@@ -402,7 +402,7 @@ Expected: `OutboxAtomicityTests` (2 cas) et `EnvelopeTests` passent.
 - Create: `tests/Pnmt.ArchitectureTests/ArchitectureFixture.cs`, `ModuleDependencyTests.cs`, `LayerDependencyTests.cs`, `NamingTests.cs`
 - Create: `tests/Pnmt.ContractTests/OpenApiContract.cs`, `OpenApiCoverageTests.cs`, `PolicyRegistryTests.cs`, `EventCatalogueTests.cs`, `ErrorCodeCatalogueTests.cs`
 
-- [ ] **Step 1: `contract-coverage.json`**
+- [x] **Step 1: `contract-coverage.json`** (réalisé par l'orchestrateur, voir la note)
 
 ```json
 {
@@ -417,7 +417,7 @@ Expected: `OutboxAtomicityTests` (2 cas) et `EnvelopeTests` passent.
 
 Une entrée **par `operationId` du contrat (90)**, valeur = itération prévue selon `planning/README.md` §4 et les US qui citent l'opération (voir la section « Contrats » de chaque US des spécifications) : 01 pour les opérations de référentiel, utilisateurs, affiliations, profil, disciplines, audit (lecture en 06), etc. `exceptions` : liste d'objets `{ "operationId", "reason" }` pour des écarts motivés (vide en 00). En cas de doute sur l'itération d'une opération, **arrêter et signaler** (ne pas deviner).
 
-- [ ] **Step 2: Tests d'architecture** (ArchUnitNET, assemblies chargées depuis `Pnmt.Api` et `Pnmt.Workers`)
+- [x] **Step 2: Tests d'architecture** (ArchUnitNET, assemblies chargées depuis `Pnmt.Api` et `Pnmt.Workers`)
 
 - `Domain` d'un module ne dépend ni d'`Infrastructure`, ni d'ASP.NET Core, ni d'EF Core, ni de Wolverine.
 - `Application` ne dépend pas d'`Infrastructure` ni d'`Endpoints`.
@@ -427,22 +427,22 @@ Une entrée **par `operationId` du contrat (90)**, valeur = itération prévue s
 - Nommage : les classes de `Endpoints` se terminent par `Endpoints` ; les événements d'intégration (attribut) se terminent par `V<N>` et sont dans un projet `Contracts`.
 Les règles doivent **réellement échouer** si on les viole : ajouter un test de non-régression des règles elles-mêmes en vérifiant, par réflexion, que les 12 modules et 12 contrats sont bien trouvés (sinon une règle sur un ensemble vide passerait toujours).
 
-- [ ] **Step 3: Couverture du contrat OpenAPI**
+- [x] **Step 3: Couverture du contrat OpenAPI**
 
-`OpenApiContract` lit `docs/api-reference/openapi.yaml` (chemin résolu en remontant jusqu'au dossier contenant `docs/`) avec `Microsoft.OpenApi.Readers`. `OpenApiCoverageTests` démarre l'API via `WebApplicationFactory` (environnement `Test`, sans dépendance externe : health checks prêts désactivés, Wolverine en mode solo sans transport) et lit les endpoints depuis `EndpointDataSource` :
+`OpenApiContract` lit `docs/api-reference/openapi.yaml` (chemin résolu en remontant jusqu'au dossier contenant `docs/`) avec `Microsoft.OpenApi` 2.x et `Microsoft.OpenApi.YamlReader` (`Microsoft.OpenApi.Readers` n'est plus compatible, voir la note). `OpenApiCoverageTests` démarre l'API via `WebApplicationFactory` (environnement `Test`, sans dépendance externe : health checks prêts désactivés, Wolverine en mode solo sans transport) et lit les endpoints depuis `EndpointDataSource` :
 1. Chaque endpoint sous `/api/` a un nom (`WithName`) égal à un `operationId` du contrat, avec même méthode et même gabarit de route (paramètres normalisés `{x}`).
 2. Chaque endpoint sous `/api/` porte une politique égale au `x-policy` de l'opération (métadonnée `IAuthorizeData.Policy`) ou, pour les opérations anonymes, `AllowAnonymous` **et** une métadonnée de politique publique égale au `x-policy`.
 3. Toute opération dont l'itération prévue ≤ `currentIteration` est implémentée, sauf si elle figure dans `exceptions`.
 4. Toute opération du contrat figure dans `contract-coverage.json` et inversement.
 Message d'échec listant précisément les écarts.
 
-- [ ] **Step 4: Politiques, événements, codes d'erreur**
+- [x] **Step 4: Politiques, événements, codes d'erreur**
 
 - `PolicyRegistryTests` : l'ensemble `Policies.All` est égal à l'ensemble des `x-policy` du contrat ; chaque politique est enregistrée dans `AuthorizationOptions`.
 - `EventCatalogueTests` : chaque type marqué `[IntegrationEvent]` dans les assemblies `Contracts` a un nom présent dans `docs/events/catalogue-evenements.md` (extraction des noms entre accents graves de la forme `<domaine>.<evenement>.vN`) ; en 00 il n'y en a aucun : le test vérifie aussi que l'extraction du catalogue trouve ≥ 29 événements (garde contre un parseur cassé).
 - `ErrorCodeCatalogueTests` : les constantes de `ErrorCodes` sont exactement les codes du tableau A7 du Guide (extraction des lignes `| \`code\` |`).
 
-- [ ] **Step 5: Vérifier**
+- [x] **Step 5: Vérifier**
 
 Run:
 ```
@@ -457,27 +457,27 @@ Expected: tous les tests passent ; en ajoutant temporairement une référence de
 - Create: `realisation/src/web/packages/config/`, `packages/api-client/`, `packages/ui/`
 - Create: `realisation/src/web/apps/portal/`, `apps/backoffice/`
 
-- [ ] **Step 1: Racine du monorepo**
+- [x] **Step 1: Racine du monorepo**
 
 Node 24 (`.nvmrc`), pnpm 10 (`packageManager`), scripts racine : `build`, `test`, `lint`, `format:check`, `gen:api`, `typecheck` (exécution récursive). TypeScript strict. ESLint (typescript-eslint, react, jsx-a11y), Prettier.
 
-- [ ] **Step 2: `packages/api-client`**
+- [x] **Step 2: `packages/api-client`**
 
-Script `gen:api` : `openapi-typescript ../../../../docs/api-reference/openapi.yaml -o src/schema.d.ts`. Fichier `src/client.ts` : `createPnmtClient({ baseUrl, getAccessToken })` basé sur `openapi-fetch`, avec un middleware qui ajoute `Authorization` si un jeton est fourni et un middleware qui transforme les réponses `application/problem+json` en `ApiError { status, code, title, errors?, traceId? }`. Test Vitest du middleware d'erreur (réponse 422 simulée → `ApiError` avec `code` et `errors`).
+Script `gen:api` : `openapi-typescript ../../../../../docs/api-reference/openapi.yaml -o src/schema.d.ts` (chemin corrigé : 5 niveaux depuis `packages/api-client`). Fichier `src/client.ts` : `createPnmtClient({ baseUrl, getAccessToken })` basé sur `openapi-fetch`, avec un middleware qui ajoute `Authorization` si un jeton est fourni et un middleware qui transforme les réponses `application/problem+json` en `ApiError { status, code, title, errors?, traceId? }`. Test Vitest du middleware d'erreur (réponse 422 simulée → `ApiError` avec `code` et `errors`).
 
-- [ ] **Step 3: `packages/ui`**
+- [x] **Step 3: `packages/ui`**
 
 Thème Mantine PNMT (couleur primaire, typographie système, rayon), composant `AppShellLayout` (en-tête, contenu, pied), fichier `errors.fr.ts` : libellé français pour chaque code du catalogue A7 (mêmes 29 codes après Task 5 Step 6). Test Vitest : chaque code d'erreur a un libellé non vide.
 
-- [ ] **Step 4: `apps/portal` (Next.js, App Router, TypeScript)**
+- [x] **Step 4: `apps/portal` (Next.js, App Router, TypeScript)**
 
 Page d'accueil statique en français : titre « Plateforme nationale des mémoires et thèses de Côte d'Ivoire », champ de recherche désactivé (« bientôt disponible »), pied de page avec liens « À propos » et « Mentions légales » (pages vides). `lang="fr"`, métadonnées de base, `robots.txt` interdisant l'indexation **tant que** la variable `PNMT_INDEXING_ENABLED` n'est pas `true`. Route `/api/health` → `{"status":"ok"}`. Test Vitest + Testing Library de la page d'accueil (titre présent).
 
-- [ ] **Step 5: `apps/backoffice` (React + Vite, TypeScript)**
+- [x] **Step 5: `apps/backoffice` (React + Vite, TypeScript)**
 
 Écran unique « Back-office PNMT-CI » avec `AppShellLayout`, routeur (`react-router`) avec une route `/` et une route 404, TanStack Query configuré (`QueryClientProvider`), **aucune authentification** (itération 01). Test Vitest de la route 404.
 
-- [ ] **Step 6: Vérifier**
+- [x] **Step 6: Vérifier**
 
 Run:
 ```
@@ -499,12 +499,12 @@ Expected: toutes les commandes réussissent ; `git status` après `gen:api` ne m
 
 - `api` : build SDK .NET 10 → runtime `mcr.microsoft.com/dotnet/aspnet:10.0` (variante *chiseled*), port 8080.
 - `workers` : runtime `mcr.microsoft.com/dotnet/aspnet:10.0` (non chiseled, pour accueillir les outils en 02), `WORKER_PROFILE` obligatoire.
-- `portal` : build Node 24 → sortie `standalone` de Next.js, runtime `node:24-slim`, port 3000.
+- `portal` : build Node 24 → sortie `standalone` de Next.js (ajouter `output: 'standalone'` à `apps/portal/next.config.ts`), `NEXT_TELEMETRY_DISABLED=1`, runtime `node:24-slim`, port 3000.
 - `backoffice` : build Node 24 → fichiers statiques servis par `nginxinc/nginx-unprivileged`, repli SPA sur `index.html`, en-têtes de sécurité (CSP, `X-Content-Type-Options`, `Referrer-Policy`).
 
 - [ ] **Step 2: Workflow `ci.yml`**
 
-Déclencheurs : `pull_request` (toutes branches) et `push` sur `main`. `permissions: contents: read` au niveau du workflow (moindre privilège). `concurrency` par branche avec annulation des exécutions précédentes. Runners `ubuntu-latest`. **Toutes les actions tierces épinglées par SHA de commit** (commentaire avec la version). Caches NuGet (`actions/setup-dotnet` + `actions/cache`) et pnpm (`pnpm/action-setup` + `actions/setup-node` avec `cache: pnpm`).
+Déclencheurs : `pull_request` (toutes branches) et `push` sur `main`. `permissions: contents: read` au niveau du workflow (moindre privilège). `concurrency` par branche avec annulation des exécutions précédentes. Runners `ubuntu-latest`. **Toutes les actions tierces épinglées par SHA de commit** (commentaire avec la version). Caches NuGet (`actions/setup-dotnet` + `actions/cache`) et pnpm (`pnpm/action-setup` avec `package_json_file: realisation/src/web/package.json` pour lire la version épinglée, + `actions/setup-node` avec `node-version-file: realisation/src/web/.nvmrc` et `cache: pnpm`). `NEXT_TELEMETRY_DISABLED=1` au niveau du workflow.
 
 | Job | Dépend de | Commande / contenu |
 |---|---|---|

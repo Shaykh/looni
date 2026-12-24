@@ -236,8 +236,8 @@ Pnmt.Catalog/
 ```
 
 **Règles de dépendance** (tests ArchUnitNET) :
-- `Domain` ne dépend que de `SharedKernel`.
-- `Application` dépend de `Domain`, `SharedKernel`, des `Contracts` d'autres modules ; jamais d'`Infrastructure`.
+- `Domain` ne dépend que de `SharedKernel` (et de la BCL) : liste blanche, `Pnmt.Infrastructure.Common` compris dans l'interdit.
+- `Application` dépend de `Domain`, `SharedKernel`, des `Contracts` d'autres modules et des **abstractions transverses de `Pnmt.Infrastructure.Common`** (`ICurrentUser`, `IIntegrationEventPublisher`, `IObjectStorage`, `Policies`) ; jamais de l'`Infrastructure` ni des `Endpoints` de son module (précision de l'itération 00, REV-00-201).
 - `Endpoints` appelle `Application` uniquement (via le bus de commandes Wolverine).
 - Un module ne référence **jamais** le projet interne d'un autre module, seulement son projet `Contracts`.
 - `Pnmt.Api` et `Pnmt.Workers` référencent les modules pour la composition seulement.

@@ -17,15 +17,21 @@
 
 - .NET 10, C# récent, `Nullable` activé, `TreatWarningsAsErrors`, analyseurs .NET + `Meziantou.Analyzer`, versions centralisées dans `Directory.Packages.props`.
 - Structure : `PNMT-CI-Architecture-Technique.md` §4. Un projet par module, couches par dossiers (`Domain`, `Application`, `Infrastructure`, `Endpoints`), un projet `Contracts` par module.
-- **Règles de dépendance** vérifiées par `Pnmt.ArchitectureTests` (ArchUnitNET) :
+- **Règles de dépendance** (DAT §4.3) vérifiées par `Pnmt.ArchitectureTests` (ArchUnitNET) :
+  - `Domain` : liste blanche — `Pnmt.SharedKernel`, le `Domain` du même module et la BCL ; tout le reste est interdit, `Pnmt.Infrastructure.Common` compris.
+  - `Application` : jamais l'`Infrastructure` ni les `Endpoints` de son module ; les abstractions transverses de `Pnmt.Infrastructure.Common` (`ICurrentUser`, `IIntegrationEventPublisher`, `IObjectStorage`, `Policies`) sont autorisées.
+  - Un module ne référence un autre module que par son projet `Contracts`.
 
 ```csharp
-[Fact]
-public void Domain_does_not_depend_on_infrastructure_or_aspnet()
+[Theory]
+[MemberData(nameof(ModuleNames))]
+public void Domain_only_depends_on_shared_kernel_its_own_domain_and_bcl(string module)
 {
-    IArchRule rule = Types().That().ResideInNamespaceMatching(@"Pnmt\..*\.Domain(\..*)?")
-        .Should().NotDependOnAny(Types().That().ResideInNamespaceMatching(
-            @"(Pnmt\..*\.Infrastructure.*|Microsoft\.AspNetCore.*|Microsoft\.EntityFrameworkCore.*)"));
+    var domain = $@"Pnmt\.{module}\.Domain";
+    IArchRule rule = Types().That().ResideInNamespaceMatching($@"^{domain}(\..*)?$")
+        .Should().NotDependOnAny(Types(true).That().ResideInNamespaceMatching(
+            $@"^(?!(Pnmt\.SharedKernel|{domain}|System|Microsoft\.CSharp)(\.|$)).+"))
+        .WithoutRequiringPositiveResults();
     rule.Check(Architecture);
 }
 
@@ -348,7 +354,7 @@ realisation/src/web/
 
 ## B2. Client API et état serveur
 
-- Types générés : `openapi-typescript ../../../../docs/api-reference/openapi.yaml -o packages/api-client/src/schema.d.ts` (script `pnpm gen:api`, vérifié en CI : aucun écart non commité).
+- Types générés : `openapi-typescript ../../../../../docs/api-reference/openapi.yaml -o src/schema.d.ts` (exécuté dans `packages/api-client`) (script `pnpm gen:api`, vérifié en CI : aucun écart non commité).
 - Client : `openapi-fetch` typé, intercepteur qui ajoute le jeton, le `If-Match` et transforme les `problem+json` en `ApiError { code, status, errors }`.
 - Back-office : **TanStack Query** (clés par ressource, invalidation après mutation, `staleTime` 30 s) ; aucune donnée serveur dupliquée dans un état global.
 - Portail : appels côté serveur (React Server Components) pour les pages publiques, cache Next.js `revalidate` 60 s pour les réponses anonymes uniquement.
@@ -436,7 +442,7 @@ Documents et messages utilisateurs en français (avec accents) ; code, identifia
 
 ## C4. Dépendances
 
-- Licences autorisées sans décision : MIT, Apache 2.0, BSD, ISC, MPL 2.0, PostgreSQL. LGPL : au cas par cas (liaison dynamique). GPL/AGPL : uniquement pour des outils exécutés en processus séparé (Tesseract Apache, Ghostscript AGPL : **à valider** — exécuté comme outil externe non modifié) ; licences commerciales ou « source-available » : décision documentée.
+- Licences autorisées sans décision : MIT, Apache 2.0, BSD, ISC, MPL 2.0, PostgreSQL. Également admises pour des **dépendances transitives d'outillage** (build, lint, tests) : BlueOak-1.0.0, Python-2.0, CC0-1.0 et CC-BY-4.0 (données, ex. `caniuse-lite` ; mention d'attribution conservée dans le paquet) — décision du 2026-12-24, itération 00. LGPL : au cas par cas (liaison dynamique). GPL/AGPL : uniquement pour des outils exécutés en processus séparé (Tesseract Apache, Ghostscript AGPL : **à valider** — exécuté comme outil externe non modifié) ; licences commerciales ou « source-available » : décision documentée.
 - Inventaire automatique des licences en CI (`dotnet-project-licenses`, `license-checker` pnpm).
 - Mises à jour : Dependabot (hebdomadaire, NuGet, npm, Docker, GitHub Actions), correctifs de sécurité sous 7 jours pour une criticité haute ; actions tierces épinglées par SHA de commit.
 

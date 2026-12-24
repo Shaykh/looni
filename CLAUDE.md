@@ -31,7 +31,7 @@ docker compose -f realisation/infra/local-dev/docker-compose.yml up -d
 # backend
 dotnet build realisation/src/backend/Pnmt.sln
 dotnet test  realisation/src/backend/Pnmt.sln
-# web
+# web (pnpm 10 requis : `npm i -g pnpm@10` ; via corepack, pnpm -C depuis la racine prend une autre version)
 pnpm -C realisation/src/web install
 pnpm -C realisation/src/web gen:api
 pnpm -C realisation/src/web test
