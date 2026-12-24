@@ -1,0 +1,3034 @@
+openapi: 3.1.0
+info:
+  title: PNMT-CI API
+  version: 0.2.0
+  summary: Plateforme Nationale des Memoires et Theses de Cote d'Ivoire
+  license:
+    name: A definir par le commanditaire
+  description: |
+    Contrat REST de reference (fait foi sur le code, voir PNMT-CI-Guide-Conception-Technique.md, regle de precedence).
+    Extensions :
+    - `x-policy` : politique d'autorisation (PNMT-CI-Securite.md, section 6).
+    - `x-abac` : condition contextuelle verifiee par le handler.
+    - `x-requirements` : exigences du cahier des besoins couvertes.
+    Les erreurs suivent RFC 9457 (application/problem+json) avec un `code` stable.
+    Statut : v0.2 - aligne sur PNMT-CI-Specifications-Fonctionnelles v0.1.
+servers:
+  - url: https://pnmt.example.ci
+    description: Production (domaine a definir)
+  - url: http://localhost:8080
+    description: Developpement local
+tags:
+  - name: Public - Recherche
+  - name: Public - Documents
+  - name: Public - Referentiel
+  - name: Public - Profil
+  - name: Referentiel
+  - name: Utilisateurs
+  - name: Documents
+  - name: Validation
+  - name: Droits
+  - name: Numerisation
+  - name: Pilotage
+  - name: Audit
+  - name: Preservation
+  - name: Parametres
+  - name: Partenaires
+
+security:
+  - bearer: []
+
+paths:
+  # ---------------------------------------------------------------------------
+  # Surface publique
+  # ---------------------------------------------------------------------------
+  /api/public/v1/search:
+    get:
+      tags: [Public - Recherche]
+      operationId: searchDocuments
+      summary: Recherche multicritere et plein texte
+      security: [{}, {bearer: []}]
+      x-policy: POL-030
+      x-abac: "Plein texte limite aux contenus consultables par le sujet (Securite 4)"
+      x-requirements: [SRC-001, SRC-002, SRC-003, SRC-004, SRC-005, SRC-006, SRC-007, SRC-008, SRC-009, SRC-010]
+      parameters:
+        - {name: q, in: query, description: Recherche libre (metadonnees + texte integral), schema: {type: string, maxLength: 500}}
+        - {name: title, in: query, schema: {type: string}}
+        - {name: author, in: query, schema: {type: string}}
+        - {name: supervisor, in: query, schema: {type: string}}
+        - {name: keyword, in: query, schema: {type: array, items: {type: string}}, explode: true}
+        - {name: institutionId, in: query, schema: {type: array, items: {type: string, format: uuid}}, explode: true}
+        - {name: disciplineId, in: query, schema: {type: array, items: {type: string, format: uuid}}, explode: true}
+        - {name: documentType, in: query, schema: {type: array, items: {$ref: '#/components/schemas/DocumentTypeCode'}}, explode: true}
+        - {name: yearFrom, in: query, schema: {type: integer}}
+        - {name: yearTo, in: query, schema: {type: integer}}
+        - {name: language, in: query, schema: {type: string, description: Code ISO 639-1}}
+        - {name: fullTextOnly, in: query, description: Rechercher uniquement dans le texte integral, schema: {type: boolean, default: false}}
+        - {name: sort, in: query, schema: {type: string, enum: [relevance, year_desc, year_asc, title_asc, published_desc], default: relevance}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Resultats
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+
+  /api/public/v1/search/suggestions:
+    get:
+      tags: [Public - Recherche]
+      operationId: suggestSearchTerms
+      summary: Suggestions de recherche (autocompletion)
+      security: [{}, {bearer: []}]
+      x-policy: POL-030
+      x-requirements: [SRC-011]
+      parameters:
+        - {name: prefix, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 100}}
+      responses:
+        '200':
+          description: Suggestions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suggestions]
+                properties:
+                  suggestions:
+                    type: array
+                    items:
+                      type: object
+                      required: [text, kind]
+                      properties:
+                        text: {type: string}
+                        kind: {type: string, enum: [title, author, keyword, discipline]}
+
+  /api/public/v1/latest:
+    get:
+      tags: [Public - Recherche]
+      operationId: listLatestDocuments
+      summary: Derniers travaux publies
+      security: [{}, {bearer: []}]
+      x-policy: POL-030
+      x-requirements: [VALS-002]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 12}}
+        - {name: institutionId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/DocumentSummary'}
+
+  /api/public/v1/documents/{pnmtId}:
+    get:
+      tags: [Public - Documents]
+      operationId: getPublicDocument
+      summary: Fiche documentaire publique
+      security: [{}, {bearer: []}]
+      x-policy: POL-030
+      x-abac: "Document publie (ou valide sous embargo) et record_visibility = public ; sinon 404"
+      x-requirements: [SRC-013, DOC-017, VALS-008]
+      parameters: [{$ref: '#/components/parameters/PnmtId'}]
+      responses:
+        '200':
+          description: Fiche
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicDocument'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '410': {$ref: '#/components/responses/Gone'}
+
+  /api/public/v1/documents/{pnmtId}/citation:
+    get:
+      tags: [Public - Documents]
+      operationId: getDocumentCitation
+      summary: Reference bibliographique generee
+      security: [{}, {bearer: []}]
+      x-policy: POL-030
+      x-requirements: [VALS-006]
+      parameters:
+        - $ref: '#/components/parameters/PnmtId'
+        - {name: format, in: query, required: true, schema: {type: string, enum: [apa, iso690, bibtex, ris]}}
+      responses:
+        '200':
+          description: Citation
+          content:
+            text/plain:
+              schema: {type: string}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/public/v1/documents/{pnmtId}/content:
+    get:
+      tags: [Public - Documents]
+      operationId: viewDocumentContent
+      summary: Obtenir l'acces de consultation (visionneuse) au document principal
+      security: [{}, {bearer: []}]
+      x-policy: POL-031
+      x-abac: "AccessDecisionService avec view_level (Securite 4)"
+      x-requirements: [SRC-014, ACC-002, ACC-003, ACC-004, ACC-005, ACC-010]
+      parameters: [{$ref: '#/components/parameters/PnmtId'}]
+      responses:
+        '200':
+          description: URL presignee de courte duree (60 s) pour la visionneuse
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileAccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '410': {$ref: '#/components/responses/Gone'}
+
+  /api/public/v1/documents/{pnmtId}/download:
+    get:
+      tags: [Public - Documents]
+      operationId: downloadDocument
+      summary: Telecharger le document principal
+      security: [{}, {bearer: []}]
+      x-policy: POL-032
+      x-abac: "AccessDecisionService avec download_level ; filigrane si niveau institution ou guests"
+      x-requirements: [SRC-015, ACC-008, ACC-010]
+      parameters: [{$ref: '#/components/parameters/PnmtId'}]
+      responses:
+        '200':
+          description: URL presignee de courte duree (60 s)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileAccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '410': {$ref: '#/components/responses/Gone'}
+
+  /api/public/v1/documents/{pnmtId}/similar:
+    get:
+      tags: [Public - Documents]
+      operationId: listSimilarDocuments
+      summary: Documents similaires (proximite de metadonnees en V1)
+      security: [{}, {bearer: []}]
+      x-policy: POL-030
+      x-requirements: [SRC-012]
+      parameters:
+        - $ref: '#/components/parameters/PnmtId'
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 6}}
+      responses:
+        '200':
+          description: Documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/DocumentSummary'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/public/v1/organizations:
+    get:
+      tags: [Public - Referentiel]
+      operationId: listPublicOrganizations
+      summary: Arbre des etablissements et unites actifs (navigation par universite)
+      security: [{}, {bearer: []}]
+      x-policy: POL-003
+      x-requirements: [VALS-004]
+      parameters:
+        - {name: parentId, in: query, schema: {type: string, format: uuid}}
+        - {name: type, in: query, schema: {$ref: '#/components/schemas/OrganizationUnitType'}}
+      responses:
+        '200':
+          description: Unites
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/OrganizationUnit'}
+
+  /api/public/v1/disciplines:
+    get:
+      tags: [Public - Referentiel]
+      operationId: listDisciplines
+      summary: Referentiel hierarchique des disciplines (navigation par domaine)
+      security: [{}, {bearer: []}]
+      x-policy: POL-003
+      x-requirements: [VALS-005, DOC-008]
+      responses:
+        '200':
+          description: Disciplines
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Discipline'}
+
+  /api/public/v1/document-types:
+    get:
+      tags: [Public - Referentiel]
+      operationId: listDocumentTypes
+      summary: Types documentaires et schema de leurs metadonnees specifiques
+      security: [{}, {bearer: []}]
+      x-policy: POL-003
+      x-requirements: [DOC-002]
+      responses:
+        '200':
+          description: Types
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/DocumentType'}
+
+  /api/public/v1/licenses:
+    get:
+      tags: [Public - Referentiel]
+      operationId: listLicenses
+      summary: Licences de diffusion disponibles
+      security: [{}, {bearer: []}]
+      x-policy: POL-003
+      x-requirements: [ACC-007]
+      responses:
+        '200':
+          description: Licences
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/License'}
+
+  /api/public/v1/statistics:
+    get:
+      tags: [Public - Referentiel]
+      operationId: getPublicStatistics
+      summary: Statistiques publiques agregees
+      security: [{}, {bearer: []}]
+      x-policy: POL-033
+      x-requirements: [OBJ-07, VALS-003]
+      responses:
+        '200':
+          description: Agregats
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicStatistics'}
+
+  /api/public/v1/me:
+    get:
+      tags: [Public - Profil]
+      operationId: getMyProfile
+      summary: Profil de l'utilisateur connecte (roles, portees, affiliations)
+      x-policy: POL-034
+      x-requirements: [USR-001]
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyProfile'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      tags: [Public - Profil]
+      operationId: updateMyProfile
+      summary: Modifier son profil et ses preferences de notification
+      x-policy: POL-034
+      x-requirements: [USR-001, NOT-005]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MyProfileUpdate'}
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyProfile'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/public/v1/me/affiliation-requests:
+    post:
+      tags: [Public - Profil]
+      operationId: requestAffiliation
+      summary: Demander une affiliation a un etablissement
+      x-policy: POL-034
+      x-requirements: [ACC-004]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [institutionId, status]
+              properties:
+                institutionId: {type: string, format: uuid}
+                status: {type: string, enum: [student, staff, researcher, alumni]}
+                studentNumber: {type: string, maxLength: 50}
+                comment: {type: string, maxLength: 1000}
+      responses:
+        '201':
+          description: Demande creee
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AffiliationRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/public/v1/me/notifications:
+    get:
+      tags: [Public - Profil]
+      operationId: listMyNotifications
+      summary: Centre de notifications de l'utilisateur (90 jours)
+      x-policy: POL-034
+      x-requirements: [NOT-006]
+      parameters:
+        - {name: unreadOnly, in: query, schema: {type: boolean, default: false}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [items, unreadCount]
+                    properties:
+                      unreadCount: {type: integer}
+                      items: {type: array, items: {$ref: '#/components/schemas/Notification'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /api/public/v1/me/notifications/{notificationId}/read:
+    post:
+      tags: [Public - Profil]
+      operationId: markNotificationRead
+      summary: Marquer une notification comme lue
+      x-policy: POL-034
+      x-abac: "Notification du sujet uniquement"
+      x-requirements: [NOT-006]
+      parameters:
+        - {name: notificationId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Marquee lue}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  # ---------------------------------------------------------------------------
+  # Back-office : referentiel
+  # ---------------------------------------------------------------------------
+  /api/backoffice/v1/organizations:
+    get:
+      tags: [Referentiel]
+      operationId: listOrganizationUnits
+      summary: Lister les unites (y compris inactives)
+      x-policy: POL-003
+      x-requirements: [ETB-001, ETB-003, ETB-004]
+      parameters:
+        - {name: parentId, in: query, schema: {type: string, format: uuid}}
+        - {name: type, in: query, schema: {$ref: '#/components/schemas/OrganizationUnitType'}}
+        - {name: includeInactive, in: query, schema: {type: boolean, default: false}}
+        - {name: q, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Unites
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/OrganizationUnit'}
+    post:
+      tags: [Referentiel]
+      operationId: createInstitution
+      summary: Enregistrer un etablissement (racine)
+      x-policy: POL-001
+      x-requirements: [ETB-001, ETB-002]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstitutionInput'}
+      responses:
+        '201':
+          description: Cree
+          headers:
+            Location: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationUnit'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/organizations/{unitId}:
+    get:
+      tags: [Referentiel]
+      operationId: getOrganizationUnit
+      summary: Detail d'une unite
+      x-policy: POL-003
+      parameters: [{$ref: '#/components/parameters/UnitId'}]
+      responses:
+        '200':
+          description: Unite
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationUnit'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Referentiel]
+      operationId: updateOrganizationUnit
+      summary: Modifier, deplacer ou desactiver une unite (historise)
+      x-policy: POL-002
+      x-abac: "Unite dans la portee ; modifier un etablissement racine exige POL-001"
+      x-requirements: [ETB-003, ETB-004, ETB-005, ETB-008]
+      parameters: [{$ref: '#/components/parameters/UnitId'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganizationUnitUpdate'}
+      responses:
+        '200':
+          description: Unite
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationUnit'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/organizations/{unitId}/children:
+    post:
+      tags: [Referentiel]
+      operationId: createOrganizationUnit
+      summary: Creer une sous-unite (UFR, departement, filiere, laboratoire...)
+      x-policy: POL-002
+      x-abac: "Unite parente dans la portee ; type enfant compatible avec le type parent"
+      x-requirements: [ETB-003, ETB-004, ETB-005]
+      parameters: [{$ref: '#/components/parameters/UnitId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganizationUnitInput'}
+      responses:
+        '201':
+          description: Creee
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationUnit'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/organizations/{unitId}/history:
+    get:
+      tags: [Referentiel]
+      operationId: getOrganizationUnitHistory
+      summary: Historique des changements organisationnels
+      x-policy: POL-002
+      x-abac: "Unite dans la portee"
+      x-requirements: [ETB-008]
+      parameters: [{$ref: '#/components/parameters/UnitId'}]
+      responses:
+        '200':
+          description: Historique
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/HistoryEntry'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/backoffice/v1/organizations/{unitId}/settings:
+    get:
+      tags: [Referentiel]
+      operationId: getInstitutionSettings
+      summary: Parametrage d'un etablissement
+      x-policy: POL-008
+      x-abac: "Etablissement dans la portee"
+      x-requirements: [VAL-011, QUA-016]
+      parameters: [{$ref: '#/components/parameters/UnitId'}]
+      responses:
+        '200':
+          description: Parametrage
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstitutionSettings'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [Referentiel]
+      operationId: updateInstitutionSettings
+      summary: Modifier le parametrage d'un etablissement
+      x-policy: POL-008
+      x-abac: "Etablissement dans la portee"
+      x-requirements: [VAL-011, QUA-016]
+      parameters: [{$ref: '#/components/parameters/UnitId'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstitutionSettings'}
+      responses:
+        '200':
+          description: Parametrage
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstitutionSettings'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/disciplines:
+    post:
+      tags: [Referentiel]
+      operationId: createDiscipline
+      summary: Ajouter une discipline au referentiel
+      x-policy: POL-006
+      x-requirements: [DOC-008]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DisciplineInput'}
+      responses:
+        '201':
+          description: Creee
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Discipline'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/disciplines/{disciplineId}:
+    patch:
+      tags: [Referentiel]
+      operationId: updateDiscipline
+      summary: Modifier ou desactiver une discipline
+      x-policy: POL-006
+      parameters:
+        - {name: disciplineId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DisciplineInput'}
+      responses:
+        '200':
+          description: Modifiee
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Discipline'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  # ---------------------------------------------------------------------------
+  # Back-office : utilisateurs et habilitations
+  # ---------------------------------------------------------------------------
+  /api/backoffice/v1/users:
+    get:
+      tags: [Utilisateurs]
+      operationId: listUsers
+      summary: Lister les comptes de la portee
+      x-policy: POL-004
+      x-abac: "Comptes ayant une affectation ou affiliation dans la portee"
+      x-requirements: [USR-001]
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+        - {name: role, in: query, schema: {$ref: '#/components/schemas/RoleCode'}}
+        - {name: unitId, in: query, schema: {type: string, format: uuid}}
+        - {name: status, in: query, schema: {type: string, enum: [active, suspended, disabled]}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Comptes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/User'}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Utilisateurs]
+      operationId: createUser
+      summary: Creer un compte de gestion (cree aussi le compte Keycloak, courriel d'activation)
+      x-policy: POL-004
+      x-requirements: [USR-001, USR-003]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserInput'}
+      responses:
+        '201':
+          description: Cree
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/users/{userId}:
+    get:
+      tags: [Utilisateurs]
+      operationId: getUser
+      summary: Detail d'un compte (affectations, affiliations)
+      x-policy: POL-004
+      x-abac: "Compte dans la portee"
+      parameters: [{$ref: '#/components/parameters/UserId'}]
+      responses:
+        '200':
+          description: Compte
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Utilisateurs]
+      operationId: updateUser
+      summary: Modifier, suspendre ou reactiver un compte
+      x-policy: POL-004
+      x-abac: "Compte dans la portee, jamais son propre compte"
+      x-requirements: [USR-001]
+      parameters: [{$ref: '#/components/parameters/UserId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: {type: string, maxLength: 200}
+                status: {type: string, enum: [active, suspended, disabled]}
+                providerCompany: {type: string, maxLength: 200}
+                accountEndDate: {type: string, format: date}
+      responses:
+        '200':
+          description: Compte
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/backoffice/v1/users/{userId}/role-assignments:
+    post:
+      tags: [Utilisateurs]
+      operationId: assignRole
+      summary: Attribuer un role avec une portee
+      x-policy: POL-004
+      x-abac: "Portee cible incluse dans la portee de l'acteur ; role attribuable par l'acteur (Securite 2)"
+      x-requirements: [USR-003, USR-004, USR-005]
+      parameters: [{$ref: '#/components/parameters/UserId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RoleAssignmentInput'}
+      responses:
+        '201':
+          description: Affectation creee
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoleAssignment'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/backoffice/v1/users/{userId}/role-assignments/{assignmentId}:
+    delete:
+      tags: [Utilisateurs]
+      operationId: revokeRole
+      summary: Revoquer une affectation de role
+      x-policy: POL-004
+      x-abac: "Affectation dans la portee de l'acteur"
+      x-requirements: [USR-003]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - {name: assignmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Revoquee}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/backoffice/v1/role-assignments/confirmations:
+    post:
+      tags: [Utilisateurs]
+      operationId: confirmRoleAssignments
+      summary: Confirmer des affectations lors de la revue periodique
+      x-policy: POL-004
+      x-abac: "Affectations dans la portee de l'acteur, hors les siennes"
+      x-requirements: [USR-003, QUA-008]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignmentIds]
+              properties:
+                assignmentIds: {type: array, minItems: 1, maxItems: 500, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Affectations confirmees
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [confirmed]
+                properties:
+                  confirmed: {type: integer}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/backoffice/v1/affiliation-requests:
+    get:
+      tags: [Utilisateurs]
+      operationId: listAffiliationRequests
+      summary: Demandes d'affiliation a traiter
+      x-policy: POL-007
+      x-abac: "Etablissement dans la portee"
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [pending, approved, rejected], default: pending}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Demandes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/AffiliationRequest'}}
+
+  /api/backoffice/v1/affiliation-requests/{requestId}/decision:
+    post:
+      tags: [Utilisateurs]
+      operationId: decideAffiliationRequest
+      summary: Approuver ou refuser une demande d'affiliation
+      x-policy: POL-007
+      x-abac: "Etablissement dans la portee"
+      parameters:
+        - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: {type: string, enum: [approve, reject]}
+                endDate: {type: string, format: date, description: Obligatoire si approve}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: Decision enregistree
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AffiliationRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  # ---------------------------------------------------------------------------
+  # Back-office : documents
+  # ---------------------------------------------------------------------------
+  /api/backoffice/v1/documents:
+    get:
+      tags: [Documents]
+      operationId: listManagedDocuments
+      summary: Lister les documents en gestion (mes depots, ma portee)
+      x-policy: POL-012
+      x-abac: "Filtre de portee / createur / encadrant"
+      x-requirements: [DOC-001, ADM-005]
+      parameters:
+        - {name: status, in: query, schema: {type: array, items: {$ref: '#/components/schemas/DocumentStatus'}}, explode: true}
+        - {name: unitId, in: query, schema: {type: string, format: uuid}}
+        - {name: documentType, in: query, schema: {$ref: '#/components/schemas/DocumentTypeCode'}}
+        - {name: mine, in: query, description: Seulement mes depots, schema: {type: boolean, default: false}}
+        - {name: supervised, in: query, description: Seulement les documents que j'encadre, schema: {type: boolean, default: false}}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: origin, in: query, schema: {type: string, enum: [deposit, digitization, import]}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Documents
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/ManagedDocumentSummary'}}
+    post:
+      tags: [Documents]
+      operationId: createDocument
+      summary: Creer un depot (etat Brouillon) et attribuer l'identifiant PNMT
+      x-policy: POL-010
+      x-abac: "depositor : affiliation active dans l'etablissement ; library-manager : unite dans la portee"
+      x-requirements: [DOC-001, DOC-016, VAL-001]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocumentInput'}
+      responses:
+        '201':
+          description: Cree
+          headers:
+            Location: {schema: {type: string}}
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/documents/{documentId}:
+    get:
+      tags: [Documents]
+      operationId: getManagedDocument
+      summary: Detail d'un document en gestion
+      x-policy: POL-012
+      x-abac: "Createur, encadrant ou portee"
+      x-requirements: [DOC-017, SRC-013]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      responses:
+        '200':
+          description: Document
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Documents]
+      operationId: updateDocument
+      summary: Modifier les metadonnees et contributeurs
+      x-policy: POL-011
+      x-abac: "Etat Brouillon ou En correction (createur ou portee) ; Valide/Publie : library-manager uniquement"
+      x-requirements: [DOC-002, DOC-003, DOC-004, DOC-005, DOC-006, DOC-007, DOC-008, DOC-009, DOC-010, DOC-011, DOC-015, VAL-002]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/DocumentInput'}
+      responses:
+        '200':
+          description: Document
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Documents]
+      operationId: deleteDraftDocument
+      summary: Supprimer un brouillon jamais soumis
+      x-policy: POL-018
+      x-abac: "Etat Brouillon, jamais soumis"
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      responses:
+        '204': {description: Supprime}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/backoffice/v1/documents/{documentId}/completeness:
+    get:
+      tags: [Documents]
+      operationId: checkDocumentCompleteness
+      summary: Verifier la completude du dossier
+      x-policy: POL-012
+      x-requirements: [VAL-003]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      responses:
+        '200':
+          description: Resultat
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompletenessReport'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/backoffice/v1/documents/{documentId}/files:
+    post:
+      tags: [Documents]
+      operationId: uploadDocumentFile
+      summary: Televerser le fichier principal ou une annexe (traitement asynchrone)
+      x-policy: POL-011
+      x-abac: "Memes conditions que updateDocument"
+      x-requirements: [DOC-012, DOC-014, INT-005, QUA-010]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, kind]
+              properties:
+                file: {type: string, format: binary}
+                kind: {$ref: '#/components/schemas/FileKind'}
+                label: {type: string, maxLength: 200}
+                sha256: {type: string, pattern: '^[a-f0-9]{64}$', description: Empreinte calculee par le client (controle d'integrite du transfert)}
+      responses:
+        '202':
+          description: Fichier recu, en cours de controle (antivirus, format, OCR)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentFile'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/documents/{documentId}/files/{fileId}:
+    delete:
+      tags: [Documents]
+      operationId: removeDocumentFile
+      summary: Retirer un fichier d'une version non validee
+      x-policy: POL-011
+      parameters: [{$ref: '#/components/parameters/DocumentId'}, {$ref: '#/components/parameters/FileId'}]
+      responses:
+        '204': {description: Retire}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/backoffice/v1/documents/{documentId}/files/{fileId}/content:
+    get:
+      tags: [Documents]
+      operationId: downloadManagedFile
+      summary: Acceder a un fichier en gestion (y compris non publie)
+      x-policy: POL-012
+      x-requirements: [VAL-005]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}, {$ref: '#/components/parameters/FileId'}]
+      responses:
+        '200':
+          description: URL presignee (60 s)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileAccess'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/backoffice/v1/documents/{documentId}/files/{fileId}/pages/{pageNumber}/text:
+    get:
+      tags: [Documents]
+      operationId: getPageText
+      summary: Texte extrait d'une page (extraction active)
+      x-policy: POL-012
+      x-requirements: [NUM-009]
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/FileId'
+        - $ref: '#/components/parameters/PageNumber'
+      responses:
+        '200':
+          description: Texte de la page
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PageText'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [Documents]
+      operationId: correctPageText
+      summary: Corriger manuellement le texte d'une page (cree une extraction manual-correction active)
+      x-policy: POL-011
+      x-abac: "library-manager dans la portee (tout etat sauf rejected)"
+      x-requirements: [NUM-009]
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/FileId'
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string, maxLength: 50000}
+      responses:
+        '200':
+          description: Texte corrige
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PageText'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/documents/{documentId}/versions:
+    post:
+      tags: [Documents]
+      operationId: createDocumentVersion
+      summary: Ouvrir une nouvelle version d'un document valide ou publie
+      x-policy: POL-011
+      x-abac: "library-manager dans la portee ; la version courante reste publiee jusqu'a validation de la nouvelle"
+      x-requirements: [DOC-013, ARC-005]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '201':
+          description: Version creee (Brouillon)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentVersion'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/backoffice/v1/documents/{documentId}/history:
+    get:
+      tags: [Documents]
+      operationId: getDocumentHistory
+      summary: Historique des modifications et decisions
+      x-policy: POL-012
+      x-requirements: [DOC-020, VAL-010]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      responses:
+        '200':
+          description: Historique
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/HistoryEntry'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/backoffice/v1/documents/{documentId}/duplicates:
+    get:
+      tags: [Documents]
+      operationId: listPotentialDuplicates
+      summary: Doublons potentiels (titre, auteurs, annee, empreinte du fichier)
+      x-policy: POL-012
+      x-requirements: [DOC-019]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      responses:
+        '200':
+          description: Candidats
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [document, score, reasons]
+                  properties:
+                    document: {$ref: '#/components/schemas/ManagedDocumentSummary'}
+                    score: {type: number, minimum: 0, maximum: 1}
+                    reasons:
+                      type: array
+                      items: {type: string, enum: [same_file_hash, similar_title, same_authors, same_year]}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/backoffice/v1/imports:
+    post:
+      tags: [Documents]
+      operationId: createBulkImport
+      summary: Import en masse (CSV/XML Dublin Core + archive de fichiers)
+      x-policy: POL-017
+      x-abac: "Unite cible dans la portee"
+      x-requirements: [DOC-018, INT-002, INT-006]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [metadata, targetUnitId, format]
+              properties:
+                metadata: {type: string, format: binary}
+                files: {type: string, format: binary, description: Archive ZIP des fichiers references}
+                format: {type: string, enum: [csv, dublin-core-xml]}
+                targetUnitId: {type: string, format: uuid}
+                initialStatus: {type: string, enum: [draft, pending_validation], default: draft}
+      responses:
+        '202':
+          description: Import accepte, traitement asynchrone
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BulkImport'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/imports/{importId}:
+    get:
+      tags: [Documents]
+      operationId: getBulkImport
+      summary: Etat et rapport d'un import en masse
+      x-policy: POL-017
+      parameters:
+        - {name: importId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Import
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BulkImport'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  # ---------------------------------------------------------------------------
+  # Back-office : circuit de validation
+  # ---------------------------------------------------------------------------
+  /api/backoffice/v1/documents/{documentId}/submit:
+    post:
+      tags: [Validation]
+      operationId: submitDocument
+      summary: Soumettre (ou resoumettre) a validation
+      x-policy: POL-013
+      x-abac: "Createur ou portee ; etat Brouillon ou En correction ; completude OK ; fichier principal pret"
+      x-requirements: [VAL-003, VAL-004, VAL-008]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: {type: string, maxLength: 2000}
+      responses:
+        '200':
+          description: Soumis
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/validation-queue:
+    get:
+      tags: [Validation]
+      operationId: listValidationQueue
+      summary: File de validation du validateur connecte
+      x-policy: POL-014
+      x-abac: "Documents de la portee au niveau traitable, hors documents dont il est createur ou contributeur"
+      x-requirements: [VAL-005, ADM-005]
+      parameters:
+        - {name: unitId, in: query, schema: {type: string, format: uuid}}
+        - {name: documentType, in: query, schema: {$ref: '#/components/schemas/DocumentTypeCode'}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: File
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/ManagedDocumentSummary'}}
+
+  /api/backoffice/v1/documents/{documentId}/supervisor-opinion:
+    post:
+      tags: [Validation]
+      operationId: giveSupervisorOpinion
+      summary: Avis de l'encadrant (si le niveau est active)
+      x-policy: POL-015
+      x-abac: "Encadrant du document ; etape courante = avis encadrant"
+      x-requirements: [VAL-011]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [opinion]
+              properties:
+                opinion: {type: string, enum: [favorable, unfavorable]}
+                comment: {type: string, maxLength: 4000}
+      responses:
+        '200':
+          description: Avis enregistre
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/backoffice/v1/documents/{documentId}/validate:
+    post:
+      tags: [Validation]
+      operationId: validateDocument
+      summary: Valider le niveau courant (dernier niveau => Valide, puis publication automatique si droits OK)
+      x-policy: POL-014
+      x-abac: "Portee ; niveau traitable ; validateur ni createur ni contributeur"
+      x-requirements: [VAL-005, VAL-010, VAL-011, VAL-012]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: {type: string, maxLength: 4000}
+      responses:
+        '200':
+          description: Valide
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+
+  /api/backoffice/v1/documents/{documentId}/reject:
+    post:
+      tags: [Validation]
+      operationId: rejectDocument
+      summary: Rejeter definitivement avec motif
+      x-policy: POL-014
+      x-abac: "Portee ; niveau traitable ; validateur ni createur ni contributeur"
+      x-requirements: [VAL-006, VAL-010]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonInput'}
+      responses:
+        '200':
+          description: Rejete
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/documents/{documentId}/request-correction:
+    post:
+      tags: [Validation]
+      operationId: requestDocumentCorrection
+      summary: Retourner le document en correction avec motif
+      x-policy: POL-014
+      x-abac: "Portee ; niveau traitable ; validateur ni createur ni contributeur"
+      x-requirements: [VAL-007, VAL-010]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonInput'}
+      responses:
+        '200':
+          description: En correction
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/documents/{documentId}/withdraw:
+    post:
+      tags: [Validation]
+      operationId: withdrawDocument
+      summary: Retirer un document publie (temporaire ou definitif)
+      x-policy: POL-016
+      x-abac: "Portee ; motif obligatoire"
+      x-requirements: [ACC-009]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, mode]
+              properties:
+                reason: {type: string, minLength: 10, maxLength: 2000}
+                mode: {type: string, enum: [temporary, permanent]}
+                hideRecord: {type: boolean, default: false, description: Masquer aussi la fiche}
+      responses:
+        '200':
+          description: Retire
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/backoffice/v1/documents/{documentId}/republish:
+    post:
+      tags: [Validation]
+      operationId: republishDocument
+      summary: Remettre en ligne un document retire temporairement
+      x-policy: POL-016
+      x-abac: "Portee ; retrait temporaire uniquement"
+      x-requirements: [ACC-009]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonInput'}
+      responses:
+        '200':
+          description: Publie
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedDocument'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  # ---------------------------------------------------------------------------
+  # Back-office : droits de diffusion
+  # ---------------------------------------------------------------------------
+  /api/backoffice/v1/documents/{documentId}/access-policy:
+    get:
+      tags: [Droits]
+      operationId: getAccessPolicy
+      summary: Politique d'acces, embargo et licence d'un document
+      x-policy: POL-012
+      x-requirements: [ACC-001]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      responses:
+        '200':
+          description: Politique
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessPolicy'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [Droits]
+      operationId: updateAccessPolicy
+      summary: Definir la politique d'acces, l'embargo et la licence
+      x-policy: POL-020
+      x-abac: "depositor : proposition en Brouillon/En correction ; library-manager : portee ; elargissement d'un document publie => autorisation de diffusion requise ; download_level >= view_level"
+      x-requirements: [ACC-001, ACC-002, ACC-003, ACC-004, ACC-005, ACC-007, ACC-008]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AccessPolicyInput'}
+      responses:
+        '200':
+          description: Politique
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessPolicy'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/documents/{documentId}/authorizations:
+    get:
+      tags: [Droits]
+      operationId: listDiffusionAuthorizations
+      summary: Autorisations de diffusion enregistrees
+      x-policy: POL-023
+      x-requirements: [ACC-006]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      responses:
+        '200':
+          description: Autorisations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/DiffusionAuthorization'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [Droits]
+      operationId: uploadDiffusionAuthorization
+      summary: Deposer une autorisation de diffusion signee
+      x-policy: POL-022
+      x-requirements: [ACC-006, QUA-014]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, grantedLevel, signedBy, signedOn]
+              properties:
+                file: {type: string, format: binary}
+                grantedLevel: {$ref: '#/components/schemas/AccessLevel'}
+                licenseCode: {type: string}
+                signedBy: {type: string, maxLength: 200, description: Nom du signataire (auteur ou ayant droit)}
+                signedOn: {type: string, format: date}
+      responses:
+        '201':
+          description: Enregistree
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiffusionAuthorization'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/documents/{documentId}/guest-grants:
+    get:
+      tags: [Droits]
+      operationId: listGuestGrants
+      summary: Invites designes sur un document
+      x-policy: POL-021
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      responses:
+        '200':
+          description: Invitations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/GuestGrant'}
+    post:
+      tags: [Droits]
+      operationId: createGuestGrant
+      summary: Inviter une personne a consulter un document restreint
+      x-policy: POL-021
+      x-abac: "Portee ; date de fin obligatoire"
+      x-requirements: [ACC-004]
+      parameters: [{$ref: '#/components/parameters/DocumentId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, endDate, canDownload]
+              properties:
+                email: {type: string, format: email}
+                endDate: {type: string, format: date}
+                canDownload: {type: boolean}
+                message: {type: string, maxLength: 1000}
+      responses:
+        '201':
+          description: Invitation creee (courriel envoye)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GuestGrant'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/documents/{documentId}/guest-grants/{grantId}:
+    delete:
+      tags: [Droits]
+      operationId: revokeGuestGrant
+      summary: Revoquer une invitation
+      x-policy: POL-021
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - {name: grantId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Revoquee}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  # ---------------------------------------------------------------------------
+  # Back-office : numerisation
+  # ---------------------------------------------------------------------------
+  /api/backoffice/v1/digitization/batches:
+    get:
+      tags: [Numerisation]
+      operationId: listDigitizationBatches
+      summary: Lots de numerisation
+      x-policy: POL-043
+      x-abac: "Portee ; prestataire : lots affectes"
+      x-requirements: [NUM-001, NUM-012]
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/BatchStatus'}}
+        - {name: unitId, in: query, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Lots
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/DigitizationBatch'}}
+    post:
+      tags: [Numerisation]
+      operationId: createDigitizationBatch
+      summary: Creer un lot de documents a numeriser
+      x-policy: POL-040
+      x-abac: "Unite dans la portee"
+      x-requirements: [NUM-001, NUM-013]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DigitizationBatchInput'}
+      responses:
+        '201':
+          description: Cree
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DigitizationBatch'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/digitization/batches/{batchId}:
+    get:
+      tags: [Numerisation]
+      operationId: getDigitizationBatch
+      summary: Detail et avancement d'un lot
+      x-policy: POL-043
+      x-requirements: [NUM-012]
+      parameters: [{$ref: '#/components/parameters/BatchId'}]
+      responses:
+        '200':
+          description: Lot
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DigitizationBatchDetail'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Numerisation]
+      operationId: updateDigitizationBatch
+      summary: Affecter un prestataire, changer l'etat (ouvrir, clore)
+      x-policy: POL-040
+      parameters: [{$ref: '#/components/parameters/BatchId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: {type: string, maxLength: 200}
+                providerUserIds: {type: array, items: {type: string, format: uuid}}
+                status: {$ref: '#/components/schemas/BatchStatus'}
+                dueDate: {type: string, format: date}
+      responses:
+        '200':
+          description: Lot
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DigitizationBatch'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/backoffice/v1/digitization/batches/{batchId}/items:
+    post:
+      tags: [Numerisation]
+      operationId: addBatchItems
+      summary: Ajouter des documents physiques au lot (cree ou rattache les fiches minimales)
+      x-policy: POL-040
+      x-requirements: [NUM-001, NUM-002]
+      parameters: [{$ref: '#/components/parameters/BatchId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              minItems: 1
+              maxItems: 1000
+              items: {$ref: '#/components/schemas/BatchItemInput'}
+      responses:
+        '201':
+          description: Items ajoutes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/BatchItem'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/digitization/batches/{batchId}/deliveries:
+    get:
+      tags: [Numerisation]
+      operationId: listDeliveries
+      summary: Livraisons d'un lot et resultat des controles
+      x-policy: POL-043
+      parameters: [{$ref: '#/components/parameters/BatchId'}]
+      responses:
+        '200':
+          description: Livraisons
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Delivery'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [Numerisation]
+      operationId: createDelivery
+      summary: Declarer une livraison (manifeste + fichiers televerses ou deposes par SFTP)
+      x-policy: POL-041
+      x-abac: "Lot affecte au prestataire et ouvert"
+      x-requirements: [NUM-003, NUM-004, NUM-015]
+      parameters: [{$ref: '#/components/parameters/BatchId'}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [manifest]
+              properties:
+                manifest: {type: string, format: binary, description: "Manifeste CSV : itemId, fileName, sha256, pageCount, format"}
+                files: {type: array, items: {type: string, format: binary}, description: Absent si livraison par SFTP}
+                sftpFolder: {type: string, description: Repertoire SFTP de la livraison}
+      responses:
+        '202':
+          description: Livraison acceptee, controles en cours
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Delivery'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/digitization/items/{itemId}/quality-check:
+    post:
+      tags: [Numerisation]
+      operationId: recordQualityCheck
+      summary: Enregistrer le controle qualite humain d'un item numerise
+      x-policy: POL-042
+      x-requirements: [NUM-005, NUM-006, NUM-009]
+      parameters:
+        - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: {type: string, enum: [accepted, rejected]}
+                issues:
+                  type: array
+                  items: {$ref: '#/components/schemas/QualityIssue'}
+                comment: {type: string, maxLength: 2000}
+      responses:
+        '200':
+          description: Controle enregistre
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BatchItem'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  # ---------------------------------------------------------------------------
+  # Back-office : pilotage, audit, preservation, parametres
+  # ---------------------------------------------------------------------------
+  /api/backoffice/v1/dashboards/national:
+    get:
+      tags: [Pilotage]
+      operationId: getNationalDashboard
+      summary: Tableau de bord national
+      x-policy: POL-050
+      x-requirements: [ADM-001, ADM-003, ADM-004, ADM-005, ADM-006, ADM-007, ADM-008]
+      parameters:
+        - {name: yearFrom, in: query, schema: {type: integer}}
+        - {name: yearTo, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: Indicateurs
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dashboard'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/backoffice/v1/dashboards/institutions/{unitId}:
+    get:
+      tags: [Pilotage]
+      operationId: getInstitutionDashboard
+      summary: Tableau de bord d'un etablissement
+      x-policy: POL-051
+      x-abac: "Etablissement dans la portee"
+      x-requirements: [ADM-002, ADM-003, ADM-004, ADM-005, ADM-007, ADM-008, ETB-007]
+      parameters:
+        - $ref: '#/components/parameters/UnitId'
+        - {name: yearFrom, in: query, schema: {type: integer}}
+        - {name: yearTo, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: Indicateurs
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dashboard'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/backoffice/v1/statistics/export:
+    get:
+      tags: [Pilotage]
+      operationId: exportStatistics
+      summary: Exporter les statistiques (Excel, PDF)
+      x-policy: POL-051
+      x-abac: "unitId absent => POL-050 requise"
+      x-requirements: [ADM-009]
+      parameters:
+        - {name: format, in: query, required: true, schema: {type: string, enum: [xlsx, pdf]}}
+        - {name: unitId, in: query, schema: {type: string, format: uuid}}
+        - {name: yearFrom, in: query, schema: {type: integer}}
+        - {name: yearTo, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: Fichier
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/backoffice/v1/metadata/export:
+    get:
+      tags: [Pilotage]
+      operationId: exportMetadata
+      summary: Exporter les metadonnees (Dublin Core XML, CSV, XML)
+      x-policy: POL-051
+      x-abac: "unitId absent => POL-050 requise"
+      x-requirements: [QUA-015, INT-002, INT-006]
+      parameters:
+        - {name: format, in: query, required: true, schema: {type: string, enum: [dublin-core-xml, csv, xml]}}
+        - {name: unitId, in: query, schema: {type: string, format: uuid}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/DocumentStatus'}}
+      responses:
+        '202':
+          description: Export asynchrone ; URL fournie par notification
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exportId]
+                properties:
+                  exportId: {type: string, format: uuid}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/backoffice/v1/audit-entries:
+    get:
+      tags: [Audit]
+      operationId: listAuditEntries
+      summary: Consulter le journal d'audit
+      x-policy: POL-005
+      x-abac: "institution-admin : entrees de sa portee"
+      x-requirements: [USR-009, ADM-011, QUA-011]
+      parameters:
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - {name: actorUserId, in: query, schema: {type: string, format: uuid}}
+        - {name: action, in: query, schema: {type: string}}
+        - {name: resourceType, in: query, schema: {type: string}}
+        - {name: resourceId, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Entrees
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/AuditEntry'}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/backoffice/v1/preservation/status:
+    get:
+      tags: [Preservation]
+      operationId: getPreservationStatus
+      summary: Etat de la preservation (volumes, derniers controles, replication, sauvegardes)
+      x-policy: POL-060
+      x-requirements: [ARC-001, ARC-003, ARC-004, ARC-006]
+      responses:
+        '200':
+          description: Etat
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PreservationStatus'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/backoffice/v1/preservation/fixity-checks:
+    post:
+      tags: [Preservation]
+      operationId: startFixityCheck
+      summary: Lancer un controle d'integrite (tout ou partie du fonds)
+      x-policy: POL-060
+      x-requirements: [ARC-002, ARC-007, ARC-009]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                unitId: {type: string, format: uuid}
+                sampleRatio: {type: number, minimum: 0, maximum: 1, default: 1}
+      responses:
+        '202':
+          description: Controle lance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runId]
+                properties:
+                  runId: {type: string, format: uuid}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/backoffice/v1/preservation/integrity-alerts:
+    get:
+      tags: [Preservation]
+      operationId: listIntegrityAlerts
+      summary: Anomalies d'integrite detectees
+      x-policy: POL-060
+      x-requirements: [ARC-007]
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, resolved]}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Anomalies
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/IntegrityAlert'}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/backoffice/v1/preservation/text-reextractions:
+    post:
+      tags: [Preservation]
+      operationId: startTextReextraction
+      summary: Relancer l'extraction de texte sur une selection (ADR-001)
+      x-policy: POL-060
+      x-requirements: [NUM-007, INT-009]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                unitId: {type: string, format: uuid}
+                batchId: {type: string, format: uuid}
+                ingestedFrom: {type: string, format: date}
+                ingestedTo: {type: string, format: date}
+                meanConfidenceBelow: {type: number, minimum: 0, maximum: 1}
+                engine: {type: string, description: Moteur cible (defaut = moteur principal configure)}
+                mode: {type: string, enum: [candidate, activate]}
+      responses:
+        '202':
+          description: Retraitement lance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runId, selectedFiles]
+                properties:
+                  runId: {type: string, format: uuid}
+                  selectedFiles: {type: integer}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/backoffice/v1/settings:
+    get:
+      tags: [Parametres]
+      operationId: getPlatformSettings
+      summary: Parametres generaux
+      x-policy: POL-006
+      x-requirements: [ADM-010]
+      responses:
+        '200':
+          description: Parametres
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformSettings'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [Parametres]
+      operationId: updatePlatformSettings
+      summary: Modifier les parametres generaux
+      x-policy: POL-006
+      x-requirements: [ADM-010]
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlatformSettings'}
+      responses:
+        '200':
+          description: Parametres
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformSettings'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  # ---------------------------------------------------------------------------
+  # Surface partenaires
+  # ---------------------------------------------------------------------------
+  /api/partners/v1/documents:
+    get:
+      tags: [Partenaires]
+      operationId: listPartnerDocuments
+      summary: Moissonner les fiches publiees (pagination par curseur, modifiees depuis)
+      security: [{oauthClient: [partners.read]}]
+      x-policy: POL-070
+      x-requirements: [INT-001, VALS-010]
+      parameters:
+        - {name: modifiedSince, in: query, schema: {type: string, format: date-time}}
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: Fiches
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/PublicDocument'}}
+                  nextCursor: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /api/partners/v1/documents/{pnmtId}:
+    get:
+      tags: [Partenaires]
+      operationId: getPartnerDocument
+      summary: Fiche d'un document (JSON ou Dublin Core XML)
+      security: [{oauthClient: [partners.read]}]
+      x-policy: POL-070
+      x-requirements: [INT-001, INT-002]
+      parameters: [{$ref: '#/components/parameters/PnmtId'}]
+      responses:
+        '200':
+          description: Fiche
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicDocument'}
+            application/xml:
+              schema: {type: string, description: Enregistrement oai_dc}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/partners/v1/documents/{pnmtId}/download:
+    get:
+      tags: [Partenaires]
+      operationId: downloadPartnerDocument
+      summary: Telecharger un document en acces public
+      security: [{oauthClient: [partners.content]}]
+      x-policy: POL-071
+      x-abac: "download_level = public uniquement"
+      x-requirements: [INT-001]
+      parameters: [{$ref: '#/components/parameters/PnmtId'}]
+      responses:
+        '200':
+          description: URL presignee (60 s)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileAccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton OIDC Keycloak (realm pnmt, audience pnmt-api)
+    oauthClient:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://auth.pnmt.example.ci/realms/pnmt/protocol/openid-connect/token
+          scopes:
+            partners.read: Lecture des fiches publiees
+            partners.content: Telechargement des contenus publics
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, default: 1}
+    PageSize:
+      name: pageSize
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    PnmtId:
+      name: pnmtId
+      in: path
+      required: true
+      description: Identifiant documentaire unique (ex. PNMT-2027-000123)
+      schema: {type: string, pattern: '^PNMT-[0-9]{4}-[0-9]{6}$'}
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    UnitId:
+      name: unitId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    BatchId:
+      name: batchId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    PageNumber:
+      name: pageNumber
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1}
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: ETag de la ressource lue (concurrence optimiste) ; obligatoire pour les modifications du back-office
+      schema: {type: string}
+
+  responses:
+    BadRequest:
+      description: Requete invalide
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: Authentification requise
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Forbidden:
+      description: Acces refuse
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Ressource introuvable (ou non visible pour le sujet)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Gone:
+      description: Document retire
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: Conflit d'etat (transition interdite, doublon)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    PreconditionFailed:
+      description: ETag perime (modification concurrente)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    PayloadTooLarge:
+      description: Fichier trop volumineux
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    UnsupportedMediaType:
+      description: Format de fichier non accepte
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ValidationFailed:
+      description: Donnees invalides
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/ValidationProblem'}
+    TooManyRequests:
+      description: Quota depasse
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+
+  schemas:
+    # --- erreurs et pagination ---
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string}
+        code:
+          type: string
+          description: Code stable (catalogue dans PNMT-CI-Guide-Conception-Technique.md), ex. document.incomplete, access.denied, document.embargoed
+        traceId: {type: string}
+    ValidationProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items: {type: string}
+    PageMeta:
+      type: object
+      required: [page, pageSize, totalItems]
+      properties:
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalItems: {type: integer}
+
+    # --- enumerations ---
+    DocumentTypeCode:
+      type: string
+      enum: [bachelor_thesis, master_thesis, doctoral_thesis, internship_report, historical_archive, article, book, conference_paper]
+      description: |
+        bachelor_thesis = memoire de Licence ; master_thesis = memoire de Master ; doctoral_thesis = these de Doctorat ;
+        internship_report = rapport de stage / travail de fin d'etudes ; historical_archive = archive historique ;
+        article = article / publication ; book = ouvrage ; conference_paper = acte de colloque / communication.
+    DocumentStatus:
+      type: string
+      enum: [draft, pending_validation, in_correction, rejected, validated, published, withdrawn, archived]
+    AccessLevel:
+      type: string
+      enum: [public, authenticated, institution, guests, none]
+    FileKind:
+      type: string
+      enum: [main, annex, supplementary]
+    FileProcessingStatus:
+      type: string
+      enum: [received, quarantined, scanning, processing, ready, rejected]
+    OrganizationUnitType:
+      type: string
+      enum: [university, school, institute, faculty, ufr, department, program, laboratory, research_team]
+    RoleCode:
+      type: string
+      enum: [national-admin, institution-admin, library-manager, validator, digitization-provider, supervisor, depositor, reader]
+    ContributorRole:
+      type: string
+      enum: [author, supervisor, co_supervisor, jury_president, jury_member, jury_reporter, editor]
+    BatchStatus:
+      type: string
+      enum: [draft, open, in_progress, delivered, closed, cancelled]
+
+    # --- referentiel ---
+    OrganizationUnit:
+      type: object
+      required: [id, type, name, active]
+      properties:
+        id: {type: string, format: uuid}
+        parentId: {type: [string, 'null'], format: uuid}
+        institutionId: {type: string, format: uuid, description: Etablissement racine}
+        type: {$ref: '#/components/schemas/OrganizationUnitType'}
+        name: {type: string}
+        acronym: {type: string}
+        sector: {type: string, enum: [public, private], description: Etablissements racines uniquement}
+        city: {type: string}
+        website: {type: string, format: uri}
+        active: {type: boolean}
+        validFrom: {type: string, format: date}
+        validTo: {type: [string, 'null'], format: date}
+    InstitutionInput:
+      type: object
+      required: [name, acronym, sector, type]
+      properties:
+        name: {type: string, maxLength: 300}
+        acronym: {type: string, maxLength: 30}
+        type: {type: string, enum: [university, school, institute]}
+        sector: {type: string, enum: [public, private]}
+        city: {type: string, maxLength: 100}
+        website: {type: string, format: uri}
+        emailDomains: {type: array, items: {type: string}}
+    OrganizationUnitInput:
+      type: object
+      required: [type, name]
+      properties:
+        type: {$ref: '#/components/schemas/OrganizationUnitType'}
+        name: {type: string, maxLength: 300}
+        acronym: {type: string, maxLength: 30}
+        validFrom: {type: string, format: date}
+    OrganizationUnitUpdate:
+      type: object
+      properties:
+        name: {type: string, maxLength: 300}
+        acronym: {type: string, maxLength: 30}
+        parentId: {type: string, format: uuid}
+        active: {type: boolean}
+        validTo: {type: string, format: date}
+        changeReason: {type: string, maxLength: 1000}
+    InstitutionSettings:
+      type: object
+      required: [validationLevels, defaultAccessPolicy]
+      properties:
+        validationLevels:
+          type: array
+          description: Niveaux ordonnes ; au moins un niveau validator
+          items:
+            type: object
+            required: [order, kind]
+            properties:
+              order: {type: integer, minimum: 1}
+              kind: {type: string, enum: [supervisor_opinion, validator]}
+              unitId: {type: [string, 'null'], format: uuid, description: Unite dont les validateurs traitent ce niveau}
+        defaultAccessPolicy: {$ref: '#/components/schemas/AccessPolicyInput'}
+        emailDomains: {type: array, items: {type: string}}
+        additionalRequiredFields: {type: array, items: {type: string}}
+    Discipline:
+      type: object
+      required: [id, code, label, active]
+      properties:
+        id: {type: string, format: uuid}
+        parentId: {type: [string, 'null'], format: uuid}
+        code: {type: string}
+        label: {type: string}
+        active: {type: boolean}
+    DisciplineInput:
+      type: object
+      required: [code, label]
+      properties:
+        parentId: {type: [string, 'null'], format: uuid}
+        code: {type: string, maxLength: 30}
+        label: {type: string, maxLength: 200}
+        active: {type: boolean}
+    DocumentType:
+      type: object
+      required: [code, label, specificMetadataSchema]
+      properties:
+        code: {$ref: '#/components/schemas/DocumentTypeCode'}
+        label: {type: string}
+        specificMetadataSchema: {type: object, description: Schema JSON des metadonnees specifiques (version courante)}
+        schemaVersion: {type: integer}
+    License:
+      type: object
+      required: [code, label]
+      properties:
+        code: {type: string, examples: [CC-BY-4.0, CC-BY-NC-ND-4.0, ALL-RIGHTS-RESERVED]}
+        label: {type: string}
+        url: {type: string, format: uri}
+
+    # --- documents ---
+    ContributorInput:
+      type: object
+      required: [role, lastName, firstName]
+      properties:
+        role: {$ref: '#/components/schemas/ContributorRole'}
+        lastName: {type: string, maxLength: 100}
+        firstName: {type: string, maxLength: 100}
+        userId: {type: string, format: uuid, description: 'Lien vers un compte (encadrant, auteur inscrit)'}
+        orcid: {type: string, pattern: '^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$'}
+        affiliation: {type: string, maxLength: 300}
+        order: {type: integer, minimum: 1}
+    Contributor:
+      allOf:
+        - $ref: '#/components/schemas/ContributorInput'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: string, format: uuid}
+    DocumentInput:
+      type: object
+      description: |
+        Tronc commun (Dublin Core) + metadonnees specifiques au type (specificMetadata, validees par le schema du type).
+        Champs obligatoires a la soumission : RG-051 et RG-052 (Specifications Documents-Validation 1.2).
+      properties:
+        documentType: {$ref: '#/components/schemas/DocumentTypeCode'}
+        title: {type: string, maxLength: 1000}
+        subtitle: {type: string, maxLength: 1000}
+        abstracts:
+          type: array
+          items:
+            type: object
+            required: [language, text]
+            properties:
+              language: {type: string}
+              text: {type: string, maxLength: 10000}
+        language: {type: string, description: Langue principale ISO 639-1}
+        ownerUnitId: {type: string, format: uuid, description: Unite de rattachement (etablissement / UFR / departement)}
+        academicYear: {type: string, pattern: '^[0-9]{4}-[0-9]{4}$', examples: ['2025-2026']}
+        defenseDate: {type: string, format: date}
+        publicationDate: {type: string, format: date}
+        disciplineIds: {type: array, items: {type: string, format: uuid}}
+        keywords: {type: array, items: {type: string, maxLength: 100}, maxItems: 20}
+        contributors: {type: array, items: {$ref: '#/components/schemas/ContributorInput'}}
+        specificMetadata:
+          type: object
+          additionalProperties: true
+          description: "Ex. memoire/these : degree, specialty, honours, grade, laboratoryUnitId ; article : journal, volume, issue, pages, doi ; ouvrage : publisher, isbn, edition ; colloque : conferenceName, place, dates ; archive : originalShelfMark, physicalCondition"
+        references: {type: array, items: {type: string, maxLength: 2000}, description: References bibliographiques (DOC-015)}
+    ManagedDocumentSummary:
+      type: object
+      required: [id, pnmtId, documentType, title, status, ownerUnitId]
+      properties:
+        id: {type: string, format: uuid}
+        pnmtId: {type: string}
+        documentType: {$ref: '#/components/schemas/DocumentTypeCode'}
+        title: {type: string}
+        authors: {type: array, items: {type: string}}
+        ownerUnitId: {type: string, format: uuid}
+        ownerUnitName: {type: string}
+        academicYear: {type: string}
+        status: {$ref: '#/components/schemas/DocumentStatus'}
+        currentValidationLevel: {type: [integer, 'null']}
+        origin: {type: string, enum: [deposit, digitization, import]}
+        submittedAt: {type: [string, 'null'], format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ManagedDocument:
+      allOf:
+        - $ref: '#/components/schemas/DocumentInput'
+        - type: object
+          required: [id, pnmtId, status, version, files, contributors, createdAt, updatedAt]
+          properties:
+            id: {type: string, format: uuid}
+            pnmtId: {type: string}
+            status: {$ref: '#/components/schemas/DocumentStatus'}
+            version: {$ref: '#/components/schemas/DocumentVersion'}
+            files: {type: array, items: {$ref: '#/components/schemas/DocumentFile'}}
+            contributors: {type: array, items: {$ref: '#/components/schemas/Contributor'}}
+            accessPolicy: {$ref: '#/components/schemas/AccessPolicy'}
+            currentValidationLevel: {type: [integer, 'null']}
+            origin: {type: string, enum: [deposit, digitization, import]}
+            createdBy: {type: string, format: uuid}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+            publishedAt: {type: [string, 'null'], format: date-time}
+            allowedActions:
+              type: array
+              description: Actions autorisees pour l'utilisateur courant (pilotage de l'interface)
+              items: {type: string, enum: [edit, submit, validate, reject, request_correction, supervisor_opinion, withdraw, republish, edit_access_policy, new_version, delete]}
+    DocumentVersion:
+      type: object
+      required: [id, number, status, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: integer, minimum: 1}
+        status: {$ref: '#/components/schemas/DocumentStatus'}
+        reason: {type: string}
+        createdAt: {type: string, format: date-time}
+    DocumentFile:
+      type: object
+      required: [id, kind, fileName, processingStatus]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/FileKind'}
+        label: {type: string}
+        fileName: {type: string}
+        mediaType: {type: string}
+        sizeBytes: {type: integer}
+        pageCount: {type: [integer, 'null']}
+        sha256: {type: string}
+        pdfaConformance: {type: [string, 'null'], examples: [PDF/A-2b]}
+        ocrApplied: {type: boolean}
+        processingStatus: {$ref: '#/components/schemas/FileProcessingStatus'}
+        rejectionReason: {type: [string, 'null']}
+    CompletenessReport:
+      type: object
+      required: [complete, missing]
+      properties:
+        complete: {type: boolean}
+        missing:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: {type: string}
+              code: {type: string, enum: [required, main_file_missing, main_file_not_ready, authorization_missing, invalid_specific_metadata]}
+    ReasonInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 10, maxLength: 4000}
+    HistoryEntry:
+      type: object
+      required: [occurredAt, action, actorDisplayName]
+      properties:
+        occurredAt: {type: string, format: date-time}
+        action: {type: string}
+        actorDisplayName: {type: string}
+        fromStatus: {$ref: '#/components/schemas/DocumentStatus'}
+        toStatus: {$ref: '#/components/schemas/DocumentStatus'}
+        comment: {type: string}
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              field: {type: string}
+              before: {}
+              after: {}
+    BulkImport:
+      type: object
+      required: [id, status]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [queued, running, completed, failed]}
+        totalRecords: {type: integer}
+        createdRecords: {type: integer}
+        rejectedRecords: {type: integer}
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              line: {type: integer}
+              message: {type: string}
+
+    # --- droits ---
+    AccessPolicyInput:
+      type: object
+      required: [viewLevel, downloadLevel, recordVisibility]
+      properties:
+        viewLevel: {$ref: '#/components/schemas/AccessLevel'}
+        downloadLevel: {$ref: '#/components/schemas/AccessLevel'}
+        recordVisibility: {type: string, enum: [public, hidden]}
+        licenseCode: {type: string}
+        embargo:
+          type: [object, 'null']
+          required: [endDate, reason]
+          properties:
+            endDate: {type: string, format: date}
+            reason: {type: string, enum: [patent, publication_pending, confidentiality, other]}
+            comment: {type: string, maxLength: 1000}
+    AccessPolicy:
+      allOf:
+        - $ref: '#/components/schemas/AccessPolicyInput'
+        - type: object
+          required: [withdrawn]
+          properties:
+            withdrawn: {type: boolean}
+            withdrawalMode: {type: [string, 'null'], enum: [temporary, permanent, null]}
+            embargoActive: {type: boolean}
+            updatedAt: {type: string, format: date-time}
+    DiffusionAuthorization:
+      type: object
+      required: [id, grantedLevel, signedBy, signedOn, fileId]
+      properties:
+        id: {type: string, format: uuid}
+        grantedLevel: {$ref: '#/components/schemas/AccessLevel'}
+        licenseCode: {type: string}
+        signedBy: {type: string}
+        signedOn: {type: string, format: date}
+        fileId: {type: string, format: uuid}
+        recordedBy: {type: string, format: uuid}
+        recordedAt: {type: string, format: date-time}
+    GuestGrant:
+      type: object
+      required: [id, email, endDate, canDownload, status]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, format: email}
+        userId: {type: [string, 'null'], format: uuid}
+        endDate: {type: string, format: date}
+        canDownload: {type: boolean}
+        status: {type: string, enum: [pending, active, expired, revoked]}
+
+    # --- consultation publique ---
+    DocumentSummary:
+      type: object
+      required: [pnmtId, documentType, title, authors, institutionName]
+      properties:
+        pnmtId: {type: string}
+        documentType: {$ref: '#/components/schemas/DocumentTypeCode'}
+        title: {type: string}
+        authors: {type: array, items: {type: string}}
+        institutionName: {type: string}
+        year: {type: integer}
+        disciplines: {type: array, items: {type: string}}
+        thumbnailUrl: {type: [string, 'null'], format: uri}
+        contentAccess: {$ref: '#/components/schemas/ContentAccessHint'}
+    ContentAccessHint:
+      type: object
+      description: Indication pour l'utilisateur courant (calculee par AccessDecisionService)
+      required: [canView, canDownload]
+      properties:
+        canView: {type: boolean}
+        canDownload: {type: boolean}
+        reason: {type: [string, 'null'], enum: [login_required, institution_only, guests_only, embargoed, not_available, null]}
+        embargoEndDate: {type: [string, 'null'], format: date}
+    SearchResult:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items, facets]
+          properties:
+            items:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/DocumentSummary'
+                  - type: object
+                    properties:
+                      highlights:
+                        type: array
+                        description: Extraits surlignes (uniquement si le contenu est consultable)
+                        items: {type: string}
+            facets:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: object
+                  required: [value, label, count]
+                  properties:
+                    value: {type: string}
+                    label: {type: string}
+                    count: {type: integer}
+    PublicDocument:
+      type: object
+      required: [pnmtId, documentType, title, contributors, institution, permalink, contentAccess]
+      properties:
+        pnmtId: {type: string}
+        permalink: {type: string, format: uri}
+        documentType: {$ref: '#/components/schemas/DocumentTypeCode'}
+        title: {type: string}
+        subtitle: {type: string}
+        abstracts:
+          type: array
+          items:
+            type: object
+            properties:
+              language: {type: string}
+              text: {type: string}
+        language: {type: string}
+        contributors:
+          type: array
+          items:
+            type: object
+            properties:
+              role: {$ref: '#/components/schemas/ContributorRole'}
+              displayName: {type: string}
+              orcid: {type: string}
+        institution:
+          type: object
+          properties:
+            id: {type: string, format: uuid}
+            name: {type: string}
+            path: {type: array, items: {type: string}, description: Etablissement > UFR > departement}
+        academicYear: {type: string}
+        defenseDate: {type: string, format: date}
+        disciplines: {type: array, items: {type: string}}
+        keywords: {type: array, items: {type: string}}
+        specificMetadata: {type: object, description: Champs specifiques publiables (hors note et mention par defaut)}
+        license: {$ref: '#/components/schemas/License'}
+        pageCount: {type: integer}
+        publishedAt: {type: string, format: date-time}
+        status: {type: string, enum: [published, embargoed]}
+        contentAccess: {$ref: '#/components/schemas/ContentAccessHint'}
+        annexes:
+          type: array
+          items:
+            type: object
+            properties:
+              label: {type: string}
+              mediaType: {type: string}
+    FileAccess:
+      type: object
+      required: [url, expiresAt, mediaType]
+      properties:
+        url: {type: string, format: uri}
+        expiresAt: {type: string, format: date-time}
+        mediaType: {type: string}
+        watermarked: {type: boolean}
+    PublicStatistics:
+      type: object
+      properties:
+        publishedDocuments: {type: integer}
+        institutions: {type: integer}
+        byType:
+          type: object
+          additionalProperties: {type: integer}
+        mostViewed:
+          type: array
+          items: {$ref: '#/components/schemas/DocumentSummary'}
+
+    # --- profil, utilisateurs ---
+    MyProfile:
+      type: object
+      required: [id, email, displayName, roles]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, format: email}
+        displayName: {type: string}
+        roles: {type: array, items: {$ref: '#/components/schemas/RoleAssignment'}}
+        affiliations: {type: array, items: {$ref: '#/components/schemas/Affiliation'}}
+        guestGrants:
+          type: array
+          description: Invitations recues (US-093)
+          items:
+            type: object
+            properties:
+              pnmtId: {type: string}
+              title: {type: string}
+              endDate: {type: string, format: date}
+              canDownload: {type: boolean}
+        notificationPreferences:
+          type: object
+          properties:
+            email: {type: boolean}
+            inApp: {type: boolean}
+    Notification:
+      type: object
+      required: [id, templateCode, title, createdAt, read]
+      properties:
+        id: {type: string, format: uuid}
+        templateCode: {type: string}
+        title: {type: string}
+        body: {type: string}
+        link: {type: string}
+        createdAt: {type: string, format: date-time}
+        read: {type: boolean}
+    PageText:
+      type: object
+      required: [pageNumber, text, extractionId, engine]
+      properties:
+        pageNumber: {type: integer}
+        text: {type: string}
+        confidence: {type: [number, 'null']}
+        extractionId: {type: string, format: uuid}
+        engine: {type: string, examples: [ocrmypdf-tesseract, manual-correction]}
+        correctedBy: {type: [string, 'null']}
+        correctedAt: {type: [string, 'null'], format: date-time}
+    MyProfileUpdate:
+      type: object
+      properties:
+        displayName: {type: string, maxLength: 200}
+        notificationPreferences:
+          type: object
+          properties:
+            email: {type: boolean}
+            inApp: {type: boolean}
+    User:
+      type: object
+      required: [id, email, displayName, status]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, format: email}
+        displayName: {type: string}
+        status: {type: string, enum: [active, suspended, disabled]}
+        providerCompany: {type: [string, 'null']}
+        accountEndDate: {type: [string, 'null'], format: date}
+        lastLoginAt: {type: [string, 'null'], format: date-time}
+        roleAssignments: {type: array, items: {$ref: '#/components/schemas/RoleAssignment'}}
+        affiliations: {type: array, items: {$ref: '#/components/schemas/Affiliation'}}
+    UserInput:
+      type: object
+      required: [email, displayName, roleAssignments]
+      properties:
+        email: {type: string, format: email}
+        displayName: {type: string, maxLength: 200}
+        providerCompany: {type: string, maxLength: 200}
+        accountEndDate: {type: string, format: date}
+        roleAssignments: {type: array, minItems: 1, items: {$ref: '#/components/schemas/RoleAssignmentInput'}}
+    RoleAssignmentInput:
+      type: object
+      required: [role]
+      properties:
+        role: {$ref: '#/components/schemas/RoleCode'}
+        scopeUnitId: {type: [string, 'null'], format: uuid}
+        endDate: {type: string, format: date}
+    RoleAssignment:
+      allOf:
+        - $ref: '#/components/schemas/RoleAssignmentInput'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: string, format: uuid}
+            scopeUnitName: {type: string}
+            grantedAt: {type: string, format: date-time}
+            confirmedAt: {type: [string, 'null'], format: date-time}
+    Affiliation:
+      type: object
+      required: [institutionId, status, source]
+      properties:
+        institutionId: {type: string, format: uuid}
+        institutionName: {type: string}
+        status: {type: string, enum: [student, staff, researcher, alumni]}
+        source: {type: string, enum: [role, email_domain, manual, federation]}
+        endDate: {type: [string, 'null'], format: date}
+    AffiliationRequest:
+      type: object
+      required: [id, userId, institutionId, status, requestedAt]
+      properties:
+        id: {type: string, format: uuid}
+        userId: {type: string, format: uuid}
+        userDisplayName: {type: string}
+        institutionId: {type: string, format: uuid}
+        affiliationStatus: {type: string, enum: [student, staff, researcher, alumni]}
+        studentNumber: {type: string}
+        status: {type: string, enum: [pending, approved, rejected]}
+        requestedAt: {type: string, format: date-time}
+        decidedAt: {type: [string, 'null'], format: date-time}
+
+    # --- numerisation ---
+    DigitizationBatchInput:
+      type: object
+      required: [label, ownerUnitId]
+      properties:
+        label: {type: string, maxLength: 200}
+        ownerUnitId: {type: string, format: uuid}
+        contractReference: {type: string, maxLength: 100}
+        dueDate: {type: string, format: date}
+        specifications:
+          type: object
+          properties:
+            minDpi: {type: integer, default: 300}
+            colorMode: {type: string, enum: [color, grayscale, bitonal]}
+            deliverTiffMasters: {type: boolean, default: false}
+    DigitizationBatch:
+      type: object
+      required: [id, label, ownerUnitId, status, itemCount]
+      properties:
+        id: {type: string, format: uuid}
+        label: {type: string}
+        ownerUnitId: {type: string, format: uuid}
+        contractReference: {type: string}
+        providerUserIds: {type: array, items: {type: string, format: uuid}}
+        status: {$ref: '#/components/schemas/BatchStatus'}
+        dueDate: {type: string, format: date}
+        itemCount: {type: integer}
+        progress:
+          type: object
+          properties:
+            pending: {type: integer}
+            delivered: {type: integer}
+            inQualityCheck: {type: integer}
+            accepted: {type: integer}
+            rejected: {type: integer}
+            pagesDigitized: {type: integer}
+    DigitizationBatchDetail:
+      allOf:
+        - $ref: '#/components/schemas/DigitizationBatch'
+        - type: object
+          properties:
+            items: {type: array, items: {$ref: '#/components/schemas/BatchItem'}}
+    BatchItemInput:
+      type: object
+      required: [physicalReference]
+      properties:
+        documentId: {type: string, format: uuid, description: Fiche existante ; sinon une fiche minimale est creee}
+        physicalReference: {type: string, maxLength: 100, description: Cote ou code-barres du document physique}
+        title: {type: string, maxLength: 1000}
+        documentType: {$ref: '#/components/schemas/DocumentTypeCode'}
+        authors: {type: array, items: {type: string}}
+        year: {type: integer}
+        estimatedPages: {type: integer}
+    BatchItem:
+      type: object
+      required: [id, physicalReference, documentId, status]
+      properties:
+        id: {type: string, format: uuid}
+        physicalReference: {type: string}
+        documentId: {type: string, format: uuid}
+        pnmtId: {type: string}
+        status: {type: string, enum: [pending, delivered, auto_check_failed, ocr_in_progress, quality_check, accepted, rejected]}
+        pageCount: {type: [integer, 'null']}
+        autoChecks:
+          type: array
+          items: {$ref: '#/components/schemas/QualityIssue'}
+        lastQualityCheck:
+          type: object
+          properties:
+            outcome: {type: string, enum: [accepted, rejected]}
+            checkedBy: {type: string}
+            checkedAt: {type: string, format: date-time}
+    QualityIssue:
+      type: object
+      required: [code]
+      properties:
+        code: {type: string, enum: [missing_pages, blank_page, unreadable_page, low_resolution, wrong_orientation, page_count_mismatch, checksum_mismatch, wrong_document, ocr_low_confidence, other]}
+        pages: {type: array, items: {type: integer}}
+        comment: {type: string}
+    Delivery:
+      type: object
+      required: [id, batchId, status, receivedAt]
+      properties:
+        id: {type: string, format: uuid}
+        batchId: {type: string, format: uuid}
+        status: {type: string, enum: [received, checking, accepted, partially_accepted, rejected]}
+        receivedAt: {type: string, format: date-time}
+        fileCount: {type: integer}
+        totalBytes: {type: integer}
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              fileName: {type: string}
+              code: {type: string, enum: [checksum_mismatch, virus_detected, unsupported_format, unknown_item, missing_file]}
+
+    # --- pilotage, audit, preservation, parametres ---
+    Dashboard:
+      type: object
+      required: [generatedAt, totals]
+      properties:
+        generatedAt: {type: string, format: date-time}
+        totals:
+          type: object
+          properties:
+            documents: {type: integer}
+            published: {type: integer}
+            pendingValidation: {type: integer}
+            digitized: {type: integer}
+            pagesDigitized: {type: integer}
+        byInstitution:
+          type: array
+          items: {$ref: '#/components/schemas/CountByKey'}
+        byDiscipline:
+          type: array
+          items: {$ref: '#/components/schemas/CountByKey'}
+        byType:
+          type: array
+          items: {$ref: '#/components/schemas/CountByKey'}
+        byYear:
+          type: array
+          items: {$ref: '#/components/schemas/CountByKey'}
+        digitizationActivity:
+          type: array
+          items:
+            type: object
+            properties:
+              providerCompany: {type: string}
+              itemsAccepted: {type: integer}
+              itemsRejected: {type: integer}
+              pages: {type: integer}
+    CountByKey:
+      type: object
+      required: [key, label, count]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        count: {type: integer}
+    AuditEntry:
+      type: object
+      required: [id, occurredAt, action, resourceType, outcome]
+      properties:
+        id: {type: string, format: uuid}
+        occurredAt: {type: string, format: date-time}
+        actorUserId: {type: [string, 'null'], format: uuid}
+        actorDisplayName: {type: [string, 'null']}
+        action: {type: string}
+        resourceType: {type: string}
+        resourceId: {type: string}
+        scopeUnitId: {type: [string, 'null'], format: uuid}
+        ip: {type: string}
+        outcome: {type: string, enum: [success, denied, failure]}
+        correlationId: {type: string}
+        details: {type: object}
+    PreservationStatus:
+      type: object
+      properties:
+        masterFiles: {type: integer}
+        masterBytes: {type: integer}
+        lastFullFixityRun: {type: [string, 'null'], format: date-time}
+        openIntegrityAlerts: {type: integer}
+        replicationLagSeconds: {type: [integer, 'null']}
+        lastSuccessfulBackup:
+          type: object
+          properties:
+            database: {type: [string, 'null'], format: date-time}
+            objectStorage: {type: [string, 'null'], format: date-time}
+            searchIndex: {type: [string, 'null'], format: date-time}
+        lastRestoreTest: {type: [string, 'null'], format: date-time}
+    IntegrityAlert:
+      type: object
+      required: [id, fileId, detectedAt, kind, status]
+      properties:
+        id: {type: string, format: uuid}
+        fileId: {type: string, format: uuid}
+        documentId: {type: string, format: uuid}
+        pnmtId: {type: string}
+        detectedAt: {type: string, format: date-time}
+        kind: {type: string, enum: [checksum_mismatch, missing_object, replica_mismatch]}
+        status: {type: string, enum: [open, resolved]}
+        resolution: {type: [string, 'null']}
+    PlatformSettings:
+      type: object
+      properties:
+        maintenanceMessage: {type: [string, 'null']}
+        uploadMaxBytes: {type: integer}
+        allowedMainFileTypes: {type: array, items: {type: string}}
+        selfRegistrationEnabled: {type: boolean}
+        watermarkRestrictedDownloads: {type: boolean}
+        embargoMaxYears: {type: integer}
+        auditRetentionDays: {type: integer}

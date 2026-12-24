@@ -1,0 +1,145 @@
+{
+  "realm": "pnmt",
+  "displayName": "PNMT-CI (developpement)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "passwordPolicy": "length(12) and notUsername and notEmail and passwordHistory(5)",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr", "en"],
+  "defaultLocale": "fr",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "smtpServer": {
+    "host": "mailhog",
+    "port": "1025",
+    "from": "no-reply@pnmt.local",
+    "fromDisplayName": "PNMT-CI (dev)"
+  },
+  "roles": {
+    "client": {
+      "pnmt-api": [
+        {"name": "national-admin", "description": "Administrateur national"},
+        {"name": "institution-admin", "description": "Administrateur d'etablissement"},
+        {"name": "library-manager", "description": "Responsable de bibliotheque"},
+        {"name": "validator", "description": "Responsable de validation documentaire"},
+        {"name": "digitization-provider", "description": "Prestataire de numerisation"},
+        {"name": "supervisor", "description": "Directeur de memoire ou de these"},
+        {"name": "depositor", "description": "Deposant"},
+        {"name": "reader", "description": "Utilisateur authentifie"}
+      ]
+    }
+  },
+  "defaultRole": {
+    "name": "default-roles-pnmt",
+    "composite": true,
+    "composites": {
+      "realm": ["offline_access"],
+      "client": {"pnmt-api": ["reader", "depositor"]}
+    }
+  },
+  "clientScopes": [
+    {
+      "name": "pnmt-api-audience",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false"},
+      "protocolMappers": [
+        {
+          "name": "audience-pnmt-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "pnmt-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "partners.read",
+      "protocol": "openid-connect",
+      "description": "Lecture des fiches publiees",
+      "attributes": {"include.in.token.scope": "true"}
+    },
+    {
+      "name": "partners.content",
+      "protocol": "openid-connect",
+      "description": "Telechargement des contenus publics",
+      "attributes": {"include.in.token.scope": "true"}
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "pnmt-api",
+      "name": "API PNMT-CI (ressource)",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "pnmt-backoffice",
+      "name": "Back-office PNMT-CI",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "defaultClientScopes": ["openid", "profile", "email", "roles", "pnmt-api-audience"],
+      "optionalClientScopes": ["offline_access"]
+    },
+    {
+      "clientId": "pnmt-portal",
+      "name": "Portail public PNMT-CI",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:3000/api/auth/callback/keycloak"],
+      "webOrigins": ["http://localhost:3000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      },
+      "defaultClientScopes": ["openid", "profile", "email", "roles", "pnmt-api-audience"],
+      "optionalClientScopes": ["offline_access"]
+    },
+    {
+      "clientId": "pnmt-partner-demo",
+      "name": "Partenaire de demonstration",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["pnmt-api-audience", "partners.read"],
+      "optionalClientScopes": ["partners.content"]
+    }
+  ],
+  "users": []
+}

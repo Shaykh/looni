@@ -1,0 +1,458 @@
+Cahier des besoins – Plateforme nationale de numérisation et de valorisation des mémoires et thèses universitaires en Côte d'Ivoire
+Version 0.1 – Initiale
+Méthode MoSCoW
+Projet numérique universitaire
+
+1. Contexte et présentation du projet
+   1.1. Contexte
+   Les universités et établissements d'enseignement supérieur de Côte d'Ivoire produisent chaque année un volume important de travaux académiques : mémoires de Licence et de Master, thèses de Doctorat, travaux de recherche, rapports scientifiques et publications universitaires.
+
+Une partie importante de ce patrimoine documentaire reste aujourd'hui conservée sous format papier, sur des supports numériques dispersés ou dans des systèmes documentaires propres à chaque établissement.
+
+Cette situation entraîne plusieurs difficultés :
+
+- Difficulté d'accès aux anciens mémoires et thèses.
+- Risque de perte ou de détérioration des documents physiques.
+- Absence d'un catalogue national centralisé.
+- Difficulté à retrouver les travaux réalisés dans une discipline ou une université.
+- Faible visibilité des travaux de recherche ivoiriens.
+- Difficulté à identifier les similitudes entre les travaux académiques et à prévenir le plagiat.
+- Duplication des efforts de recherche.
+- Difficulté à exploiter statistiquement la production scientifique nationale.
+  1.2. Vision du projet
+  Mettre en place une plateforme numérique permettant de collecter, numériser, indexer, archiver, consulter et valoriser les mémoires et thèses produits dans les établissements d'enseignement supérieur de Côte d'Ivoire.
+
+La solution devra constituer progressivement un patrimoine documentaire universitaire national, accessible aux étudiants, enseignants-chercheurs, chercheurs, bibliothécaires et institutions autorisées.
+1.3. Objectifs stratégiques
+Référence Objectif
+OBJ-01 Constituer une bibliothèque numérique nationale des mémoires et thèses.
+OBJ-02 Préserver durablement le patrimoine scientifique universitaire ivoirien.
+OBJ-03 Faciliter l'accès aux travaux académiques.
+OBJ-04 Favoriser la diffusion des connaissances et de la recherche scientifique.
+OBJ-05 Réduire les risques de plagiat et de duplication des travaux.
+OBJ-06 Faciliter la coopération documentaire entre les universités.
+OBJ-07 Fournir des indicateurs sur la production scientifique nationale.
+OBJ-08 Améliorer la visibilité internationale de la recherche ivoirienne. 2. Périmètre fonctionnel
+La solution devra couvrir les grands domaines suivants :
+Vue fonctionnelle de la solution
+Portail national de consultation
+
+Recherche, consultation, téléchargement, statistiques
+
+Gestion documentaire
+
+Dépôt, validation, catalogage
+
+Numérisation
+
+Scan, OCR, contrôle qualité
+
+Administration
+
+Universités, utilisateurs, droits
+
+Valorisation scientifique
+
+Statistiques, rapports, indicateurs
+
+Socle technique et infrastructure
+
+Stockage, archivage, sécurité, interopérabilité, sauvegardes
+
+Le périmètre initial comprend :
+
+1. La numérisation des documents papier existants.
+2. Le dépôt des documents déjà disponibles au format numérique.
+3. La gestion du cycle de vie des mémoires et thèses.
+4. La recherche multicritère et plein texte.
+5. La consultation et la diffusion des documents selon les droits associés.
+6. L'administration de la plateforme.
+7. La conservation et la sécurisation du patrimoine documentaire.
+8. Cahier des besoins selon MoSCoW
+   La méthode MoSCoW permet de hiérarchiser les besoins en quatre catégories :
+   Priorité Signification Interprétation
+   Must Have Indispensable Fonctionnalité obligatoire pour la première version exploitable.
+   Should Have Important Fonctionnalité importante, mais pouvant être livrée après le socle initial.
+   Could Have Souhaitable Amélioration apportant une valeur supplémentaire.
+   Won't Have Hors périmètre Fonctionnalité non prévue dans la version considérée.
+   Les priorités ci-dessous constituent une première proposition, qui devra être validée avec les parties prenantes.
+   3.1. Gestion des établissements universitaires
+   Objectif : permettre une organisation documentaire structurée autour des établissements d'enseignement supérieur ivoiriens.
+   ID Besoin Priorité
+   ETB-001 Enregistrer les universités et établissements d'enseignement supérieur. Must
+   ETB-002 Gérer les établissements privés et publics. Must
+   ETB-003 Gérer les UFR, facultés, écoles et instituts. Must
+   ETB-004 Gérer les départements et filières de formation. Must
+   ETB-005 Gérer les laboratoires et équipes de recherche. Should
+   ETB-006 Gérer les responsables documentaires de chaque établissement. Must
+   ETB-007 Consulter les statistiques documentaires par établissement. Should
+   ETB-008 Gérer l'historique des changements organisationnels. Could
+   3.2. Gestion des utilisateurs et des habilitations
+   Objectif : garantir que chaque utilisateur accède uniquement aux fonctionnalités et documents autorisés.
+   ID Besoin Priorité
+   USR-001 Créer et gérer les comptes utilisateurs. Must
+   USR-002 Authentifier les utilisateurs de manière sécurisée. Must
+   USR-003 Gérer des profils et rôles utilisateurs. Must
+   USR-004 Gérer les droits par établissement. Must
+   USR-005 Gérer les droits par fonctionnalité. Must
+   USR-006 Gérer les droits de consultation et téléchargement. Must
+   USR-007 Permettre aux étudiants et chercheurs de créer un compte. Should
+   USR-008 Permettre l'authentification via les systèmes universitaires existants. Could
+   USR-009 Consulter l'historique des connexions et actions sensibles. Must
+   USR-010 Permettre la réinitialisation sécurisée des mots de passe. Must
+   Profils envisagés :
+
+- Administrateur national.
+- Administrateur d'établissement.
+- Responsable de bibliothèque universitaire.
+- Agent de numérisation.
+- Responsable de validation documentaire.
+- Enseignant-chercheur.
+- Directeur de mémoire ou de thèse.
+- Étudiant.
+- Chercheur.
+- Visiteur anonyme.
+  3.3. Gestion du patrimoine documentaire
+  Objectif : centraliser les informations relatives aux mémoires, thèses et autres travaux académiques.
+  ID Besoin Priorité
+  DOC-001 Enregistrer un mémoire ou une thèse. Must
+  DOC-002 Identifier le type de document (Licence, Master, Doctorat, etc.). Must
+  DOC-003 Enregistrer le titre et le résumé. Must
+  DOC-004 Associer un ou plusieurs auteurs. Must
+  DOC-005 Associer un directeur ou encadreur de recherche. Must
+  DOC-006 Associer l'établissement, la faculté et le département. Must
+  DOC-007 Enregistrer l'année universitaire et la date de soutenance. Must
+  DOC-008 Associer une ou plusieurs disciplines scientifiques. Must
+  DOC-009 Gérer les mots-clés. Must
+  DOC-010 Enregistrer les membres du jury. Should
+  DOC-011 Enregistrer la mention obtenue et la note. Should
+  DOC-012 Associer le document PDF intégral. Must
+  DOC-013 Gérer plusieurs versions d'un même document. Should
+  DOC-014 Gérer les annexes et documents complémentaires. Should
+  DOC-015 Gérer les références bibliographiques. Could
+  DOC-016 Attribuer un identifiant documentaire unique. Must
+  DOC-017 Générer une fiche descriptive du document. Must
+  DOC-018 Importer des documents en masse. Should
+  DOC-019 Détecter les doublons documentaires. Should
+  DOC-020 Consulter l'historique des modifications. Must
+  Métadonnées minimales recommandées :
+  Catégorie Informations
+  Identification Identifiant unique, titre, type de document
+  Auteur Nom, prénom, identifiant éventuel
+  Encadrement Directeur, codirecteur
+  Institution Université, UFR, département
+  Académique Diplôme, spécialité, année de soutenance
+  Description Résumé, mots-clés, discipline
+  Document Fichier, format, taille, nombre de pages
+  Diffusion Licence, droits d'accès, embargo
+  Conservation Date de dépôt, version, empreinte numérique
+  3.4. Numérisation des documents papier
+  Objectif : transformer les documents physiques en documents numériques exploitables.
+  ID Besoin Priorité
+  NUM-001 Enregistrer les lots de documents à numériser. Must
+  NUM-002 Associer chaque document physique à une fiche documentaire. Must
+  NUM-003 Numériser les documents à partir de scanners. Must
+  NUM-004 Accepter les documents numérisés au format PDF. Must
+  NUM-005 Contrôler la qualité des documents numérisés. Must
+  NUM-006 Détecter les pages manquantes ou illisibles. Should
+  NUM-007 Effectuer une reconnaissance optique de caractères (OCR). Must
+  NUM-008 Permettre la recherche dans le contenu des PDF. Must
+  NUM-009 Corriger manuellement les erreurs d'OCR. Should
+  NUM-010 Gérer les documents comportant des schémas, tableaux et illustrations. Must
+  NUM-011 Conserver une copie maîtresse de qualité archivistique. Must
+  NUM-012 Suivre la progression des opérations de numérisation. Must
+  NUM-013 Permettre la numérisation par lots. Should
+  NUM-014 Générer automatiquement les miniatures des documents. Could
+  NUM-015 Contrôler l'intégrité des fichiers après transfert. Must
+  3.5. Circuit de dépôt et de validation
+  Objectif : mettre en place un processus contrôlé de publication des documents.
+  ID Besoin Priorité
+  VAL-001 Permettre le dépôt d'un nouveau document. Must
+  VAL-002 Enregistrer les métadonnées obligatoires. Must
+  VAL-003 Vérifier la complétude du dossier. Must
+  VAL-004 Soumettre un document à validation. Must
+  VAL-005 Permettre à un responsable de valider un document. Must
+  VAL-006 Permettre le rejet avec un motif. Must
+  VAL-007 Permettre la demande de correction. Must
+  VAL-008 Gérer les différents états du document. Must
+  VAL-009 Notifier les intervenants des changements de statut. Should
+  VAL-010 Historiser les décisions de validation. Must
+  VAL-011 Gérer une validation à plusieurs niveaux. Should
+  VAL-012 Publier automatiquement les documents validés lorsque leurs droits le permettent. Must
+  États documentaires proposés :
+
+1. Brouillon
+
+   Document en cours d'enregistrement.
+
+2. En attente de validation
+
+   Document soumis à un responsable.
+
+3. En correction
+
+   Document retourné pour modification.
+
+4. Validé
+
+   Document conforme aux règles documentaires.
+
+5. Publié
+
+   Document disponible selon ses droits de diffusion.
+
+6. Archivé / Retiré
+
+   Document conservé, dépublié ou retiré de la consultation publique selon le motif.
+
+3.6. Recherche et consultation documentaire
+Objectif : permettre aux utilisateurs de retrouver facilement les mémoires et thèses.
+ID Besoin Priorité
+SRC-001 Rechercher un document par titre. Must
+SRC-002 Rechercher par nom d'auteur. Must
+SRC-003 Rechercher par université. Must
+SRC-004 Rechercher par discipline. Must
+SRC-005 Rechercher par année de soutenance. Must
+SRC-006 Rechercher par directeur de recherche. Should
+SRC-007 Rechercher par mots-clés. Must
+SRC-008 Effectuer une recherche plein texte dans les documents OCRisés. Must
+SRC-009 Combiner plusieurs critères de recherche. Must
+SRC-010 Filtrer et trier les résultats. Must
+SRC-011 Afficher des suggestions de recherche. Could
+SRC-012 Proposer des documents similaires. Could
+SRC-013 Consulter les métadonnées détaillées. Must
+SRC-014 Visualiser un document PDF en ligne. Must
+SRC-015 Télécharger les documents autorisés. Must
+SRC-016 Partager un lien vers une fiche documentaire. Should
+SRC-017 Consulter les références bibliographiques. Could
+3.7. Gestion des droits d'accès et de diffusion
+Objectif : garantir le respect des droits des auteurs et des règles de diffusion universitaire.
+ID Besoin Priorité
+ACC-001 Définir les règles de diffusion de chaque document. Must
+ACC-002 Gérer les documents accessibles publiquement. Must
+ACC-003 Gérer les documents accessibles uniquement aux utilisateurs authentifiés. Must
+ACC-004 Gérer les documents à accès restreint. Must
+ACC-005 Gérer les périodes d'embargo. Should
+ACC-006 Enregistrer les autorisations de diffusion. Must
+ACC-007 Enregistrer les licences de diffusion. Should
+ACC-008 Interdire le téléchargement lorsque celui-ci n'est pas autorisé. Must
+ACC-009 Permettre le retrait temporaire ou définitif d'un document publié. Must
+ACC-010 Conserver la traçabilité des consultations et téléchargements sensibles. Should
+Il faudra notamment distinguer le droit de conserver un document, le droit de le consulter et le droit de le télécharger.
+3.8. Détection du plagiat et des similitudes
+Objectif : proposer des mécanismes facilitant la détection des similitudes entre travaux académiques.
+ID Besoin Priorité
+PLA-001 Comparer un nouveau document avec les documents déjà enregistrés. Should
+PLA-002 Identifier les passages présentant des similitudes. Should
+PLA-003 Calculer un indicateur de similarité. Should
+PLA-004 Générer un rapport de similitude. Should
+PLA-005 Identifier les documents sources présentant des correspondances. Should
+PLA-006 Permettre une analyse manuelle par un responsable habilité. Should
+PLA-007 Distinguer les citations bibliographiques des similitudes potentiellement problématiques. Could
+PLA-008 Intégrer un moteur externe spécialisé de détection de plagiat. Could
+Important : un taux de similitude ne constitue pas à lui seul une preuve de plagiat. L'analyse humaine reste indispensable.
+3.9. Administration et pilotage
+Objectif : fournir aux responsables nationaux et aux établissements les outils nécessaires au suivi de la plateforme.
+ID Besoin Priorité
+ADM-001 Disposer d'un tableau de bord national. Must
+ADM-002 Disposer d'un tableau de bord par établissement. Must
+ADM-003 Afficher le nombre de mémoires et thèses enregistrés. Must
+ADM-004 Afficher le nombre de documents numérisés. Must
+ADM-005 Afficher les documents en attente de validation. Must
+ADM-006 Afficher la production documentaire par université. Should
+ADM-007 Afficher la production documentaire par discipline. Should
+ADM-008 Suivre les activités des agents de numérisation. Should
+ADM-009 Exporter les statistiques en Excel et PDF. Should
+ADM-010 Gérer les paramètres généraux de la plateforme. Must
+ADM-011 Consulter les journaux d'audit. Must
+ADM-012 Générer des rapports périodiques. Could
+3.10. Notifications
+ID Besoin Priorité
+NOT-001 Notifier le dépôt d'un nouveau document. Should
+NOT-002 Notifier la validation ou le rejet d'un document. Should
+NOT-003 Notifier une demande de correction. Should
+NOT-004 Notifier l'expiration d'un embargo. Should
+NOT-005 Envoyer des notifications par email. Should
+NOT-006 Proposer des notifications dans la plateforme. Could
+NOT-007 Proposer des notifications SMS. Could
+3.11. Valorisation et diffusion scientifique
+ID Besoin Priorité
+VALS-001 Proposer un portail public de consultation. Must
+VALS-002 Présenter les derniers travaux publiés. Should
+VALS-003 Mettre en avant les travaux les plus consultés. Could
+VALS-004 Proposer une navigation par université. Must
+VALS-005 Proposer une navigation par domaine scientifique. Must
+VALS-006 Générer des références bibliographiques. Should
+VALS-007 Permettre le référencement des documents par les moteurs de recherche. Should
+VALS-008 Fournir des liens pérennes vers les documents. Should
+VALS-009 Prévoir une interface multilingue. Could
+VALS-010 Prévoir une API pour les partenaires institutionnels. Could
+3.12. Archivage et préservation numérique
+ID Besoin Priorité
+ARC-001 Stocker durablement les documents numériques. Must
+ARC-002 Garantir l'intégrité des fichiers par empreinte cryptographique. Must
+ARC-003 Mettre en place des sauvegardes régulières. Must
+ARC-004 Disposer d'une copie de sauvegarde sur un site distinct. Must
+ARC-005 Gérer les différentes versions documentaires. Should
+ARC-006 Conserver les métadonnées de conservation. Must
+ARC-007 Détecter les fichiers corrompus. Must
+ARC-008 Prévoir une stratégie de migration des formats obsolètes. Should
+ARC-009 Produire des journaux des opérations d'archivage. Must
+ARC-010 Prévoir une conservation conforme aux principes du modèle OAIS. Should 4. Exigences non fonctionnelles
+Ces exigences concernent la qualité, la sécurité, la disponibilité et la pérennité de la solution.
+ID Exigence Priorité
+QUA-001 L'interface doit être responsive (ordinateur, tablette, smartphone). Must
+QUA-002 La plateforme doit être disponible 24h/24 et 7j/7, hors maintenance. Must
+QUA-003 Les recherches courantes doivent être rapides. Must
+QUA-004 Le système doit supporter plusieurs milliers d'utilisateurs simultanés selon les capacités dimensionnées. Should
+QUA-005 L'architecture doit permettre une montée en charge horizontale. Should
+QUA-006 Les interfaces doivent être disponibles en français. Must
+QUA-007 Le système doit être conçu pour faciliter sa maintenance et son évolution. Must
+QUA-008 Les données doivent être protégées contre les accès non autorisés. Must
+QUA-009 Les échanges doivent être chiffrés via HTTPS. Must
+QUA-010 Les fichiers doivent être contrôlés avant leur mise en stockage. Must
+QUA-011 Les opérations sensibles doivent être journalisées. Must
+QUA-012 Le système doit disposer d'un mécanisme de sauvegarde et de restauration testé. Must
+QUA-013 Le système doit être conforme aux exigences ivoiriennes applicables en matière de protection des données personnelles. Must
+QUA-014 Le système doit respecter les droits d'auteur et les règles de propriété intellectuelle. Must
+QUA-015 Le système doit permettre l'export des données et des métadonnées dans des formats standards. Should
+QUA-016 L'architecture doit permettre l'intégration de nouveaux établissements sans refonte majeure. Must 5. Besoins techniques et interopérabilité
+Je recommande de prévoir un socle technique permettant de faire évoluer la plateforme vers un véritable système national de gestion documentaire scientifique.
+ID Besoin Priorité
+INT-001 Exposer une API REST sécurisée. Should
+INT-002 Supporter l'import et l'export de métadonnées au format Dublin Core. Should
+INT-003 Prévoir une compatibilité avec le protocole OAI-PMH. Could
+INT-004 Prévoir des identifiants pérennes de type Handle ou DOI. Could
+INT-005 Permettre l'import de fichiers PDF et PDF/A. Must
+INT-006 Permettre l'export des métadonnées en CSV et XML. Should
+INT-007 Prévoir l'intégration avec les systèmes d'information universitaires. Could
+INT-008 Permettre l'intégration d'un moteur de recherche spécialisé. Must
+INT-009 Permettre l'intégration d'un moteur OCR. Must
+INT-010 Prévoir une architecture de stockage indépendante de l'application. Should
+Standards à considérer :
+
+- Dublin Core pour les métadonnées documentaires.
+- OAI-PMH pour l'échange de métadonnées.
+- PDF/A pour la conservation à long terme.
+- OCR pour la reconnaissance de texte.
+- OAIS (ISO 14721) pour les principes d'archivage numérique.
+- DOI ou Handle pour l'identification pérenne des publications.
+
+6. Besoins explicitement hors périmètre initial
+   Voici quelques fonctionnalités que je propose de ne pas inclure dans la première version, sauf décision contraire.
+   ID Fonctionnalité Priorité
+   HPE-001 Création et rédaction de mémoires directement dans la plateforme. Won't
+   HPE-002 Gestion administrative complète des inscriptions universitaires. Won't
+   HPE-003 Gestion des notes et résultats des étudiants. Won't
+   HPE-004 Gestion complète des soutenances et des emplois du temps. Won't
+   HPE-005 Vente ou commercialisation des mémoires et thèses. Won't
+   HPE-006 Remplacement des systèmes de gestion des bibliothèques existants. Won't
+   Ces exclusions pourront être réexaminées dans les versions ultérieures.
+7. Principaux processus métier
+   Je recommande de formaliser au minimum les processus suivants.
+   7.1. Processus de numérisation d'un mémoire existant
+8. Réception du document physique.
+9. Enregistrement de ses informations administratives.
+10. Attribution d'un identifiant documentaire.
+11. Préparation du document pour la numérisation.
+12. Numérisation des pages.
+13. Génération du fichier PDF.
+14. Exécution du traitement OCR.
+15. Contrôle de qualité.
+16. Vérification des métadonnées.
+17. Validation documentaire.
+18. Archivage du document maître.
+19. Publication selon les droits de diffusion.
+    7.2. Processus de dépôt d'un nouveau mémoire ou d'une nouvelle thèse
+20. L'étudiant ou le responsable habilité dépose le document numérique.
+21. Il renseigne les métadonnées.
+22. Il fournit les justificatifs et autorisations nécessaires.
+23. Le système vérifie la complétude du dossier.
+24. Le document est soumis à validation.
+25. Le responsable documentaire examine le dossier.
+26. Le document est accepté ou retourné en correction.
+27. Le document accepté est archivé.
+28. Le document est publié conformément à ses droits d'accès.
+    7.3. Processus de consultation
+29. L'utilisateur accède au portail.
+30. Il effectue une recherche.
+31. Le système affiche les résultats.
+32. L'utilisateur consulte la fiche documentaire.
+33. Le système vérifie les droits de consultation.
+34. Le document est affiché ou téléchargé si les droits le permettent.
+35. Critères d'acceptation globaux
+    La première version de la solution pourra être considérée comme fonctionnellement acceptable lorsque les scénarios suivants seront validés.
+    ID Scénario Résultat attendu
+    ACC-TEST-001 Enregistrer une université. L'université est créée et disponible dans le référentiel.
+    ACC-TEST-002 Enregistrer un mémoire. Le mémoire est enregistré avec ses métadonnées obligatoires.
+    ACC-TEST-003 Numériser un mémoire papier. Un PDF exploitable est généré.
+    ACC-TEST-004 Effectuer un OCR. Le contenu textuel est indexé.
+    ACC-TEST-005 Rechercher un auteur. Les documents associés à cet auteur sont retournés.
+    ACC-TEST-006 Rechercher une expression présente dans un PDF. Les documents contenant cette expression sont retournés.
+    ACC-TEST-007 Soumettre un document à validation. Le document apparaît dans la file de validation.
+    ACC-TEST-008 Publier un document autorisé. Le document est consultable sur le portail.
+    ACC-TEST-009 Consulter un document restreint sans autorisation. L'accès est refusé.
+    ACC-TEST-010 Détecter une modification non autorisée d'un fichier archivé. Une anomalie d'intégrité est détectée.
+    ACC-TEST-011 Consulter les statistiques nationales. Les indicateurs consolidés sont affichés.
+    ACC-TEST-012 Restaurer une sauvegarde. Les données et documents sont récupérables.
+36. Questions de cadrage pour affiner le cahier des besoins
+    Le document proposé constitue une première base fonctionnelle. Plusieurs décisions structurantes doivent maintenant être prises pour aboutir à un véritable cahier des besoins exploitable par une équipe de maîtrise d'œuvre.
+
+Je te propose de procéder progressivement.
+Question 1 – Gouvernance et périmètre national
+C'est la question la plus structurante du projet.
+
+Quelle organisation souhaites-tu mettre en place ?
+Quel serait le modèle de déploiement de la solution ?
+A. Plateforme nationale centralisée
+
+Une plateforme unique pour toutes les universités publiques et privées de Côte d'Ivoire, avec une administration nationale.
+
+2. Documents concernés
+   Mémoires de Licence
+   [x] Mémoires de Master
+   [x] Thèses de Doctorat
+   [x] Anciens mémoires et thèses (archives historiques)
+   [x] Rapports de stage et travaux de fin d'études
+   [x] Articles et publications scientifiques
+   [x] Ouvrages et livres universitaires
+   [x] Actes de colloques et communications scientifiques
+   les archives historiques des universités ?
+3. Stratégie de numérisation
+
+- Numérisation confiée à des prestataires externes
+
+4. Accès aux documents
+
+- Consultation publique avec compte
+- Téléchargement avec compte premium
+- Certains travaux accessibles uniquement à leur établissement ou à des invités désignés par l'établissement
+
+5. Détection du plagiat
+
+un véritable moteur de détection des similitudes entre mémoires et thèses
+
+6. Intelligence artificielle
+
+Intégration des fonctionnalités d'IA telles que :
+
+- Génération automatique de résumés.
+- Extraction automatique des auteurs, titres et mots-clés.
+- Classification automatique par discipline.
+- Recherche sémantique en langage naturel.
+- Assistant conversationnel permettant d'interroger les mémoires et thèses.
+
+7. Modèle économique et gouvernance
+   un partenariat public-privé ?
+8. Livrables que je recommande pour la suite
+   À l'issue de ce cadrage, je recommande de produire un dossier de spécifications structuré en plusieurs documents :
+   Livrable Contenu
+   01 – Cahier des besoins Version finale MoSCoW, exigences fonctionnelles et non fonctionnelles.
+   02 – Acteurs et habilitations Profils, rôles, permissions et responsabilités.
+   03 – Processus métier Workflows détaillés et diagrammes BPMN.
+   04 – Modèle de données Entités, relations et dictionnaire de données.
+   05 – Architecture fonctionnelle Modules, composants et interactions.
+   06 – Architecture technique Infrastructure, stockage, sécurité, OCR et recherche.
+   07 – Stratégie de migration Reprise des archives papier et numériques existantes.
+   08 – Plan de réalisation Découpage MVP, versions et lots de livraison.
+   09 – Cahier de recette Scénarios de tests et critères d'acceptation.
