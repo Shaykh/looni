@@ -59,7 +59,7 @@ jobs:
     env:
       CANDIDATE: ${{ matrix.candidate }}
       IMAGE: ${{ matrix.image }}
-      VERSION: ${{ matrix.version }}
+      CANDIDATE_VERSION: ${{ matrix.version }}
       LICENSE_ID: ${{ matrix.license }}
       PORT: ${{ matrix.port }}
     steps:
@@ -129,14 +129,14 @@ jobs:
           report="reports/$CANDIDATE.json"
           [ -f "$report" ] || jq -n --arg c "$CANDIDATE" \
             '{candidate: $c, reachable: false, error: "S3Trial non execute", checks: []}' > "$report"
-          jq --arg version "$VERSION" --arg image "$IMAGE" --arg license "$LICENSE_ID" \
+          jq --arg version "$CANDIDATE_VERSION" --arg image "$IMAGE" --arg license "$LICENSE_ID" \
             --arg memory "${memory:-n/d}" --arg startup "$startup" \
             '. + {version: $version, image: $image, license: $license, memory: $memory, startup: $startup}' \
             "$report" > report.tmp
           mv report.tmp "$report"
 
           {
-            echo "### $CANDIDATE $VERSION"
+            echo "### $CANDIDATE $CANDIDATE_VERSION"
             echo
             echo "Image \`$IMAGE\`, memoire ${memory:-n/d}, demarrage $startup."
             echo
