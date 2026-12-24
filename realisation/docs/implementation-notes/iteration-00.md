@@ -532,6 +532,10 @@ Validation : `dotnet build -c Release` 0 avertissement, 0 erreur ; `dotnet forma
 | REV-00-202 | `apps/portal/test/health.test.ts` : appel de `GET()`, statut 200 et corps `{"status":"ok"}` (portail : 8 tests) |
 | REV-00-203 | Setup commun `packages/config/vitest.setup.ts` (export `@pnmt/config/vitest-setup`), référencé par les deux applications ; doublons supprimés. `@pnmt/config` ajouté en `devDependencies` des applications ; `@pnmt/config` déclare les paquets nécessaires au setup (versions déjà présentes dans le monorepo, lockfile mis à jour) et un script `typecheck` pour que le fichier déplacé reste vérifié |
 
+### Premier passage de la CI (2026-12-24)
+
+- **gitleaks** : 2 constats `generic-api-key` sur `CLAUDE.md` ligne 15 (commits `11f86df` et `f61312c`) : **faux positif** — le mot-clé « key » de « Keycloak » suivi de la chaîne `OCRmyPDF/Tesseract`. Ajout de `.gitleaks.toml` (règles par défaut conservées, exclusion limitée à la valeur exacte `OCRmyPDF/Tesseract`). Efficacité de l'exclusion à constater au passage suivant (gitleaks non installé sur le poste).
+
 ## Etat constate
 
 Bilan au 2026-12-24 (orchestrateur), par critère d'acceptation du plan :
