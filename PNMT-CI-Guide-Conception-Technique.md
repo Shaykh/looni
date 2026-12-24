@@ -196,10 +196,15 @@ public static class ValidationEndpoints
                 Guid documentId, ReasonInput body, [FromHeader(Name = "If-Match")] string? ifMatch,
                 IMessageBus bus, CancellationToken ct) =>
             {
-                var expected = ETag.ParseRequired(ifMatch);
+                var expected = ETag.ParseRequired(ifMatch);   // Result<uint>
+                if (expected.IsFailure)
+                {
+                    return expected.ToHttpResult(_ => Results.Empty);   // 428 ou 412
+                }
+
                 var result = await bus.InvokeAsync<Result<ManagedDocumentDto>>(
-                    new RequestDocumentCorrectionCommand(documentId, body.Reason, expected), ct);
-                return result.ToHttpResult(ok => TypedResults.Ok(ok).WithETag(ok.Version));
+                    new RequestDocumentCorrectionCommand(documentId, body.Reason, expected.Value), ct);
+                return result.ToHttpResult(ok => TypedResults.Ok(ok));
             })
             .WithName("requestDocumentCorrection")
             .RequireAuthorization(Policies.Pol014)
@@ -248,6 +253,7 @@ public static class ValidationEndpoints
 | `user.role-not-assignable` | 403 | Rôle non attribuable par l'acteur |
 | `batch.not-assigned` | 403 | Lot non affecté au prestataire |
 | `batch.closed` | 409 | Lot clos |
+| `server.error` | 500 | Erreur interne (sans détail) |
 
 ## A8. Autorisation
 

@@ -1,0 +1,50 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Pnmt.Access;
+using Pnmt.Audit;
+using Pnmt.Catalog;
+using Pnmt.Digitization;
+using Pnmt.Discovery;
+using Pnmt.Ingestion;
+using Pnmt.Notification;
+using Pnmt.Organization;
+using Pnmt.Preservation;
+using Pnmt.Reporting;
+using Pnmt.Rights;
+using Pnmt.Workflow;
+using Pnmt.Infrastructure.Common.Messaging;
+using Pnmt.Infrastructure.Common.Observability;
+using Pnmt.Infrastructure.Common.Security;
+using Pnmt.Infrastructure.Common.Storage;
+using Pnmt.Workers;
+
+var builder = WebApplication.CreateSlimBuilder(args);
+
+var profiles = WorkerProfiles.Parse(builder.Configuration[WorkerProfiles.EnvironmentVariable]);
+
+builder.AddPnmtObservability("pnmt-workers");
+builder.Host.UsePnmtMessaging(builder.Configuration, profiles);
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddPnmtCurrentUser();
+builder.Services.AddPnmtStorage();
+builder.Services.AddHealthChecks();
+
+builder.Services.AddOrganizationModule(builder.Configuration);
+builder.Services.AddAccessModule(builder.Configuration);
+builder.Services.AddCatalogModule(builder.Configuration);
+builder.Services.AddWorkflowModule(builder.Configuration);
+builder.Services.AddRightsModule(builder.Configuration);
+builder.Services.AddIngestionModule(builder.Configuration);
+builder.Services.AddDigitizationModule(builder.Configuration);
+builder.Services.AddDiscoveryModule(builder.Configuration);
+builder.Services.AddReportingModule(builder.Configuration);
+builder.Services.AddPreservationModule(builder.Configuration);
+builder.Services.AddNotificationModule(builder.Configuration);
+builder.Services.AddAuditModule(builder.Configuration);
+
+var app = builder.Build();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+
+await app.RunAsync();

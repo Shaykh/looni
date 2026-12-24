@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.OpenApi" />
+    <PackageReference Include="Microsoft.OpenApi.YamlReader" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pnmt.Api/Pnmt.Api.csproj" />
+    <ProjectReference Include="../../src/Modules/Organization/Pnmt.Organization.Contracts/Pnmt.Organization.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Access/Pnmt.Access.Contracts/Pnmt.Access.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Catalog/Pnmt.Catalog.Contracts/Pnmt.Catalog.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Workflow/Pnmt.Workflow.Contracts/Pnmt.Workflow.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Rights/Pnmt.Rights.Contracts/Pnmt.Rights.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Ingestion/Pnmt.Ingestion.Contracts/Pnmt.Ingestion.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Digitization/Pnmt.Digitization.Contracts/Pnmt.Digitization.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Discovery/Pnmt.Discovery.Contracts/Pnmt.Discovery.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Reporting/Pnmt.Reporting.Contracts/Pnmt.Reporting.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Preservation/Pnmt.Preservation.Contracts/Pnmt.Preservation.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Notification/Pnmt.Notification.Contracts/Pnmt.Notification.Contracts.csproj" />
+    <ProjectReference Include="../../src/Modules/Audit/Pnmt.Audit.Contracts/Pnmt.Audit.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

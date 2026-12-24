@@ -219,7 +219,7 @@ Expected: tous les services `healthy` (ou `exited (0)` pour `s3-init`) en moins 
 - Create: `realisation/src/backend/src/Modules/<Module>/Pnmt.<Module>/` et `Pnmt.<Module>.Contracts/` pour les 12 modules
 - Create: `realisation/src/backend/tests/Pnmt.ArchitectureTests/`, `tests/Pnmt.SharedKernel.UnitTests/`, `tests/Pnmt.IntegrationTests/`, `tests/Pnmt.ContractTests/`
 
-- [ ] **Step 1: Fichiers de solution**
+- [x] **Step 1: Fichiers de solution**
 
 `global.json` : SDK .NET 10 (`rollForward: latestFeature`). `Directory.Build.props` :
 
@@ -243,7 +243,7 @@ Expected: tous les services `healthy` (ou `exited (0)` pour `s3-init`) en moins 
 
 `Directory.Packages.props` : versions centralisées de tous les paquets du DAT §19 utilisés en 00 (ASP.NET Core OpenAPI, JwtBearer, EF Core, Npgsql EF Core, EFCore.NamingConventions, WolverineFx, WolverineFx.EntityFrameworkCore, WolverineFx.Postgresql, WolverineFx.RabbitMQ, FluentValidation, AWSSDK.S3, OpenTelemetry.Extensions.Hosting, OpenTelemetry.Instrumentation.AspNetCore/Http/EntityFrameworkCore, OpenTelemetry.Exporter.OpenTelemetryProtocol, Serilog.AspNetCore, Serilog.Sinks.OpenTelemetry, AspNetCore.HealthChecks.NpgSql/Rabbitmq, Microsoft.OpenApi.Readers, YamlDotNet, xunit.v3, xunit.runner.visualstudio, Microsoft.NET.Test.Sdk, Shouldly, NSubstitute, TngTech.ArchUnitNET.xUnitV3 (ou équivalent xUnit v3), Testcontainers.PostgreSql, Testcontainers.RabbitMq, Testcontainers (conteneur générique pour le S3 de développement, ADR-002), Microsoft.AspNetCore.Mvc.Testing, Meziantou.Analyzer).
 
-- [ ] **Step 2: Projets**
+- [x] **Step 2: Projets**
 
 | Projet | Type | Références |
 |---|---|---|
@@ -277,11 +277,11 @@ public static class OrganizationModule
 }
 ```
 
-- [ ] **Step 3: Vérifier les licences**
+- [x] **Step 3: Vérifier les licences**
 
 Lister les licences des paquets NuGet (outil `dotnet-project-licenses` ou `nuget-license`, installé comme outil local `.config/dotnet-tools.json`) ; consigner la liste dans la note de réalisation ; aucune licence commerciale ou « source-available ».
 
-- [ ] **Step 4: Vérifier**
+- [x] **Step 4: Vérifier**
 
 Run:
 ```
@@ -300,40 +300,40 @@ Expected: `Build succeeded`, 0 avertissement, 0 erreur ; 32 projets (2 hôtes, 2
 - Create: `Pnmt.Api/Program.cs`, `appsettings.json`, `appsettings.Development.json`
 - Test: `tests/Pnmt.SharedKernel.UnitTests/ResultTests.cs`, `tests/Pnmt.IntegrationTests/Api/HealthAndErrorsTests.cs`
 
-- [ ] **Step 1: SharedKernel**
+- [x] **Step 1: SharedKernel**
 
 - `Error(string Code, string Message, ErrorCategory Category, IReadOnlyDictionary<string, string[]>? Details = null)` ; `ErrorCategory` : `Validation`, `NotFound`, `Forbidden`, `Unauthorized`, `Conflict`, `Gone`, `PreconditionFailed`, `PreconditionRequired`, `PayloadTooLarge`, `UnsupportedMediaType`.
 - `Result` / `Result<T>` : `IsSuccess`, `IsFailure`, `Error`, `Value`, conversions implicites depuis `Error` et `T`.
 - `ErrorCodes` : une constante par code du catalogue du Guide A7 (les 28 codes du tableau A7 plus `server.error` ajouté en Step 6, soit 29 ; valeurs exactes, ex. `public const string DocumentIncomplete = "document.incomplete";`).
 - `Entity<TId>`, `AggregateRoot<TId>` (collecte d'événements de domaine `IDomainEvent`), `ValueObject` (record de base).
 
-- [ ] **Step 2: HTTP**
+- [x] **Step 2: HTTP**
 
 - `ResultHttpExtensions.ToHttpResult(...)` : succès → résultat fourni ; échec → `problem+json` avec `type` = `https://pnmt.ci/errors/{code}`, `title`, `status` (correspondance A7 : Validation 422, NotFound 404, Forbidden 403, Unauthorized 401, Conflict 409, Gone 410, PreconditionFailed 412, PreconditionRequired 428, PayloadTooLarge 413, UnsupportedMediaType 415), `code`, `traceId` (Activity courante), `errors` pour Validation.
 - `GlobalExceptionHandler` (`IExceptionHandler`) : exception non gérée → `500` problem+json, `code = "server.error"` (à ajouter au catalogue A7 en Step 6), sans détail technique ; log de l'exception avec `traceId`.
 - `ETag` : format `W/"<uint>"`, `ParseRequired` (absent → erreur `concurrency.precondition-required`).
 
-- [ ] **Step 3: Sécurité**
+- [x] **Step 3: Sécurité**
 
 - `Role` : constantes des 8 rôles techniques (`PNMT-CI-Securite.md` §2).
 - `Policies` : une constante par politique du contrat (`Pol001 = "POL-001"` … `Pol071 = "POL-071"`, 35 constantes) et `IReadOnlyList<string> All`.
 - `AuthorizationSetup.AddPnmtAuthorization(services, configuration)` : JWT Bearer (autorité et audience `pnmt-api` depuis la configuration `Pnmt:Auth`), `FallbackPolicy` = utilisateur authentifié ; **chaque politique enregistrée avec une exigence `NotImplementedPolicyRequirement` qui refuse toujours** (les itérations remplaceront la définition par politique) ; mappage des rôles depuis `resource_access.pnmt-api.roles`.
 - `ICurrentUser` : `IsAuthenticated`, `Subject`, `Email`, `Roles`, `HasMfa` (claim `acr` = `mfa`) ; implémentation `ClaimsCurrentUser` sur `IHttpContextAccessor`.
 
-- [ ] **Step 4: Observabilité et stockage**
+- [x] **Step 4: Observabilité et stockage**
 
 - `ObservabilitySetup.AddPnmtObservability(builder, serviceName)` : Serilog (JSON console + OTLP si `OTEL_EXPORTER_OTLP_ENDPOINT` défini), OpenTelemetry traces (ASP.NET Core, HttpClient, EF Core, source `Wolverine`) et métriques (runtime, ASP.NET Core), ressource `service.name`.
 - `IObjectStorage` : `PutAsync(bucket, key, Stream, string? expectedSha256, CancellationToken)` (calcule le SHA-256 en flux, échoue si différent, renvoie l'empreinte), `OpenReadAsync`, `ExistsAsync`, `GetPresignedGetUrlAsync(bucket, key, TimeSpan ttl)`, `DeleteAsync` ; `Buckets` : constantes des 10 buckets ; options validées au démarrage (`ValidateOnStart`).
 
-- [ ] **Step 5: Hôte API**
+- [x] **Step 5: Hôte API**
 
 `Program.cs` : observabilité, problem details, `GlobalExceptionHandler`, authentification/autorisation, `TimeProvider.System`, enregistrement des 12 modules (`AddXModule`), health checks `/health/live` (processus) et `/health/ready` (PostgreSQL, RabbitMQ, S3), document OpenAPI généré (`MapOpenApi` sur `/openapi/v1.json` en Development et Test), mappage des 12 modules (`MapXEndpoints`). `appsettings.Development.json` pointant sur l'infra locale (sans secret : mots de passe par variables d'environnement ou `dotnet user-secrets`). Exposer `public partial class Program;` pour les tests.
 
-- [ ] **Step 6: Ajouter le code `server.error` au catalogue**
+- [x] **Step 6: Ajouter le code `server.error` au catalogue**
 
 Modify `PNMT-CI-Guide-Conception-Technique.md` §A7 : ajouter la ligne `| server.error | 500 | Erreur interne (sans détail) |`.
 
-- [ ] **Step 7: Tests**
+- [x] **Step 7: Tests**
 
 - `ResultTests` : succès/échec, conversions implicites.
 - `HealthAndErrorsTests` (intégration via `WebApplicationFactory` + Testcontainers PostgreSQL, RabbitMQ, S3 de développement) : `/health/live` → 200 ; `/health/ready` → 200 avec les conteneurs ; une route de test enregistrée **uniquement dans la factory de test** et levant une exception renvoie `500` `application/problem+json` avec `code = server.error` et un `traceId`.
@@ -349,19 +349,20 @@ Expected: tous les tests passent (Docker requis).
 ### Task 6: Mettre en place la messagerie, l'Outbox et l'enveloppe d'evenements
 
 **Files:**
-- Create: `Pnmt.Infrastructure.Common/Messaging/` : `IntegrationEventAttribute.cs`, `DataClassification.cs`, `IntegrationEventEnvelope.cs`, `IIntegrationEventPublisher.cs`, `WolverineIntegrationEventPublisher.cs`, `MessagingSetup.cs`, `MessagingOptions.cs`
+- Create: `Pnmt.SharedKernel/Messaging/` : `IntegrationEventAttribute.cs`, `DataClassification.cs` (référencés par les projets `Contracts`, REV-00-101)
+- Create: `Pnmt.Infrastructure.Common/Messaging/` : `IntegrationEventEnvelope.cs`, `IIntegrationEventPublisher.cs`, `WolverineIntegrationEventPublisher.cs`, `MessagingSetup.cs`, `MessagingOptions.cs`
 - Create: `Pnmt.Workers/Program.cs`, `Pnmt.Workers/WorkerProfiles.cs`, `appsettings.json`
 - Modify: `Pnmt.Api/Program.cs`
 - Modify: `PNMT-CI-Architecture-Technique.md` §6 (décision D1)
 - Test: `tests/Pnmt.IntegrationTests/Messaging/OutboxAtomicityTests.cs`, `tests/Pnmt.IntegrationTests/Messaging/EnvelopeTests.cs`
 
-- [ ] **Step 1: Enveloppe et publication**
+- [x] **Step 1: Enveloppe et publication**
 
 - `[IntegrationEvent(string name, DataClassification classification)]` où `name` est le nom complet du catalogue (`<domaine>.<evenement>.vN`) ; `DataClassification` : `Public`, `Internal`, `Personal`, `Restricted`.
 - `IntegrationEventEnvelope<T>` : champs exacts de l'enveloppe commune (catalogue §3) : `eventId`, `eventType`, `eventName`, `eventVersion`, `topic`, `producer`, `occurredAt`, `correlationId`, `causationId`, `actorUserId`, `scopeUnitId`, `dataClassification`, `payload`. Sérialisation System.Text.Json en camelCase.
 - `IIntegrationEventPublisher.PublishAsync<T>(T payload, Guid? scopeUnitId = null, CancellationToken ct = default)` : construit l'enveloppe (`eventId` UUID v7, `eventVersion` déduit du suffixe `.vN`, `producer` = `<module>@<version assembly>`, `correlationId` = Activity courante, `actorUserId` depuis `ICurrentUser` si disponible, `occurredAt` depuis `TimeProvider`) et l'envoie via le **bus Wolverine dans la transaction courante** (Outbox). Refus si le type n'a pas l'attribut.
 
-- [ ] **Step 2: Configuration Wolverine**
+- [x] **Step 2: Configuration Wolverine**
 
 `MessagingSetup.UsePnmtMessaging(this IHostBuilder host, IConfiguration configuration, params string[] activeProfiles)` :
 - stockage durable PostgreSQL, **schéma `wolverine`** (D1), intégration EF Core (`UseEntityFrameworkCoreTransactions`), politiques `AutoApplyTransactions` et Outbox durable sur tous les envois ;
@@ -372,7 +373,7 @@ Expected: tous les tests passent (Docker requis).
 
 `Pnmt.Workers` : hôte générique, profils lus depuis `WORKER_PROFILE` (liste séparée par des virgules parmi `ingestion`, `ocr`, `indexing`, `background`, `ai-extraction`) ; profil inconnu → arrêt avec erreur explicite ; observabilité ; health check HTTP minimal sur le port 8080 (`/health/live`).
 
-- [ ] **Step 3: Tests d'intégration de l'Outbox**
+- [x] **Step 3: Tests d'intégration de l'Outbox**
 
 Dans le projet de tests uniquement : un `TestDbContext` (schéma `testmodule`, table `sample(id uuid, label text)`), un événement de test `[IntegrationEvent("test.sample-created.v1", DataClassification.Internal)] record SampleCreatedV1(Guid Id)`, et deux handlers Wolverine de test :
 - `CreateSample` : insère une ligne + publie `SampleCreatedV1` → **le message arrive** dans une file RabbitMQ de test liée à `test.sample-created.v1` et la ligne existe ;
@@ -380,7 +381,7 @@ Dans le projet de tests uniquement : un `TestDbContext` (schéma `testmodule`, t
 
 `EnvelopeTests` : le message reçu contient tous les champs obligatoires de l'enveloppe avec `eventVersion = 1`, `topic = "pnmt.events"`, `dataClassification = "internal"`, un `correlationId` non vide.
 
-- [ ] **Step 4: Mettre à jour le DAT**
+- [x] **Step 4: Mettre à jour le DAT**
 
 Modify `PNMT-CI-Architecture-Technique.md` §6, puce « Une table d'enveloppes Outbox/Inbox par module… » → « Tables d'enveloppes Outbox/Inbox Wolverine dans un schéma commun `wolverine` de la base PNMT ; l'atomicité avec les écritures des modules est garantie par le partage de la connexion et de la transaction EF Core (décision D1 de l'itération 00, prouvée par `OutboxAtomicityTests`). »
 
@@ -508,8 +509,8 @@ Déclencheurs : `pull_request` (toutes branches) et `push` sur `main`. `permissi
 | Job | Dépend de | Commande / contenu |
 |---|---|---|
 | `contracts-lint` | — | `npx @redocly/cli@<version épinglée> lint docs/api-reference/openapi.yaml` |
-| `backend` | — | `dotnet format realisation/src/backend/Pnmt.sln --verify-no-changes` ; `dotnet build -c Release` ; tests unitaires, architecture et contrat (`--filter` excluant `IntegrationTests`) avec rapport TRX publié en artefact |
-| `backend-integration` | `backend` | Tests d'intégration (Testcontainers ; Docker disponible nativement sur les runners hébergés) ; rapport TRX en artefact |
+| `backend` | — | `dotnet format realisation/src/backend/Pnmt.sln --verify-no-changes` ; `dotnet build -c Release` ; tests unitaires, architecture et contrat (`--filter "Category!=Integration"` : filtre par trait, pas par nom de projet, car `Pnmt.IntegrationTests/Unit/` contient des tests unitaires, REV-00-107) avec rapport TRX publié en artefact |
+| `backend-integration` | `backend` | Tests d'intégration (`--filter "Category=Integration"`, Testcontainers ; Docker disponible nativement sur les runners hébergés) ; rapport TRX en artefact |
 | `web` | — | `pnpm install --frozen-lockfile` ; `pnpm gen:api && git diff --exit-code realisation/src/web/packages/api-client/src/schema.d.ts` ; `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build` |
 | `security` | — | gitleaks (action officielle épinglée, historique complet `fetch-depth: 0`) ; `dotnet list package --vulnerable --include-transitive` (échec si `High`/`Critical`) ; `pnpm audit --audit-level high` ; inventaire des licences NuGet et npm, échec sur licence non autorisée (Guide C4) |
 | `ci` | tous les précédents | Job d'agrégation (`if: always()`, échoue si un job requis a échoué) : **seul statut à exiger** dans la protection de `main` |

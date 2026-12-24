@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <PropertyGroup>
+    <UserSecretsId>pnmt-workers</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BuildingBlocks/Pnmt.Infrastructure.Common/Pnmt.Infrastructure.Common.csproj" />
+    <ProjectReference Include="../Modules/Organization/Pnmt.Organization/Pnmt.Organization.csproj" />
+    <ProjectReference Include="../Modules/Access/Pnmt.Access/Pnmt.Access.csproj" />
+    <ProjectReference Include="../Modules/Catalog/Pnmt.Catalog/Pnmt.Catalog.csproj" />
+    <ProjectReference Include="../Modules/Workflow/Pnmt.Workflow/Pnmt.Workflow.csproj" />
+    <ProjectReference Include="../Modules/Rights/Pnmt.Rights/Pnmt.Rights.csproj" />
+    <ProjectReference Include="../Modules/Ingestion/Pnmt.Ingestion/Pnmt.Ingestion.csproj" />
+    <ProjectReference Include="../Modules/Digitization/Pnmt.Digitization/Pnmt.Digitization.csproj" />
+    <ProjectReference Include="../Modules/Discovery/Pnmt.Discovery/Pnmt.Discovery.csproj" />
+    <ProjectReference Include="../Modules/Reporting/Pnmt.Reporting/Pnmt.Reporting.csproj" />
+    <ProjectReference Include="../Modules/Preservation/Pnmt.Preservation/Pnmt.Preservation.csproj" />
+    <ProjectReference Include="../Modules/Notification/Pnmt.Notification/Pnmt.Notification.csproj" />
+    <ProjectReference Include="../Modules/Audit/Pnmt.Audit/Pnmt.Audit.csproj" />
+  </ItemGroup>
+</Project>
