@@ -116,6 +116,10 @@ L'image communautaire n'est plus maintenue ni distribuée : à réévaluer (regi
 | `dotnet test … --filter "FullyQualifiedName~ResultTests\|FullyQualifiedName~HealthAndErrorsTests"` : doit prouver `/health/live` 200, `/health/ready` 200 avec PostgreSQL, RabbitMQ et S3, et une exception rendue en 500 problem+json `server.error` avec `traceId` | Task 5 Step 8 |
 | `dotnet test … --filter "FullyQualifiedName~Messaging"` : doit prouver qu'un commit écrit la ligne et délivre le message, qu'un échec ne laisse ni ligne ni message (D1), et que l'enveloppe est conforme au catalogue §3 ; puis remplacer « à prouver » au DAT §6 | Task 6 Step 5 |
 | Définir `PNMT_TEST_S3_IMAGE`, `PNMT_TEST_S3_ACCESS_KEY` et `PNMT_TEST_S3_SECRET_KEY` (toutes obligatoires) après l'essai ADR-002 ; sans elles, `HealthAndErrorsTests` échoue avec un message explicite. L'injection des identifiants dans le conteneur (noms de variables propres à l'image) est à câbler après cet essai | Task 5 Step 8 |
+| Construction des 4 images (`docker build`, contexte racine), démarrage en non root et `HEALTHCHECK` au vert (dont sonde .NET sur image chiseled, CSP du back-office, portail standalone) | Task 9 Step 6 |
+| `docker run --rm -e WORKER_PROFILE=unknown pnmt-workers:local` : message explicite et code de sortie non nul | Task 9 Step 6 |
+| `actionlint` (image `rhysd/actionlint`) sur les 3 workflows | Task 9 Step 6 |
+| Branche poussée, pull request, statut `ci` vert (inclut gitleaks sur l'historique et `backend-integration`, après l'essai ADR-002) | Task 9 Step 6 |
 
 ## Avancement Task 4
 
@@ -384,18 +388,65 @@ Inventaire transitif (`pnpm licenses list`) : MIT, Apache-2.0, BSD-2/3-Clause, 0
 | Chemin du contrat dans `gen:api` (5 niveaux, et non 4) | Accepté ; plan Task 8 Step 2 et Guide B2 corrigés |
 | TypeScript 5.9 et ESLint 9 (plugins incompatibles avec les majeures récentes) | Accepté ; montée via Dependabot quand les plugins suivront |
 | `sharp` non installé (binaires libvips LGPL) | Accepté : pas d'optimisation d'images Next.js en V1 de socle ; à réexaminer si des images sont servies par le portail |
-| Licences transitives BlueOak-1.0.0, Python-2.0, CC0-1.0, CC-BY-4.0 | Admises pour l'outillage transitif (Guide C4 complété) ; **soumis à l'utilisateur au point d'arrêt** |
+| Licences transitives BlueOak-1.0.0, Python-2.0, CC0-1.0, CC-BY-4.0 | Admises pour l'outillage transitif (Guide C4 complété) ; **validé par l'utilisateur le 2026-12-24** (point d'arrêt du groupe 3) |
 | pnpm 10 requis hors corepack depuis la racine | `CLAUDE.md` complété ; à reprendre dans `local-onboarding.md` (Task 10) |
 | Propositions pour la Task 9 (`output: 'standalone'`, `NEXT_TELEMETRY_DISABLED`, `pnpm/action-setup` sur le `package.json` web, Node depuis `.nvmrc`) | Intégrées au plan, Task 9 |
 | Non faits (i18n bibliothèque, axe/Playwright, sitemap, `If-Match`) | Hors périmètre de la Task 8 ; itérations 01 à 04 et 09 |
 
 ## Avancement Task 9
 
-_À compléter._
+**Statut : Steps 1 à 5 faits** (fichiers écrits, validés sans Docker) ; **Step 6 non exécuté** (D8, et aucune branche poussée). Les images ne sont pas construites et le pipeline n'a jamais tourné. Contenu produit avec l'aide de l'IA.
+
+### Livré
+
+- `realisation/deploy/docker/` : `api.Dockerfile`, `workers.Dockerfile`, `portal.Dockerfile`, `backoffice.Dockerfile`, `backoffice.nginx.conf`, `healthcheck/` (sonde) ; `.dockerignore` à la racine.
+- `.github/workflows/` : `ci.yml`, `images.yml`, `codeql.yml` (désactivé) ; `.github/dependabot.yml` ; `.github/pull_request_template.md` (checklist C5 reprise à l'identique).
+- `.github/licenses/` : `nuget-allowed-licenses.json`, `npm-allowed-licenses.json`, `check-npm-licenses.mjs`.
+- `apps/portal/next.config.ts` : `output: 'standalone'`.
+
+### Versions
+
+Images : `dotnet/sdk:10.0.405-noble`, `dotnet/aspnet:10.0.16-noble-chiseled-extra` (API), `dotnet/aspnet:10.0.16-noble` (workers), `node:24.24.0-slim`, `nginxinc/nginx-unprivileged:1.30.6-alpine` (branche stable). `@redocly/cli` 2.99.0. Images épinglées par tag, pas par digest.
+
+| Action | Version | SHA |
+|---|---|---|
+| actions/checkout | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| actions/setup-dotnet | v6.1.0 | `0f4a354dd5547a28c70b7853dbd95d5b67886e73` |
+| actions/setup-node | v7.2.0 | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` |
+| actions/cache | v6.1.0 | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` |
+| actions/upload-artifact | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+| pnpm/action-setup | v6.1.1 | `73e46992e05b19abd31f2f3c20e0e7370d762115` |
+| docker/setup-buildx-action | v4.4.1 | `f87e5991a6d7451dcb8d9637bfbc97413f497069` |
+| docker/login-action | v4.8.0 | `8aa5831fb8d48d8f76594c7ddde61ae58019f550` |
+| docker/metadata-action | v6.2.0 | `dc802804100637a589fabce1cb79ff13a1411302` |
+| docker/build-push-action | v7.4.0 | `c3c9e263c25d99ce0380d002d59b67737d91b0dc` |
+| github/codeql-action (init, analyze) | v4.39.7 | `536ab0cf61cdc964bbc218ac93b5274e7c297b2c` |
+| gitleaks/gitleaks-action | v3.0.0 | `e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e` |
+
+### Choix et écarts
+
+- **Sonde de santé .NET** (fichiers non listés au plan) : l'image chiseled n'a ni shell ni `curl`, `aspnet:10.0` n'a pas `curl` non plus (à confirmer à la construction). `healthcheck/` est une application de quelques lignes, sans paquet, hors solution, utilisée par les images API et workers. Elle lance un processus `dotnet` toutes les 30 s.
+- Variante `chiseled-extra` pour l'API : ICU requis (`InvariantGlobalization=false`).
+- **gitleaks** : action officielle, sans licence (propriétaire du dépôt : compte personnel, de type `User`, vérifié par l'API publique). Job `security` : `pull-requests: read` en plus de `contents: read` ; commentaires de PR désactivés.
+- **CodeQL désactivé** (`if: false`) : le dépôt répond 404 à l'API publique non authentifiée et `gh` n'est pas authentifié sur le poste ; il est donc considéré **privé** (déduction). Sans GitHub Advanced Security, décision attendue.
+- **Licences** : listes dans `.github/licenses/`. `0BSD` (`tslib`) rattachée à « BSD » du Guide C4. Les 4 licences d'outillage transitif sont refusées si le paquet est une dépendance directe.
+- Les workflows ciblent `main` (plan, D2), mais la branche par défaut du dépôt distant est `master` (`origin/HEAD`) ; `main`, `master` et `develop` pointent sur `f1df48a`. **À trancher** : branche par défaut (Dependabot et l'exécution planifiée l'utilisent).
+- **`backend-integration` échouera en l'état**, donc le statut `ci` sera rouge : `HealthAndErrorsTests` exige `PNMT_TEST_S3_IMAGE`, `PNMT_TEST_S3_ACCESS_KEY` et `PNMT_TEST_S3_SECRET_KEY`, qui dépendent de l'essai ADR-002. Rien n'a été inventé ni désactivé.
+
+### Validations exécutées (poste Windows, sans Docker)
+
+- YAML des 3 workflows et de `dependabot.yml` analysé ; `needs`, `permissions`, `if` relus ; entrées `with` de chaque action comparées à son `action.yml` au SHA épinglé. Ne remplace pas `actionlint`.
+- Licences NuGet : 202 paquets, aucune licence refusée (contre-épreuve avec la seule liste `MIT` : code 51). Licences npm : 366 paquets, aucune refusée (contre-épreuve : `GPL-3.0` et `CC0-1.0` en dépendance directe refusées).
+- `dotnet list package --vulnerable` : aucune vulnérabilité ; `pnpm audit --audit-level high` : aucune.
+- `dotnet format --verify-no-changes` sans écart ; `dotnet build -c Release` 0 avertissement ; tests `Category!=Integration` : 244 réussis (SharedKernel 5, Integration 28, Architecture 190, Contract 21).
+- Web : `format:check`, `lint`, `typecheck`, `test` (13), `build`, `gen:api` (sans différence) réussis ; la sortie standalone contient `apps/portal/server.js`.
+- Redocly : contrat valide (30 avertissements).
+- Sonde : code 1 sur une URL injoignable. Workers publiés avec `WORKER_PROFILE=unknown` : arrêt avec message explicite et code non nul (hors image).
+- Non exécutés : `docker build`, `actionlint`, gitleaks, pipeline sur GitHub.
 
 ## Avancement Task 10
 
-_À compléter._
+Steps 1 et 2 (onboarding, conception « tel que réalisé ») rédigés par un implémenteur en parallèle de la Task 9 ; Steps 3 et 4 réalisés par l'orchestrateur (Step 5 : commandes rejouées hors tests d'intégration — 244 tests backend, 13 tests web, contrat valide, aucun `.env` suivi — ; `dotnet test` sans filtre différé, D8, case non cochée) : `CLAUDE.md` (commandes réellement vérifiées), statuts de `planning/README.md` et `realisation/README.md`, section CI et décisions D2/D5 du document « tel que réalisé » alignées sur les fichiers livrés, DAT §4.2 (horloge → `TimeProvider`), état constaté, limites et décision de sortie ci-dessous. Signalement par l'implémenteur d'une mention « MinIO » dans `CLAUDE.md` : vérifié inexact (déjà corrigé).
 
 ## Arbitrages de l'orchestrateur sur le groupe 2 (2026-12-24)
 
@@ -420,6 +471,24 @@ _À compléter._
 - Plan : mention de `Microsoft.OpenApi.Readers` remplacée par `Microsoft.OpenApi.YamlReader`.
 
 ## Corrections d'alignement post-revue
+
+### Groupe 4 — revue 1 (`iteration-00-g4-revue-1.md`)
+
+Points portant surtout sur la clôture rédigée par l'orchestrateur : corrigés par l'orchestrateur.
+
+| Point | Correction |
+|---|---|
+| REV-00-301 | « État constaté » : bilan des revues exact (groupe 4 en cours) |
+| REV-00-302 | Avancement Task 10 : Step 5 décrit comme partiel (case non cochée) |
+| REV-00-303 | Critère 9 : secrets « partiellement vérifié », gitleaks non exécuté |
+| REV-00-304 | `CLAUDE.md` : commande d'intégration marquée non exécutée ; commandes de licences en sous-shells depuis la racine |
+| REV-00-305 | Guide C4 : outils réels (`nuget-license`, `pnpm licenses` + script) et rattachement de `0BSD` à BSD |
+| REV-00-306 | `persist-credentials: false` sur les 7 `actions/checkout` |
+| REV-00-307 | Identifiant du compte GitHub retiré de la note |
+
+### Groupe 4 — revue 2 (`iteration-00-g4-revue-2.md`, verdict Conforme)
+
+REV-00-308 (décision de sortie alignée sur l'état constaté, gitleaks ajouté aux conditions de démarrage de 01) et REV-00-309 (bilan des revues à jour) corrigés par l'orchestrateur.
 
 ### Groupe 1 — revue 1 (`realisation/docs/revues/iteration-00-g1-revue-1.md`)
 
@@ -465,10 +534,30 @@ Validation : `dotnet build -c Release` 0 avertissement, 0 erreur ; `dotnet forma
 
 ## Etat constate
 
-_À compléter en fin d'itération._
+Bilan au 2026-12-24 (orchestrateur), par critère d'acceptation du plan :
+
+| # | Critère | État |
+|---|---|---|
+| 1 | Infra locale : 10 services sains, realm importé, buckets dont 2 verrouillables | **Non vérifié** (D8) ; service S3 provisoire en attendant l'essai ADR-002 |
+| 2 | `dotnet build` 32 projets, 0 avertissement ; `dotnet test` vert | Build vérifié ; 244 tests hors intégration verts ; 6 tests d'intégration **écrits, non exécutés** |
+| 3 | Les tests d'architecture échouent sur une dépendance interdite | **Prouvé** (référence temporaire `Pnmt.Catalog` → `Pnmt.Workflow`, sortie consignée en Task 7) |
+| 4 | Outbox : rollback sans message, commit avec enveloppe conforme | Tests écrits, jugés probants en revue, **non exécutés** : D1 reste à prouver |
+| 5 | Tests de contrat : 90 opérations, 35 politiques, ≥ 29 événements, 29 codes d'erreur | **Vérifié** |
+| 6 | Monorepo web : portail et back-office construits, client API généré et vérifié | **Vérifié** localement (13 tests, build, `gen:api` déterministe) ; vérification CI non exécutée |
+| 7 | 4 images construites ; `actionlint` ; statut `ci` vert | **Non vérifié** (D8 et absence de push) |
+| 8 | Onboarding suivi sans aide | **À faire** par l'utilisateur (relecture) |
+| 9 | Licences autorisées, aucun secret commité | Licences **vérifiées** (contrôles NuGet et npm locaux) ; secrets : **partiellement vérifié** (`git ls-files` sans `.env`, relectures) — gitleaks non exécuté (D8) |
+
+Livré : solution .NET (32 projets) et building blocks ; tests d'architecture et de contrat ; monorepo web ; infra locale (fichiers) ; Dockerfiles et workflows GitHub Actions ; sous-agents ; onboarding et document « tel que réalisé » (`realisation/docs/conception-technique-solution.md`). Décisions structurantes prises en cours d'itération : GitHub Actions (remplace GitLab), ADR-002 (Ceph RGW), D8.
+
+Revues (`realisation/docs/revues/`) : groupes 1 à 3, deux tours chacun, clos sans point ouvert ; groupe 4, deux tours (revue 1 : 1 majeur, 6 mineurs ; revue 2 : conforme, 2 mineurs), tous corrigés.
 
 ## Limites restantes
 
+- CI : statut `ci` rouge tant que `backend-integration` n'a pas les variables `PNMT_TEST_S3_*` (essai ADR-002) ; workflows ciblant `main` alors que la branche par défaut distante est `master` ; CodeQL désactivé (dépôt supposé privé, à confirmer) ; CI cible du DAT §16 (SBOM, Trivy, Cosign, couverture publiée, lint Markdown) reportée à l'itération 09.
+- `0BSD` (`tslib`) admis au titre de « BSD » dans la liste blanche npm (Guide C4).
+- DAT §4.2 : projets `Pnmt.<Module>.UnitTests` créés avec le premier code métier de chaque module.
+- Wolverine ne découvre que les handlers de l'assembly hôte (`Discovery.IncludeAssembly` en 01) ; 401/403 sans corps problem+json ; API et workers sur le port 8080 en local.
 - Règle d'architecture `Domain` (REV-00-204) : la BCL est reconnue par le préfixe d'espace de noms `System` ; un paquet tiers publié sous `System.*` (ex. `System.Reactive`) ou un type de l'espace de noms global échapperait à la liste blanche. Parade : toute `PackageReference` ajoutée à un projet de module est revue en pull request (Guide C5) ; restreindre aux assemblies du framework partagé si le cas se présente.
 - Validations Docker différées (D8) : voir le tableau « Validations restant à jouer ».
 - Risque d'écart de comportement entre le S3 de développement et Ceph RGW (ADR-002) : test WORM sur Ceph prévu en itération 09.
@@ -476,4 +565,8 @@ _À compléter en fin d'itération._
 
 ## Decision de sortie
 
-_À compléter en fin d'itération._
+**Proposition de l'orchestrateur** : itération 00 **terminée avec réserves**. Les critères 3 et 5 sont remplis ; les critères 6 et 9 sont remplis localement (CI non exécutée, gitleaks non exécuté) ; les critères 1, 2 (partie intégration), 4 et 7 dépendent de Docker et restent à jouer (tableau « Validations restant à jouer (D8) ») ; le critère 8 attend la relecture de l'utilisateur. Décision de clôture à prendre par l'utilisateur.
+
+**Ce sur quoi l'itération 01 peut s'appuyer** : structure modulaire et règles d'architecture testées ; contrat OpenAPI couvert progressivement (23 opérations attendues en 01) ; registre des 35 politiques (à implémenter en remplaçant `NotImplementedPolicyRequirement`) ; `ICurrentUser` et claims alignés sur le realm corrigé ; problem+json et codes d'erreur ; publication d'événements via l'Outbox (sous réserve de la preuve D1) ; client API généré côté web.
+
+**Conditions de démarrage de l'itération 01** : (1) validations D8 rejouées dès que WSL est libéré, en priorité l'essai ADR-002, l'infra locale, les tests d'intégration (D1), l'import du realm, la construction des images et une première exécution de la CI (dont gitleaks) ; (2) décision sur la branche par défaut (`main` attendu par les workflows, `master` sur le dépôt distant) et accord pour pousser la branche et ouvrir la pull request ; (3) environnement de recette provisoire D-1 décidé ; (4) D-7 confirmé ; (5) plan de l'itération 01 rédigé, incluant `Discovery.IncludeAssembly` de Wolverine pour les modules et le corps problem+json des 401/403.

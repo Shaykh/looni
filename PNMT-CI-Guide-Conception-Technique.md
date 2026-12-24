@@ -443,7 +443,7 @@ Documents et messages utilisateurs en français (avec accents) ; code, identifia
 ## C4. Dépendances
 
 - Licences autorisées sans décision : MIT, Apache 2.0, BSD, ISC, MPL 2.0, PostgreSQL. Également admises pour des **dépendances transitives d'outillage** (build, lint, tests) : BlueOak-1.0.0, Python-2.0, CC0-1.0 et CC-BY-4.0 (données, ex. `caniuse-lite` ; mention d'attribution conservée dans le paquet) — décision du 2026-12-24, itération 00. LGPL : au cas par cas (liaison dynamique). GPL/AGPL : uniquement pour des outils exécutés en processus séparé (Tesseract Apache, Ghostscript AGPL : **à valider** — exécuté comme outil externe non modifié) ; licences commerciales ou « source-available » : décision documentée.
-- Inventaire automatique des licences en CI (`dotnet-project-licenses`, `license-checker` pnpm).
+- Inventaire automatique des licences en CI : `nuget-license` (outil local .NET) et `pnpm licenses list` + `.github/licenses/check-npm-licenses.mjs`, avec les listes blanches de `.github/licenses/`. « BSD » couvre toute la famille BSD, dont `0BSD`.
 - Mises à jour : Dependabot (hebdomadaire, NuGet, npm, Docker, GitHub Actions), correctifs de sécurité sous 7 jours pour une criticité haute ; actions tierces épinglées par SHA de commit.
 
 ## C5. Checklist de pull request

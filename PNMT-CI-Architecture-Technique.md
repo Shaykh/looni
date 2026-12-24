@@ -184,7 +184,7 @@ realisation/src/backend/
 │   ├── Pnmt.Api/                    # hôte HTTP : composition, auth, endpoints mappés par module
 │   ├── Pnmt.Workers/                # hôte worker : profils, consommateurs
 │   ├── BuildingBlocks/
-│   │   ├── Pnmt.SharedKernel/       # Entity, AggregateRoot, ValueObject, Result, erreurs, horloge
+│   │   ├── Pnmt.SharedKernel/       # Entity, AggregateRoot, ValueObject, Result, erreurs (horloge : `TimeProvider` de .NET)
 │   │   └── Pnmt.Infrastructure.Common/ # EF Core base, Outbox/Inbox (Wolverine), S3, OpenSearch, auth, OTel
 │   └── Modules/
 │       ├── Organization/

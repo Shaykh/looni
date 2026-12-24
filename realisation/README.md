@@ -83,4 +83,4 @@ Contrats auxquels l'implémentation reste alignée :
 
 | Itération | Sujet | État |
 |---|---|---|
-| 00 | Socle technique | En cours |
+| 00 | Socle technique | Terminée avec réserves (2026-12-24) : validations Docker différées (D8) |

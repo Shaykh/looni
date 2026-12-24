@@ -495,14 +495,14 @@ Expected: toutes les commandes réussissent ; `git status` après `gen:api` ne m
 - Create: `.github/workflows/ci.yml`, `.github/workflows/images.yml`, `.github/workflows/codeql.yml`
 - Create: `.github/dependabot.yml`, `.github/pull_request_template.md`
 
-- [ ] **Step 1: Dockerfiles** (multi-étapes, utilisateur non root, `HEALTHCHECK`)
+- [x] **Step 1: Dockerfiles** (multi-étapes, utilisateur non root, `HEALTHCHECK`)
 
 - `api` : build SDK .NET 10 → runtime `mcr.microsoft.com/dotnet/aspnet:10.0` (variante *chiseled*), port 8080.
 - `workers` : runtime `mcr.microsoft.com/dotnet/aspnet:10.0` (non chiseled, pour accueillir les outils en 02), `WORKER_PROFILE` obligatoire.
 - `portal` : build Node 24 → sortie `standalone` de Next.js (ajouter `output: 'standalone'` à `apps/portal/next.config.ts`), `NEXT_TELEMETRY_DISABLED=1`, runtime `node:24-slim`, port 3000.
 - `backoffice` : build Node 24 → fichiers statiques servis par `nginxinc/nginx-unprivileged`, repli SPA sur `index.html`, en-têtes de sécurité (CSP, `X-Content-Type-Options`, `Referrer-Policy`).
 
-- [ ] **Step 2: Workflow `ci.yml`**
+- [x] **Step 2: Workflow `ci.yml`**
 
 Déclencheurs : `pull_request` (toutes branches) et `push` sur `main`. `permissions: contents: read` au niveau du workflow (moindre privilège). `concurrency` par branche avec annulation des exécutions précédentes. Runners `ubuntu-latest`. **Toutes les actions tierces épinglées par SHA de commit** (commentaire avec la version). Caches NuGet (`actions/setup-dotnet` + `actions/cache`) et pnpm (`pnpm/action-setup` avec `package_json_file: realisation/src/web/package.json` pour lire la version épinglée, + `actions/setup-node` avec `node-version-file: realisation/src/web/.nvmrc` et `cache: pnpm`). `NEXT_TELEMETRY_DISABLED=1` au niveau du workflow.
 
@@ -515,15 +515,15 @@ Déclencheurs : `pull_request` (toutes branches) et `push` sur `main`. `permissi
 | `security` | — | gitleaks (action officielle épinglée, historique complet `fetch-depth: 0`) ; `dotnet list package --vulnerable --include-transitive` (échec si `High`/`Critical`) ; `pnpm audit --audit-level high` ; inventaire des licences NuGet et npm, échec sur licence non autorisée (Guide C4) |
 | `ci` | tous les précédents | Job d'agrégation (`if: always()`, échoue si un job requis a échoué) : **seul statut à exiger** dans la protection de `main` |
 
-- [ ] **Step 3: Workflow `images.yml`**
+- [x] **Step 3: Workflow `images.yml`**
 
 Déclencheurs : `push` sur `main` et tags `v*` ; `workflow_dispatch`. Construit les 4 images avec `docker/build-push-action` (cache GitHub Actions) ; sur `main` et tags uniquement : push vers **GHCR** `ghcr.io/<propriétaire du dépôt>/pnmt-{api,workers,portal,backoffice}` avec les tags `sha-<court>` et, pour un tag Git, la version. Permissions minimales du job : `contents: read`, `packages: write`. Sur pull request (via `ci.yml`), les images ne sont pas construites en 00 (coût) — elles le sont dans `images.yml` après fusion.
 
-- [ ] **Step 4: Workflow `codeql.yml`**
+- [x] **Step 4: Workflow `codeql.yml`**
 
 Analyse CodeQL `csharp` (build manuel `dotnet build`) et `javascript-typescript` sur `pull_request` et `push` sur `main`, plus une exécution hebdomadaire ; permissions `security-events: write`, `contents: read`. **Si le dépôt est privé sans GitHub Advanced Security**, le workflow est conservé mais désactivé (`if: false` commenté avec la raison) et la limite est consignée dans la note de réalisation (décision attendue, voir Dépendances).
 
-- [ ] **Step 5: Dependabot et modèle de pull request**
+- [x] **Step 5: Dependabot et modèle de pull request**
 
 `.github/dependabot.yml` : écosystèmes `nuget` (`/realisation/src/backend`), `npm` (`/realisation/src/web`), `docker` (`/realisation/deploy/docker`), `github-actions` (`/`) ; fréquence hebdomadaire ; regroupement des mises à jour mineures et correctives par écosystème. `.github/pull_request_template.md` : reprise exacte de la checklist du Guide C5 + champs « Itération / tâches » et « Note de réalisation mise à jour ».
 
@@ -553,19 +553,19 @@ Puis, **si le dépôt GitHub est disponible** : pousser la branche `iteration-00
 - Modify: `planning/README.md` (statut)
 - Modify: `realisation/docs/implementation-notes/iteration-00.md`
 
-- [ ] **Step 1: Onboarding**
+- [x] **Step 1: Onboarding**
 
 Prérequis (Docker Desktop ou équivalent avec 8 Go, .NET SDK 10, Node 24, pnpm 10, Git), cloner, infra locale, `dotnet user-secrets` pour l'API, build et tests backend, web (`install`, `gen:api`, `dev`), URL locales (API 8080, portail 3000, back-office 5173, Keycloak 8081, S3 9000, RabbitMQ 15672, OpenSearch Dashboards 5601, MailHog 8025), ajout d'un module ou d'un endpoint (renvoi au Guide), dépannage (WSL2, ports occupés, Testcontainers et Docker).
 
-- [ ] **Step 2: Conception « tel que réalisé »**
+- [x] **Step 2: Conception « tel que réalisé »**
 
 Première version : vue de la solution (projets, hôtes, profils), building blocks disponibles, conventions effectives, CI, décisions D1 à D6, **limites connues** (aucun métier, politiques toutes refusées par défaut, frontaux sans authentification, pas d'environnement déployé, outils OCR absents de l'image worker, pipeline prouvé ou non selon Task 9).
 
-- [ ] **Step 3: Mettre à jour `CLAUDE.md` et les statuts**
+- [x] **Step 3: Mettre à jour `CLAUDE.md` et les statuts**
 
 Remplacer la section « Commandes (disponibles à partir de l'itération 00) » par les commandes réellement vérifiées. `realisation/README.md` et `planning/README.md` : itération 00 « Terminée » (ou « Terminée avec réserves » si le pipeline n'a pas pu être exécuté), date.
 
-- [ ] **Step 4: Compléter la note de réalisation**
+- [x] **Step 4: Compléter la note de réalisation**
 
 Sections « Etat constate », « Limites restantes », « Decision de sortie » (conditions remplies ; ce sur quoi l'itération 01 peut s'appuyer).
 
