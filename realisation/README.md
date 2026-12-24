@@ -83,4 +83,4 @@ Contrats auxquels l'implémentation reste alignée :
 
 | Itération | Sujet | État |
 |---|---|---|
-| 00 | Socle technique | Terminée avec réserves (2026-12-24) : validations Docker différées (D8) |
+| 00 | Socle technique | Close avec réserves (2026-12-24) : CI verte ; validations Docker locales différées (D8) |

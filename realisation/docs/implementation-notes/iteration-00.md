@@ -647,7 +647,7 @@ Bilan au 2026-12-24 (orchestrateur), par critère d'acceptation du plan :
 | # | Critère | État |
 |---|---|---|
 | 1 | Infra locale : 10 services sains, realm importé, buckets dont 2 verrouillables | **Non vérifié** (D8) ; service S3 provisoire en attendant l'essai ADR-002 |
-| 2 | `dotnet build` 32 projets, 0 avertissement ; `dotnet test` vert | Build vérifié ; 244 tests hors intégration verts ; 6 tests d'intégration **écrits, non exécutés** |
+| 2 | `dotnet build` 32 projets, 0 avertissement ; `dotnet test` vert | Build vérifié ; 244 tests hors intégration verts ; 6 tests d'intégration **verts en CI** (PR au vert le 2026-12-24 : PostgreSQL, RabbitMQ et RustFS réels), non exécutés localement (D8) |
 | 3 | Les tests d'architecture échouent sur une dépendance interdite | **Prouvé** (référence temporaire `Pnmt.Catalog` → `Pnmt.Workflow`, sortie consignée en Task 7) |
 | 4 | Outbox : rollback sans message, commit avec enveloppe conforme | **Prouvé** en CI le 2026-12-24 (`OutboxAtomicityTests` ×2, `EnvelopeTests`, PostgreSQL et RabbitMQ réels) |
 | 5 | Tests de contrat : 90 opérations, 35 politiques, ≥ 29 événements, 29 codes d'erreur | **Vérifié** |
@@ -662,7 +662,7 @@ Revues (`realisation/docs/revues/`) : groupes 1 à 3, deux tours chacun, clos sa
 
 ## Limites restantes
 
-- CI : statut `ci` rouge tant que `backend-integration` n'a pas les variables `PNMT_TEST_S3_*` (essai ADR-002) ; workflows ciblant `main` alors que la branche par défaut distante est `master` ; CI cible du DAT §16 (SBOM, Trivy, Cosign, couverture publiée, lint Markdown) reportée à l'itération 09.
+- CI : verte sur la PR depuis le 2026-12-24 (adoption de RustFS, `global.json` à la racine, correction `s3-trial`) ; branche par défaut `main` ; CI cible du DAT §16 (SBOM, Trivy, Cosign, couverture publiée, lint Markdown) reportée à l'itération 09.
 - `0BSD` (`tslib`) admis au titre de « BSD » dans la liste blanche npm (Guide C4).
 - DAT §4.2 : projets `Pnmt.<Module>.UnitTests` créés avec le premier code métier de chaque module.
 - Wolverine ne découvre que les handlers de l'assembly hôte (`Discovery.IncludeAssembly` en 01) ; 401/403 sans corps problem+json ; API et workers sur le port 8080 en local.
@@ -673,8 +673,10 @@ Revues (`realisation/docs/revues/`) : groupes 1 à 3, deux tours chacun, clos sa
 
 ## Decision de sortie
 
-**Proposition de l'orchestrateur** : itération 00 **terminée avec réserves**. Les critères 3 et 5 sont remplis ; les critères 6 et 9 sont remplis localement (CI non exécutée, gitleaks non exécuté) ; les critères 1, 2 (partie intégration : `HealthAndErrorsTests`, en attente du S3 de développement) et 7 dépendent de Docker ; le critère 4 est prouvé en CI et restent à jouer (tableau « Validations restant à jouer (D8) ») ; le critère 8 attend la relecture de l'utilisateur. Décision de clôture à prendre par l'utilisateur.
+**Décision de l'utilisateur (2026-12-24)** : itération 00 **close avec réserves**. Depuis la proposition ci-dessous, la CI est verte sur la PR (tests d'intégration sur PostgreSQL, RabbitMQ et RustFS réels ; gitleaks ; CodeQL) et l'ADR-002 est tranché (RustFS). Réserves reportées, à lever dès que WSL est libéré et au plus tard avant la première recette : infra locale Docker Compose (critère 1, dont `s3`/`s3-init`), import du realm et claims, épinglage par digest (`atmoz/sftp`, `amazon/aws-cli`), construction des images et actionlint, tests d'intégration en local ; D-7 (accord du client sur l'usage de l'IA) toujours ouvert.
+
+**Proposition de l'orchestrateur** (historique) : itération 00 **terminée avec réserves**. Les critères 3 et 5 sont remplis ; les critères 6 et 9 sont remplis localement (CI non exécutée, gitleaks non exécuté) ; les critères 1, 2 (partie intégration : `HealthAndErrorsTests`, en attente du S3 de développement) et 7 dépendent de Docker ; le critère 4 est prouvé en CI et restent à jouer (tableau « Validations restant à jouer (D8) ») ; le critère 8 attend la relecture de l'utilisateur. Décision de clôture à prendre par l'utilisateur.
 
 **Ce sur quoi l'itération 01 peut s'appuyer** : structure modulaire et règles d'architecture testées ; contrat OpenAPI couvert progressivement (23 opérations attendues en 01) ; registre des 35 politiques (à implémenter en remplaçant `NotImplementedPolicyRequirement`) ; `ICurrentUser` et claims alignés sur le realm corrigé ; problem+json et codes d'erreur ; publication d'événements via l'Outbox (atomicité prouvée en CI) ; client API généré côté web.
 
-**Conditions de démarrage de l'itération 01** : (1) validations D8 rejouées dès que WSL est libéré, en priorité l'essai ADR-002, l'infra locale, `HealthAndErrorsTests`, l'import du realm, la construction des images et une première exécution de la CI (dont gitleaks) ; (2) ~~décision sur la branche par défaut et push~~ — **levé le 2026-12-24** : l'utilisateur a défini `main` comme branche par défaut et poussé `iteration-00/socle-technique` ; reste à ouvrir la pull request vers `main` (premier déclenchement de la CI) ; (3) environnement de recette provisoire D-1 décidé ; (4) D-7 confirmé ; (5) plan de l'itération 01 rédigé, incluant `Discovery.IncludeAssembly` de Wolverine pour les modules et le corps problem+json des 401/403.
+**Conditions de démarrage de l'itération 01** : (1) ~~validations D8~~ — **reportées** par l'utilisateur (clôture avec réserves) ; essai ADR-002, `HealthAndErrorsTests` et première exécution de la CI (dont gitleaks) **faits en CI** le 2026-12-24 ; (2) ~~décision sur la branche par défaut et push~~ — **levé le 2026-12-24** : l'utilisateur a défini `main` comme branche par défaut et poussé `iteration-00/socle-technique` ; pull request ouverte, CI verte ; (3) environnement de recette provisoire D-1 décidé ; (4) D-7 confirmé ; (5) plan de l'itération 01 rédigé, incluant `Discovery.IncludeAssembly` de Wolverine pour les modules et le corps problem+json des 401/403.

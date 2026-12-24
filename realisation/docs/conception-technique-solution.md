@@ -120,7 +120,7 @@ Fichiers livrés par la Task 9 (confrontés à la clôture). **Aucun workflow n'
 
 Compléments livrés : `.dockerignore` ; listes blanches de licences et script de contrôle npm dans `.github/licenses/` (contrôles exécutés localement : 202 paquets NuGet et 366 npm conformes) ; sonde de santé .NET minimale `realisation/deploy/docker/healthcheck/` (les images *chiseled* n'ont ni shell ni `curl`) ; image API en variante `chiseled-extra` (ICU). Actions épinglées par SHA (tableau dans la note), permissions minimales, gitleaks par l'action officielle. CodeQL actif (C# et JavaScript/TypeScript ; dépôt public confirmé le 2026-12-24).
 
-**Limites connues** : `backend-integration` ne demande plus de variable S3 : la cause du statut `ci` rouge est levée, sous réserve du passage en CI ; les workflows ciblent `main` alors que la branche par défaut du dépôt distant est `master` (à décider) ; la CI cible du DAT §16 (SBOM, Trivy, signature Cosign, couverture publiée, lint Markdown des contrats) n'est pas livrée en 00 : itération 09 (durcissement) ; les projets `Pnmt.<Module>.UnitTests` du DAT §4.2 seront créés avec le premier code métier de chaque module.
+**Limites connues** : la CI est verte depuis le 2026-12-24 (`backend-integration` sur RustFS, sans variable S3) ; la CI cible du DAT §16 (SBOM, Trivy, signature Cosign, couverture publiée, lint Markdown des contrats) n'est pas livrée en 00 : itération 09 (durcissement) ; les projets `Pnmt.<Module>.UnitTests` du DAT §4.2 seront créés avec le premier code métier de chaque module.
 
 ## 10. Décisions
 
