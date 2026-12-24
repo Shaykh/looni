@@ -579,6 +579,37 @@ Expected: tout passe ; aucun fichier `.env` ni secret suivi (`git ls-files | gre
 
 > **Point d'arrêt — groupe 4 (tâches 9 et 10) et fin d'itération**
 
+### Task 11: Essai ADR-002 en CI (choix du S3 de developpement)
+
+Tâche ajoutée le 2026-12-24 (décision de l'utilisateur) : les runners GitHub disposent de Docker (constat du premier passage de la CI), l'essai prévu par l'ADR-002 (DAT §9.1) y est mené sans attendre WSL (D8). L'essai **mesure** ; le **choix** du candidat revient à l'utilisateur sur la base du rapport.
+
+**Files:**
+- Create: `.github/workflows/s3-trial.yml`
+- Create: `realisation/tools/s3-trial/S3Trial.csproj`, `Program.cs` (application console hors solution, comme la sonde `realisation/deploy/docker/healthcheck/`)
+- Create: `realisation/tools/s3-trial/candidates.md` (fiche par candidat : image, licence, dépôt, commande de démarrage, sources)
+
+- [x] **Step 1: Candidats**
+
+Quatre implémentations S3 légères sous licence libre permissive, à démarrer en conteneur unique : **SeaweedFS** (Apache-2.0), **RustFS** (Apache-2.0), **Versity S3 Gateway** (Apache-2.0, back-end POSIX), **Zenko CloudServer** (Apache-2.0). Garage est exclu (pas d'Object Lock, ADR-002). Pour chaque candidat : dernière version stable publiée, tag épinglé, licence vérifiée sur le dépôt source (lecture seule), commande et variables de démarrage documentées par l'éditeur (identifiants factices de test), activation de l'Object Lock si elle demande une option.
+
+- [x] **Step 2: Programme d'essai `S3Trial`**
+
+Console .NET 10, paquet `AWSSDK.S3` **même version que `realisation/src/backend/Directory.Packages.props`**, client configuré comme `StorageSetup` (`ServiceURL`, `ForcePathStyle = true`). Arguments : endpoint, clés, nom du candidat, chemin du rapport JSON. Contrôles, chacun `PASS` / `FAIL` / `ERROR` avec le message d'erreur S3 :
+1. création d'un bucket standard ;
+2. téléversement par `TransferUtility` (comme `S3ObjectStorage.PutAsync`), lecture `GetObject` avec comparaison SHA-256, `GetObjectMetadata` (existe / n'existe pas → 404), URL présignée GET (`GetPreSignedURL`) récupérée en HTTP, `DeleteObject` ;
+3. création d'un bucket avec `ObjectLockEnabledForBucket = true` ;
+4. `PutObjectLockConfiguration` : règle par défaut `COMPLIANCE`, 1 jour ; relecture `GetObjectLockConfiguration` identique ;
+5. preuve WORM : téléverser un objet dans le bucket verrouillé, vérifier sa rétention (`GetObjectRetention` : `COMPLIANCE`), puis tenter `DeleteObject` **de la version** (`VersionId`) → doit être refusé ; tenter de raccourcir la rétention (`PutObjectRetention`) → doit être refusé ; tenter `BypassGovernanceRetention` → doit rester refusé en compliance.
+Code de sortie 0 même si des contrôles échouent (le rapport fait foi) ; code non nul seulement si le candidat est injoignable.
+
+- [x] **Step 3: Workflow `s3-trial.yml`**
+
+Déclencheurs `workflow_dispatch` et `pull_request` limité aux chemins de l'essai (`workflow_dispatch` n'est proposé qu'une fois le fichier sur la branche par défaut ; amendement de l'orchestrateur) — workflow distinct, sans effet sur le statut `ci` ; `permissions: contents: read` ; matrice des 4 candidats, `fail-fast: false` ; actions épinglées par les mêmes SHA que `ci.yml`, `persist-credentials: false`. Par candidat : démarrage du conteneur (`docker run -d`, port lié à 127.0.0.1, identifiants factices non secrets), attente de disponibilité bornée (60 s), exécution de `S3Trial`, mesure mémoire (`docker stats --no-stream`) et temps de démarrage, journaux du conteneur en cas d'échec, rapport JSON en artefact et tableau Markdown dans `$GITHUB_STEP_SUMMARY`. Un job final agrège les 4 rapports en un tableau comparatif (candidat, version, licence, contrôles 1 à 5, mémoire, démarrage).
+
+- [x] **Step 4: Vérifier localement (sans Docker)**
+
+`dotnet build realisation/tools/s3-trial -c Release` sans avertissement ; validation YAML du workflow ; exécution de `S3Trial` contre un endpoint injoignable → message clair et code non nul. L'exécution réelle du workflow est lancée par l'utilisateur sur GitHub (onglet Actions) ; son rapport est versé dans la note et l'ADR-002.
+
 ## Dependances
 
 | Dépendance | Nécessaire pour | Statut |

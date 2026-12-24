@@ -470,6 +470,40 @@ Steps 1 et 2 (onboarding, conception « tel que réalisé ») rédigés par un i
 - Contrôle des `ProjectReference` en plus d'ArchUnitNET, règle inter-modules par assembly limitée aux espaces de noms `Pnmt.*`, repérage de la racine par `docs/api-reference/openapi.yaml`, fichiers de tests supplémentaires : **acceptés** (nécessaires pour que les règles échouent réellement).
 - Plan : mention de `Microsoft.OpenApi.Readers` remplacée par `Microsoft.OpenApi.YamlReader`.
 
+## Avancement Task 11
+
+Essai ADR-002 préparé le 2026-12-24 (Steps 1 à 4). **L'essai n'a pas été exécuté** : aucun résultat de candidat n'est acquis. Le workflow est à lancer par l'utilisateur, puis son rapport sera versé ici et dans l'ADR-002.
+
+### Livré
+
+- `.github/workflows/s3-trial.yml` : `workflow_dispatch` et `pull_request` filtré sur les chemins de l'essai, matrice de 4 candidats (`fail-fast: false`), attente bornée à 60 s d'un `ListBuckets` signé renvoyant 200, mémoire et temps de démarrage (hors tirage d'image), journaux, rapports JSON en artefacts, résumé par candidat et job `compare`. `ci.yml`, compose local et tests d'intégration inchangés.
+- `realisation/tools/s3-trial/` : console `S3Trial` hors solution (`AWSSDK.S3` 4.1.100.2, client configuré comme `StorageSetup`, région `us-east-1`) et `candidates.md`. Code de sortie 0 (rapport écrit), 1 (arguments), 2 (injoignable).
+- Contrôles : 1 ; 2a à 2g (téléversement, lecture et SHA-256, métadonnées présentes et 404, URL présignée, suppression, multipart de 20 Mio) ; 3 (création puis relecture de l'Object Lock et du versionnement) ; 4a et 4b ; 5a à 5f (rétention appliquée, suppression de version, raccourcissement, les deux avec `BypassGovernanceRetention`, multipart verrouillé avec relecture SHA-256), chacun sur son propre objet. Chaque refus 5b à 5e est précédé d'un contrôle positif de même forme ; seul `403 AccessDenied` vaut alors `PASS`. `FAIL` : réponse S3 en échec, attente non satisfaite ou opération interdite acceptée ; `ERROR` : exception hors S3, contrôle positif en échec ou refus à analyser.
+
+### Candidats
+
+| Candidat | Version | Image | Licence |
+|---|---|---|---|
+| SeaweedFS | 4.59 | `chrislusf/seaweedfs:4.59` | Apache-2.0 |
+| RustFS | 1.1.0 | `rustfs/rustfs:1.1.0` | Apache-2.0 |
+| Versity S3 Gateway | v1.12.0 | `versity/versitygw:v1.12.0` | Apache-2.0 |
+| Zenko CloudServer | 9.7.2 | `ghcr.io/scality/cloudserver:9.7.2` | Apache-2.0 |
+
+### Écarts et précisions
+
+- Action `actions/download-artifact` v8.0.2 (`9000827`), absente de `ci.yml`, nécessaire au job d'agrégation.
+- Journaux du conteneur affichés aussi quand un contrôle n'est pas `PASS`, et pas seulement quand le job échoue.
+- Images épinglées par tag, non par empreinte.
+- CloudServer : 9.7.2 retenue, bien que GitHub désigne 9.6.12 comme « latest » (voir `candidates.md`).
+- 5b active le versionnement sur le bucket standard (contrôle positif), après les contrôles 2.
+- Non couvert par l'essai : réplication, comportement après redémarrage, objets de plus de 20 Mio.
+
+### Vérifications
+
+`dotnet build realisation/tools/s3-trial -c Release` : 0 avertissement. Workflow : YAML lu par PyYAML, scripts `run` validés par `bash -n` ; `actionlint` et `jq` absents du poste, **expressions `jq` non exécutées**. `S3Trial` : voir les vérifications de la revue 1 dans « Corrections d'alignement post-revue ». `dotnet build realisation/src/backend/Pnmt.sln -c Release` : vert.
+
+**Arbitrage de l'orchestrateur (Task 11)** : ajout d'un déclencheur `pull_request` filtré sur `.github/workflows/s3-trial.yml` et `realisation/tools/s3-trial/**`, pour que l'essai tourne dès le push sur la branche de la PR (sinon il faudrait fusionner sur `main` avant de pouvoir le lancer) ; `actions/download-artifact` ajouté (job d'agrégation) et `timeout-minutes: 15` acceptés.
+
 ## Corrections d'alignement post-revue
 
 ### Groupe 4 — revue 1 (`iteration-00-g4-revue-1.md`)
@@ -531,6 +565,24 @@ Validation : `dotnet build -c Release` 0 avertissement, 0 erreur ; `dotnet forma
 | REV-00-201 | Règle `Domain` en liste blanche, évaluée pour chacun des 12 modules (`SharedKernel`, `Domain` du module, BCL dont `Microsoft.CSharp`) ; échantillon `DomainUsingInfrastructureCommon` détecté, témoin conforme `DomainUsingAllowedTypes`. `Application` : règle inchangée, témoin prouvant que `Infrastructure.Common` est autorisé. Guide A1 aligné sur le DAT §4.3. `Pnmt.ArchitectureTests` : 190 tests |
 | REV-00-202 | `apps/portal/test/health.test.ts` : appel de `GET()`, statut 200 et corps `{"status":"ok"}` (portail : 8 tests) |
 | REV-00-203 | Setup commun `packages/config/vitest.setup.ts` (export `@pnmt/config/vitest-setup`), référencé par les deux applications ; doublons supprimés. `@pnmt/config` ajouté en `devDependencies` des applications ; `@pnmt/config` déclare les paquets nécessaires au setup (versions déjà présentes dans le monorepo, lockfile mis à jour) et un script `typecheck` pour que le fichier déplacé reste vérifié |
+
+### Task 11 — revue 1 (`realisation/docs/revues/iteration-00-t11-revue-1.md`)
+
+| Point | Correction |
+|---|---|
+| REV-00-401 | Contrôle positif avant chaque refus : 5b suppression d'une version dans le bucket standard versionné ; 5c prolongation `COMPLIANCE` d'un jour ; 5d suppression avec bypass d'une version `GOVERNANCE` ; 5e prolongation avec l'en-tête de bypass. Échec du positif : `ERROR` « controle positif en echec » ; seul `403 AccessDenied` vaut `PASS`, tout autre refus : `ERROR` « refus a analyser » |
+| REV-00-402 | Contrôle 3 : relecture `GetObjectLockConfiguration` et `GetBucketVersioning` (`Enabled` exigés) |
+| REV-00-403 | Disponibilité : `ListBuckets` signé renvoyant 200 (60 s), dans `S3Trial` et par son mode `wait` appelé par le workflow ; le démarrage mesuré va jusqu'à ce 200 (lancement du processus compris) |
+| REV-00-404 | Contrôles 2g et 5f (20 Mio par `TransferUtility`) |
+| REV-00-405 | Note et `candidates.md` alignés sur les déclencheurs réels |
+| REV-00-406 | Tableau : « injoignable » (cause sous le tableau) ou « rapport manquant » ; mémoire « n/d » si le conteneur n'est plus en cours |
+| REV-00-407 | `concurrency` par workflow et ref, `cancel-in-progress` sur `pull_request` |
+
+Revue 2 (`iteration-00-t11-revue-2.md`, verdict Conforme) : REV-00-408 (Mineur) corrigé par l'orchestrateur — 5f relit l'objet verrouillé (version téléversée) et compare son SHA-256, comme 2g.
+
+Écart (REV-00-403) : un 403 de signature ou de clé n'arrête pas l'attente avant 60 s (la ligne « Décision » exige seulement d'attendre le 200) ; la dernière erreur figure dans le message et le rapport.
+
+Vérifications : `dotnet build realisation/tools/s3-trial -c Release` 0 avertissement ; YAML lu par PyYAML, `bash -n` sur les scripts `run` ; expressions `jq` non exécutées (`jq` absent). `S3Trial` contre un endpoint injoignable : code 2, rapport `reachable: false`. Bouchon S3 local en mémoire (hors dépôt) : conforme, tout `PASS` ; `400` ou `403` à tout sauf `ListBuckets`, ou `400` sur `PUT ?retention` et `DELETE ?versionId` : 5b à 5e en `ERROR` ; refus en `400` après positifs réussis : `ERROR` « refus a analyser » ; protection ignorée : 5b à 5e `FAIL` ; Object Lock ignoré à la création : 3 `FAIL` ; `503` pendant 5 s : attente de 5,7 s puis contrôles joués. Ces bouchons ne remplacent pas l'essai réel des candidats.
 
 ### Premier passage de la CI (2026-12-24)
 

@@ -1,0 +1,204 @@
+# Essai ADR-002 (DAT 9.1) : mesure de quatre implementations S3 de developpement. Declenchement par workflow_dispatch, ou automatique sur une pull request qui modifie l'essai
+# (workflow_dispatch n'est disponible qu'une fois le fichier present sur la branche par defaut).
+# Workflow distinct de ci.yml : sans effet sur le statut requis `ci`.
+# Fiches des candidats et sources : realisation/tools/s3-trial/candidates.md.
+name: s3-trial
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/s3-trial.yml
+      - realisation/tools/s3-trial/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Identifiants FACTICES, sans valeur : serveurs ephemeres lies a 127.0.0.1 sur le runner.
+  TRIAL_ACCESS_KEY: trialaccesskey
+  TRIAL_SECRET_KEY: trialsecretfactice
+
+jobs:
+  trial:
+    name: trial (${{ matrix.candidate }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - candidate: seaweedfs
+            image: chrislusf/seaweedfs:4.59
+            version: '4.59'
+            license: Apache-2.0
+            port: 8333
+          - candidate: rustfs
+            image: rustfs/rustfs:1.1.0
+            version: 1.1.0
+            license: Apache-2.0
+            port: 9000
+          - candidate: versitygw
+            image: versity/versitygw:v1.12.0
+            version: v1.12.0
+            license: Apache-2.0
+            port: 7070
+          - candidate: cloudserver
+            image: ghcr.io/scality/cloudserver:9.7.2
+            version: 9.7.2
+            license: Apache-2.0
+            port: 8000
+    env:
+      CANDIDATE: ${{ matrix.candidate }}
+      IMAGE: ${{ matrix.image }}
+      VERSION: ${{ matrix.version }}
+      LICENSE_ID: ${{ matrix.license }}
+      PORT: ${{ matrix.port }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: realisation/src/backend/global.json
+      - run: dotnet build realisation/tools/s3-trial -c Release
+
+      - name: Demarrer le candidat et attendre sa disponibilite (60 s)
+        run: |
+          case "$CANDIDATE" in
+            seaweedfs)
+              options=(-e "AWS_ACCESS_KEY_ID=$TRIAL_ACCESS_KEY" -e "AWS_SECRET_ACCESS_KEY=$TRIAL_SECRET_KEY")
+              ;;
+            rustfs)
+              options=(-e "RUSTFS_ACCESS_KEY=$TRIAL_ACCESS_KEY" -e "RUSTFS_SECRET_KEY=$TRIAL_SECRET_KEY")
+              ;;
+            versitygw)
+              # Object Lock exige le versionnement : repertoire de versions du back-end POSIX.
+              options=(-e "ROOT_ACCESS_KEY=$TRIAL_ACCESS_KEY" -e "ROOT_SECRET_KEY=$TRIAL_SECRET_KEY"
+                -e VGW_BACKEND=posix -e "VGW_BACKEND_ARGS=--versioning-dir /data/versioning /data/s3"
+                -v /data/s3 -v /data/versioning)
+              ;;
+            cloudserver)
+              options=(-e "SCALITY_ACCESS_KEY_ID=$TRIAL_ACCESS_KEY" -e "SCALITY_SECRET_ACCESS_KEY=$TRIAL_SECRET_KEY"
+                -e S3BACKEND=file)
+              ;;
+            *)
+              echo "Candidat inconnu : $CANDIDATE"
+              exit 1
+              ;;
+          esac
+
+          # Image tiree avant le chronometre : seul le demarrage est mesure.
+          docker pull --quiet "$IMAGE"
+          start=$(date +%s%3N)
+          docker run -d --name s3 -p "127.0.0.1:9000:$PORT" "${options[@]}" "$IMAGE"
+
+          # Disponible = ListBuckets signe renvoyant 200 (mode wait de S3Trial, budget de 60 s).
+          if dotnet realisation/tools/s3-trial/bin/Release/net10.0/S3Trial.dll \
+            wait http://127.0.0.1:9000 "$TRIAL_ACCESS_KEY" "$TRIAL_SECRET_KEY"; then
+            echo "STARTUP_MS=$(($(date +%s%3N) - start))" >> "$GITHUB_ENV"
+          else
+            echo "::warning::$CANDIDATE indisponible apres 60 s"
+          fi
+
+      - name: Executer S3Trial
+        run: >
+          dotnet run --project realisation/tools/s3-trial -c Release --no-build --
+          http://127.0.0.1:9000 "$TRIAL_ACCESS_KEY" "$TRIAL_SECRET_KEY" "$CANDIDATE" "reports/$CANDIDATE.json"
+
+      - name: Mesures et resume
+        if: always()
+        run: |
+          # Mesure sur conteneur en cours seulement : un conteneur arrete afficherait 0B.
+          memory=""
+          if [ "$(docker inspect -f '{{.State.Running}}' s3 2>/dev/null || true)" = "true" ]; then
+            memory=$(docker stats --no-stream --format '{{.MemUsage}}' s3 2>/dev/null | cut -d/ -f1 | tr -d ' ' || true)
+          fi
+          startup="n/a"
+          [ -z "${STARTUP_MS:-}" ] || startup="${STARTUP_MS} ms"
+
+          mkdir -p reports
+          report="reports/$CANDIDATE.json"
+          [ -f "$report" ] || jq -n --arg c "$CANDIDATE" \
+            '{candidate: $c, reachable: false, error: "S3Trial non execute", checks: []}' > "$report"
+          jq --arg version "$VERSION" --arg image "$IMAGE" --arg license "$LICENSE_ID" \
+            --arg memory "${memory:-n/d}" --arg startup "$startup" \
+            '. + {version: $version, image: $image, license: $license, memory: $memory, startup: $startup}' \
+            "$report" > report.tmp
+          mv report.tmp "$report"
+
+          {
+            echo "### $CANDIDATE $VERSION"
+            echo
+            echo "Image \`$IMAGE\`, memoire ${memory:-n/d}, demarrage $startup."
+            echo
+            echo "| Controle | Intitule | Resultat | Message |"
+            echo "|---|---|---|---|"
+            jq -r 'def cell: gsub("[\r\n]+"; " ") | gsub("\\|"; "/") | .[0:300];
+              (.checks[] | "| \(.id) | \(.name) | \(.status) | \(.message | cell) |"),
+              (if .error then "| - | Candidat | ERROR | \(.error | cell) |" else empty end)' "$report"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if jq -e '.reachable and all(.checks[]; .status == "PASS")' "$report" > /dev/null; then
+            echo "Tous les controles sont PASS."
+          else
+            echo "NOT_ALL_PASS=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Journaux du conteneur (echec)
+        if: failure() || env.NOT_ALL_PASS == 'true'
+        run: docker logs --tail 300 s3 2>&1 || true
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-${{ matrix.candidate }}
+          path: reports/*.json
+
+  compare:
+    needs: trial
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: report-*
+          path: reports
+          merge-multiple: true
+
+      - name: Tableau comparatif
+        run: |
+          {
+            echo "## Essai ADR-002 : comparatif"
+            echo
+            echo "| Candidat | Version | Licence | 1 Bucket | 2 Objets | 3 Bucket verrouille | 4 Configuration | 5 WORM | Memoire | Demarrage |"
+            echo "|---|---|---|---|---|---|---|---|---|---|"
+            for candidate in seaweedfs rustfs versitygw cloudserver; do
+              report="reports/$candidate.json"
+              if [ ! -f "$report" ]; then
+                echo "| $candidate | rapport manquant | - | rapport manquant | rapport manquant | rapport manquant | rapport manquant | rapport manquant | n/d | n/d |"
+                continue
+              fi
+              jq -r 'def group($n): if .reachable != true then "injoignable" else
+                    [.checks[] | select(.group == $n) | .status]
+                    | if length == 0 then "-" elif any(. == "FAIL") then "FAIL"
+                      elif any(. == "ERROR") then "ERROR" else "PASS" end
+                  end;
+                "| \(.candidate) | \(.version) | \(.license) | \(group(1)) | \(group(2)) | \(group(3)) | \(group(4)) | \(group(5)) | \(.memory) | \(.startup) |"' "$report"
+            done
+            # Cause des candidats injoignables, sous le tableau.
+            echo
+            for report in reports/*.json; do
+              [ -f "$report" ] || continue
+              jq -r 'select(.reachable != true)
+                | "- \(.candidate) injoignable : \(.error // "cause inconnue" | gsub("[\r\n]+"; " ") | .[0:300])"' "$report"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
