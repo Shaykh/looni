@@ -428,7 +428,7 @@ Images : `dotnet/sdk:10.0.405-noble`, `dotnet/aspnet:10.0.16-noble-chiseled-extr
 - **Sonde de santé .NET** (fichiers non listés au plan) : l'image chiseled n'a ni shell ni `curl`, `aspnet:10.0` n'a pas `curl` non plus (à confirmer à la construction). `healthcheck/` est une application de quelques lignes, sans paquet, hors solution, utilisée par les images API et workers. Elle lance un processus `dotnet` toutes les 30 s.
 - Variante `chiseled-extra` pour l'API : ICU requis (`InvariantGlobalization=false`).
 - **gitleaks** : action officielle, sans licence (propriétaire du dépôt : compte personnel, de type `User`, vérifié par l'API publique). Job `security` : `pull-requests: read` en plus de `contents: read` ; commentaires de PR désactivés.
-- **CodeQL désactivé** (`if: false`) : le dépôt répond 404 à l'API publique non authentifiée et `gh` n'est pas authentifié sur le poste ; il est donc considéré **privé** (déduction). Sans GitHub Advanced Security, décision attendue.
+- **CodeQL désactivé** (`if: false`) : le dépôt répond 404 à l'API publique non authentifiée et `gh` n'est pas authentifié sur le poste ; il est donc considéré **privé** (déduction). Sans GitHub Advanced Security, décision attendue. **Mise à jour du 2026-12-24** : l'utilisateur confirme que le dépôt est **public** ; CodeQL activé (`if: false` retiré).
 - **Licences** : listes dans `.github/licenses/`. `0BSD` (`tslib`) rattachée à « BSD » du Guide C4. Les 4 licences d'outillage transitif sont refusées si le paquet est une dépendance directe.
 - Les workflows ciblent `main` (plan, D2), mais la branche par défaut du dépôt distant est `master` (`origin/HEAD`) ; `main`, `master` et `develop` pointent sur `f1df48a`. **À trancher** : branche par défaut (Dependabot et l'exécution planifiée l'utilisent).
 - **`backend-integration` échouera en l'état**, donc le statut `ci` sera rouge : `HealthAndErrorsTests` exige `PNMT_TEST_S3_IMAGE`, `PNMT_TEST_S3_ACCESS_KEY` et `PNMT_TEST_S3_SECRET_KEY`, qui dépendent de l'essai ADR-002. Rien n'a été inventé ni désactivé.
@@ -554,7 +554,7 @@ Revues (`realisation/docs/revues/`) : groupes 1 à 3, deux tours chacun, clos sa
 
 ## Limites restantes
 
-- CI : statut `ci` rouge tant que `backend-integration` n'a pas les variables `PNMT_TEST_S3_*` (essai ADR-002) ; workflows ciblant `main` alors que la branche par défaut distante est `master` ; CodeQL désactivé (dépôt supposé privé, à confirmer) ; CI cible du DAT §16 (SBOM, Trivy, Cosign, couverture publiée, lint Markdown) reportée à l'itération 09.
+- CI : statut `ci` rouge tant que `backend-integration` n'a pas les variables `PNMT_TEST_S3_*` (essai ADR-002) ; workflows ciblant `main` alors que la branche par défaut distante est `master` ; CI cible du DAT §16 (SBOM, Trivy, Cosign, couverture publiée, lint Markdown) reportée à l'itération 09.
 - `0BSD` (`tslib`) admis au titre de « BSD » dans la liste blanche npm (Guide C4).
 - DAT §4.2 : projets `Pnmt.<Module>.UnitTests` créés avec le premier code métier de chaque module.
 - Wolverine ne découvre que les handlers de l'assembly hôte (`Discovery.IncludeAssembly` en 01) ; 401/403 sans corps problem+json ; API et workers sur le port 8080 en local.

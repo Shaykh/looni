@@ -13,9 +13,6 @@ permissions:
 
 jobs:
   analyze:
-    # Desactive : le depot est prive et GitHub Advanced Security n'est pas active (decision attendue,
-    # plan de l'iteration 00, Dependances). Supprimer cette ligne pour activer l'analyse.
-    if: false
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

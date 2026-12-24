@@ -586,7 +586,7 @@ Expected: tout passe ; aucun fichier `.env` ni secret suivi (`git ls-files | gre
 | Phases 0 à 4 validées, commit `f1df48a` | Toutes | Levée |
 | Poste avec Docker (8 Go), .NET SDK 10, Node 24, pnpm 10 | Tâches 3 à 10 | À vérifier au démarrage |
 | Dépôt GitHub créé (organisation, visibilité privée ou publique), GitHub Actions et GHCR autorisés, `main` protégée avec le statut `ci` requis | Task 9 (preuve du pipeline) | À fournir par l'utilisateur |
-| GitHub Advanced Security si le dépôt est privé (CodeQL, *secret scanning*) | Task 9 Step 4 | À décider (sinon CodeQL désactivé, gitleaks conservé) |
+| GitHub Advanced Security si le dépôt est privé (CodeQL, *secret scanning*) | Task 9 Step 4 | **Levée le 2026-12-24** : dépôt public, CodeQL activé |
 | Accord du client sur l'usage de l'IA dans la réalisation (D-7) | Démarrage | À confirmer |
 
 ## Criteres d'acceptation
