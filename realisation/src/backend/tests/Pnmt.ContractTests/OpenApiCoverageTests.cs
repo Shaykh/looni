@@ -61,7 +61,7 @@ public sealed class OpenApiCoverageTests(ApiFactory factory) : IClassFixture<Api
     {
         var contract = await OpenApiContract.LoadAsync(TestContext.Current.CancellationToken);
 
-        contract.Count.ShouldBeGreaterThanOrEqualTo(90);
+        contract.Count.ShouldBeGreaterThanOrEqualTo(91);
         contract.Single(operation => string.Equals(operation.OperationId, "searchDocuments", StringComparison.Ordinal))
             .ShouldBe(new ContractOperation("searchDocuments", "GET", "/api/public/v1/search", "POL-030", true));
         contract.Single(operation => string.Equals(operation.OperationId, "createInstitution", StringComparison.Ordinal)).IsAnonymous.ShouldBeFalse();

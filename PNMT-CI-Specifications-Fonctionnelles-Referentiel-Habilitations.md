@@ -1,6 +1,6 @@
 # PNMT-CI — Spécifications fonctionnelles : Référentiel et habilitations
 
-> Version 0.1 · 2026-12-24 · Statut : **à valider (Gate 3)** · Chapeau : `PNMT-CI-Specifications-Fonctionnelles.md`
+> Version 0.2 · 2026-12-25 · Statut : **à valider (Gate 3)** · Chapeau : `PNMT-CI-Specifications-Fonctionnelles.md`
 > Règles RG-001 à RG-049 · User stories US-001 à US-019 · Sécurité : `PNMT-CI-Securite.md`
 
 ## 1. Règles de gestion
@@ -29,7 +29,7 @@
 | RG-018 | Nul ne crée, modifie ou révoque **ses propres** affectations ni ne suspend son propre compte. |
 | RG-019 | Le **second facteur (MFA)** est obligatoire pour `national-admin`, `institution-admin`, `library-manager`, `validator`, `digitization-provider` : un utilisateur portant l'un de ces rôles doit enrôler un second facteur à sa connexion suivante ; tant qu'il ne l'a pas fait, les actions protégées par ces rôles sont refusées (`auth.mfa-required`). |
 | RG-020 | **Inscription libre** (si activée, paramètre national) : courriel vérifié, mot de passe conforme (12 caractères minimum, différent du courriel, non compromis), rôles attribués : `reader` et `depositor`. |
-| RG-021 | **Réinitialisation** du mot de passe : lien à usage unique valable 30 minutes ; le message affiché est identique que le compte existe ou non. |
+| RG-021 | **Réinitialisation** du mot de passe : lien à usage unique valable 30 minutes ; le message affiché est identique que le compte existe ou non. La réinitialisation ne change **que** le mot de passe : un second facteur déjà enrôlé reste exigé et ne peut être ni remplacé ni ajouté par ce lien. En cas de perte du second facteur, un administrateur le retire après vérification de l'identité du titulaire. |
 | RG-022 | Après **5 échecs** de connexion, le compte est temporairement bloqué (délai croissant de 1 à 15 minutes). |
 | RG-023 | Un **compte prestataire** a obligatoirement une entreprise (`providerCompany`) et une date de fin de compte (fin du marché) ; à cette date, le compte est désactivé automatiquement. |
 | RG-024 | Un compte portant un rôle de gestion sans connexion depuis **90 jours** est suspendu ; seule une réactivation par un administrateur le rétablit. |
@@ -41,7 +41,7 @@
 
 | RG | Règle |
 |---|---|
-| RG-035 | **Affiliation automatique** : un compte dont le courriel vérifié appartient à un domaine déclaré par un établissement reçoit une affiliation `student` active jusqu'au **31 octobre** de l'année universitaire suivante ; elle est renouvelée automatiquement à chaque connexion si le courriel reste vérifié. L'administrateur d'établissement peut en modifier le statut. |
+| RG-035 | **Affiliation automatique** : un compte dont le courriel vérifié appartient à un domaine déclaré par un établissement reçoit une affiliation `student` active jusqu'au **31 octobre** de l'année universitaire suivante ; elle est renouvelée automatiquement à chaque connexion si le courriel reste vérifié. L'administrateur d'établissement peut en modifier le statut. *Hypothèse H1 (à valider par la MOA)* : l'année universitaire N/N+1 commence le 1er septembre N et l'affiliation expire le 31 octobre N+1 (inscription en décembre 2026 → 31/10/2027). |
 | RG-036 | **Affiliation manuelle** : demande de l'utilisateur (statut, numéro d'étudiant facultatif, commentaire) approuvée par un `institution-admin` qui fixe une date de fin (au plus 5 ans) ; refus motivé. Une seule demande en attente par utilisateur et par établissement. |
 | RG-037 | Un **rôle de gestion** dans un établissement vaut affiliation implicite à cet établissement pendant la validité du rôle. |
 | RG-038 | Une affiliation échue ou révoquée ne donne plus accès aux contenus `institution` ; l'utilisateur est prévenu **30 jours** avant l'échéance. |
@@ -151,7 +151,7 @@
 ### US-012 — Traiter les demandes d'affiliation
 **Priorité** : Must · **Cahier** : ACC-004 · **Règles** : RG-036, RG-038 · **Politique** : POL-007
 **En tant qu'**administrateur d'établissement **je veux** approuver ou refuser les demandes **afin de** contrôler l'accès aux documents réservés.
-**Contrats** : `listAffiliationRequests`, `decideAffiliationRequest` · `access.affiliation-changed.v1`
+**Contrats** : `listAffiliationRequests`, `decideAffiliationRequest`, `updateAffiliation` · `access.affiliation-request-decided.v1`, `access.affiliation-changed.v1`
 **Critères d'acceptation**
 - Étant donné une demande en attente, quand il l'approuve avec une date de fin, alors l'utilisateur obtient l'accès aux contenus `institution` de l'UAO et en est notifié.
 - Étant donné une approbation sans date de fin ou avec une date à plus de 5 ans, alors elle est refusée (`422`).

@@ -21,7 +21,7 @@ public sealed partial class EventCatalogueTests
     }
 
     [Fact]
-    public void Catalogue_parser_finds_the_events() => CatalogueNames().Count.ShouldBeGreaterThanOrEqualTo(29);
+    public void Catalogue_parser_finds_the_events() => CatalogueNames().Count.ShouldBeGreaterThanOrEqualTo(30);
 
     [Fact]
     public void Uncatalogued_event_is_detected() =>

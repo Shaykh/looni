@@ -1,6 +1,6 @@
 # Iteration 01 - Referentiel et identite
 
-> Statut : **à valider (Gate 4)** · Rédigé le 2026-12-24 avec l'aide de l'IA, à relire.
+> Statut : **validé (Gate 4, démarrage demandé par l'utilisateur le 2026-12-25)** · Rédigé le 2026-12-24 avec l'aide de l'IA, à relire.
 
 **Goal:** Un administrateur national enregistre un établissement, son administrateur le structure et y habilite des comptes avec une portée, et tout utilisateur se connecte de façon sécurisée, le tout tracé au journal d'audit et démontrable en recette.
 **Architecture:** Premiers modules métier du monolithe (`Organization`, `Access`, `Audit`, `Notification` minimal) sur les building blocks de l'itération 00 ; remplacement des politiques « refus systématique » par la résolution réelle du sujet (DAT §12) ; Keycloak pour l'authentification, PostgreSQL pour les portées.
@@ -113,15 +113,15 @@ Rendre réels le référentiel organisationnel, les comptes, les rôles avec por
 - Create: `realisation/docs/implementation-notes/iteration-01.md`
 - Modify: `realisation/README.md`
 
-- [ ] **Step 1: Créer la note de réalisation**
+- [x] **Step 1: Créer la note de réalisation**
 
 Sections : Décisions initiales (D1 à D12, H1 à H7 avec leur statut de validation, réponses à Q1 à Q5), Validations attendues, une section « Avancement Task N » par tâche, Etat constate, Limites restantes, Decision de sortie. Consigner la référence de base (`git rev-parse HEAD`) sur la branche `iteration-01/referentiel-identite`, créée par l'utilisateur depuis la branche retenue en Q1.
 
-- [ ] **Step 2: Compléter `realisation/README.md`**
+- [x] **Step 2: Compléter `realisation/README.md`**
 
 Section « Iteration 01 - Referentiel et identite » (contrats cités en tête de ce plan) et ligne de statut « En cours ».
 
-- [ ] **Step 3: Vérifier**
+- [x] **Step 3: Vérifier**
 
 Run: `git status --short`
 Expected: la note créée et le README modifié, rien d'autre.
@@ -134,7 +134,7 @@ Le contrat d'abord (Guide C3) : cette tâche corrige toutes les divergences rele
 - Modify: `docs/api-reference/openapi.yaml`, `docs/events/catalogue-evenements.md`, `PNMT-CI-Securite.md`, `PNMT-CI-Architecture-Technique.md`, `PNMT-CI-Guide-Conception-Technique.md`, `PNMT-CI-Specifications-Fonctionnelles-Referentiel-Habilitations.md`
 - Modify: `realisation/contract-coverage.json`, `BB/../Pnmt.SharedKernel/ErrorCodes.cs`, `ErrorCategory.cs`, `BB/Http/ProblemDetailsMapping.cs`, `W/packages/ui/src/errors.fr.ts`, `W/packages/api-client/src/schema.d.ts` (généré)
 
-- [ ] **Step 1: OpenAPI v0.3**
+- [x] **Step 1: OpenAPI v0.3**
 
 | Opération ou schéma | Correction |
 |---|---|
@@ -152,19 +152,19 @@ Le contrat d'abord (Guide C3) : cette tâche corrige toutes les divergences rele
 | `MyProfile` | Ajout de `affiliationRequests` (critère US-013) |
 | **`updateAffiliation`** (nouvelle) | `PATCH /api/backoffice/v1/users/{userId}/affiliations/{affiliationId}`, POL-007, `x-abac: Etablissement dans la portee`, corps `{ status?, endDate?, revoked?, reason }`, réponses 200 (`Affiliation`), 403, 404, 422 |
 
-- [ ] **Step 2: Catalogue d'événements v0.3**
+- [x] **Step 2: Catalogue d'événements v0.3**
 
 - Nouvel événement **`access.affiliation-request-decided.v1`** (producteur Access, consommateur Notification) : `requestId`, `userId`, `institutionId` (uuid, internal), `decision` (string, internal : `approved`, `rejected`). Aujourd'hui un refus n'émet rien, alors que US-012 exige d'en notifier le demandeur ; le motif n'est pas dans le payload, le consommateur le relit par `IAccessModule`.
 - Consommateur `Audit` retiré des événements `access.*` et `rights.*`, avec un renvoi à Sécurité §10 (D5).
 
-- [ ] **Step 3: Documents de la racine**
+- [x] **Step 3: Documents de la racine**
 
 - **Sécurité** : §3.1 portée nulle admise pour `depositor` et `supervisor` (D7) ; §9 `IScopeGuard` renvoie un `Result` (pas d'exception), nom de table `unit_closure` ; §10 audit par middleware (D5), événements Keycloak conservés 1 an puis importés en 06 (D9) ; §6 POL-007 cite `updateAffiliation`.
 - **DAT** : §7 et §8.1 types de parents alignés sur RG-002 (aujourd'hui divergents : le DAT autorise un laboratoire sous une filière, RG-002 non) ; table `institution_email_domain` (D6) ; §8 chiffrement (D8) ; §12 cache 10 s + 50 s (D4) et rôle utilisable (D2) ; §19 paquets ajoutés en Task 5 et 12.
 - **Guide** : A4 signature unique `await scope.CheckAsync(unitId, ct)` → `Result` ; un handler ne modifie un agrégat qu'après le dernier contrôle (Wolverine enregistre les changements suivis même si le handler renvoie un échec) ; A6 exception `updateDiscipline` ; A7 codes ci-dessous.
 - **Spécifications** : contrats de US-012 complétés (`updateAffiliation`, nouvel événement) ; H1 inscrite sous RG-035.
 
-- [ ] **Step 4: Codes d'erreur (18 ajouts, total 47)**
+- [x] **Step 4: Codes d'erreur (18 ajouts, total 47)**
 
 | HTTP | Codes |
 |---|---|
@@ -176,11 +176,11 @@ Le contrat d'abord (Guide C3) : cette tâche corrige toutes les divergences rele
 
 Reporter à l'identique dans Guide A7, `ErrorCodes.cs` et `errors.fr.ts`.
 
-- [ ] **Step 5: Couverture**
+- [x] **Step 5: Couverture**
 
 `contract-coverage.json` : `updateAffiliation` = 1, `listPublicOrganizations` = 1. `currentIteration` reste à 0 jusqu'à la Task 11, pour garder une CI verte entre les groupes.
 
-- [ ] **Step 6: Vérifier**
+- [x] **Step 6: Vérifier**
 
 Run: `[V-CONTRAT]`, puis `[V-BACK]` et `[V-WEB]`
 Expected: lint sans erreur ; `schema.d.ts` régénéré et stable ; tests de contrat verts avec 91 opérations et 47 codes.
@@ -190,11 +190,11 @@ Expected: lint sans erreur ; `schema.d.ts` régénéré et stable ; tests de con
 **Files:**
 - Create: `realisation/docs/recette/iteration-01.md`, `realisation/docs/recette/matrice-tracabilite.md`
 
-- [ ] **Step 1: Cas de test**
+- [x] **Step 1: Cas de test**
 
 Format `CT-01-xxx` de la méthode projet. Au moins un CT par critère d'acceptation de US-001 à US-014 et US-016 (US-015 : confirmation manuelle), plus les refus par rôle, par portée et sans MFA. Type **Auto** (test nommé `USxxx_…`) dès qu'un test d'intégration suffit ; **Manuel** pour l'ergonomie, les courriels, l'enrôlement TOTP sur téléphone, les trois tailles d'écran (QUA-001) et le parcours REC-001 de bout en bout.
 
-- [ ] **Step 2: Critères non prouvables en 01**
+- [x] **Step 2: Critères non prouvables en 01**
 
 Les inscrire dans la matrice, statut « Partiel », avec l'itération qui les solde :
 
@@ -210,7 +210,7 @@ Les inscrire dans la matrice, statut « Partiel », avec l'itération qui les so
 | US-015 : revue semestrielle, suspensions | Confirmation manuelle | 06 |
 | US-016 : discipline désactivée conservée sur les documents et facettes | Discipline inactive absente de la saisie | 02, 04 |
 
-- [ ] **Step 3: Vérifier**
+- [x] **Step 3: Vérifier**
 
 Expected: chaque US du périmètre a au moins un CT ; aucun critère d'acceptation absent de la matrice.
 
@@ -220,7 +220,7 @@ Expected: chaque US du périmètre a au moins un CT ; aucun critère d'acceptati
 - Modify: `docs/keycloak/realm-pnmt-dev.json`, `docs/keycloak/README.md`, `realisation/infra/local-dev/docker-compose.yml`, `.env.example`
 - Create: `docs/keycloak/password-blacklist.txt`, `T/Pnmt.IntegrationTests/Fixtures/KeycloakFixture.cs`, `T/Pnmt.IntegrationTests/Identity/{RealmTests,StepUpTests,AccountSecurityTests}.cs`
 
-- [ ] **Step 1: Realm**
+- [x] **Step 1: Realm**
 
 - Flux `browser-pnmt` : cookie ; sous-flux LoA 1 (formulaire mot de passe) ; sous-flux LoA 2 (formulaire OTP requis). *Max Age* des deux niveaux = 28800 s (durée maximale de session), sinon `acr` retombe à 0 en cours de session. Attribut `acr.loa.map` : `{"pwd":1,"mfa":2}`.
 - Client confidentiel `pnmt-api-admin` : compte de service, rôles `realm-management` limités à `manage-users`, `view-users`, `query-users` ; secret `${PNMT_KC_ADMIN_CLIENT_SECRET}` résolu à l'import.
@@ -228,14 +228,14 @@ Expected: chaque US du périmètre a au moins un CT ; aucun critère d'acceptati
 - `passwordPolicy` complétée par `passwordBlacklist(password-blacklist.txt)` (RG-020 « non compromis ») ; liste issue d'une source sous licence libre, provenance et licence consignées.
 - `eventsEnabled`, `eventsExpiration` = 31536000, `adminEventsEnabled` (D9).
 
-- [ ] **Step 2: Fixture et tests d'intégration (joués en CI)**
+- [x] **Step 2: Fixture et tests d'intégration (joués en CI)**
 
 Conteneurs Keycloak 26.8.4 (même image que le Compose, realm du dépôt importé) et MailHog ; navigation par `HttpClient` avec cookies (formulaires HTML), calcul TOTP dans le test.
 - `RealmTests` : jeton d'un compte vérifié contenant `sub`, `email`, `email_verified`, `resource_access.pnmt-api.roles`, `acr`, audience `pnmt-api` ; les substitutions natives `${client_id}` ne sont pas altérées par l'import.
 - `StepUpTests` : sans `acr_values`, `acr` ≠ `mfa` et aucun OTP demandé ; avec `acr_values=mfa`, enrôlement TOTP imposé puis `acr=mfa` ; `acr` conservé après rafraîchissement du jeton ; session déjà ouverte : seul l'OTP est demandé.
 - `AccountSecurityTests` : mot de passe de 8 caractères ou de la liste refusé ; blocage après 5 échecs et événement enregistré ; message de réinitialisation identique pour un courriel connu et inconnu ; lien déjà utilisé refusé.
 
-- [ ] **Step 3: Vérifier**
+- [x] **Step 3: Vérifier**
 
 Run: `[V-INT]` filtré sur `FullyQualifiedName~Identity`
 Expected: tous les tests passent en CI.
@@ -394,7 +394,7 @@ Expected: un test par critère de US-001 à US-005 et US-016 prouvable en 01 ; 4
 
 - [ ] **Step 1: Client d'administration Keycloak**
 
-Appels REST typés écrits à la main (création, activation et désactivation, rôles, courriel d'actions, fin de sessions) avec le compte de service `pnmt-api-admin` et `AddStandardResilienceHandler` (pas de reprise automatique sur la création). Indisponible → `identity.unavailable`.
+Appels REST typés écrits à la main (création, activation et désactivation, rôles, courriel d'actions, fin de sessions) avec le compte de service `pnmt-api-admin` et `AddStandardResilienceHandler` (pas de reprise automatique sur la création). Indisponible → `identity.unavailable`. L'UUID du client `pnmt-api`, fixé dans le realm (`docs/keycloak/README.md`), est lu en configuration : le compte de service n'a pas le droit de le rechercher (REV-01-004). Désactiver dans le realm les actions `webauthn-register` et `CONFIGURE_RECOVERY_AUTHN_CODES`, avec un test (REV-01-008).
 
 - [ ] **Step 2: Opérations (7)**
 
@@ -534,7 +534,7 @@ Auth.js avec Keycloak, session serveur en cookie `HttpOnly`, jeton jamais envoy�
 
 - [ ] **Step 2: Mon compte**
 
-Rôles avec portée, affiliations avec échéance, demandes et motif de refus ; proposition de demander une affiliation si aucune ; formulaire de demande ; nom affiché ; préférence de courriels facultatifs, avec mention des notifications obligatoires non désactivables (RG-252). Parcours mobile d'abord.
+Rôles avec portée, affiliations avec échéance, demandes et motif de refus ; proposition de demander une affiliation si aucune ; formulaire de demande ; nom affiché ; préférence de courriels facultatifs, avec mention des notifications obligatoires non désactivables (RG-252) ; lien « Activer la double authentification » vers l'enrôlement TOTP de Keycloak, facultatif pour un lecteur (US-009, ajout du 2026-12-25). Parcours mobile d'abord.
 
 - [ ] **Step 3: Vérifier**
 
@@ -559,7 +559,7 @@ Images `ghcr.io/.../pnmt-*` d'un tag `v0.1.0-rc.N` ; tâche `migrate` avant l'AP
 
 - [ ] **Step 3: Documentation et contrôle**
 
-`recette.md` : prérequis, installation, premier administrateur, mise à jour, retour arrière, sauvegarde simple. `smoke-recette.sh` : santé de l'API, issuer Keycloak, pages d'accueil, 401 problem+json sur `/me`, liste publique des établissements.
+`recette.md` : prérequis, installation, premier administrateur, mise à jour, retour arrière, sauvegarde simple, perte du second facteur (retrait dans la console Keycloak après vérification d'identité, RG-021). `smoke-recette.sh` : santé de l'API, issuer Keycloak, pages d'accueil, 401 problem+json sur `/me`, liste publique des établissements.
 
 - [ ] **Step 4: Lever les réserves de l'itération 00**
 
@@ -603,10 +603,10 @@ Synthèse (joués, OK, KO, réserves), statut de chaque US dans la matrice, « D
 
 | # | Dépendance ou question | Nécessaire pour | Statut |
 |---|---|---|---|
-| Q1 | **Branche d'intégration** : `develop`, `main` ou `master` ? Recommandation : garder `develop` pour l'intégration et une seule branche stable (`main`), supprimer `master`, ajouter `develop` aux déclencheurs de `ci.yml` | Task 1 | À décider par l'utilisateur |
-| Q2 | **Machine de recette (D-1)** : hébergeur, nom de domaine, accès | Task 17 | À décider ; repli : poste local ou CI, avec réserve |
-| Q3 | **Accord du client sur l'usage de l'IA (D-7)** | Démarrage | Ouvert depuis l'itération 00 |
-| Q4 | Validation de D7 et D12, qui modifient des contrats déjà validés | Task 2 | À valider avec ce plan |
+| Q1 | **Branche d'intégration** : `develop`, `main` ou `master` ? Recommandation : garder `develop` pour l'intégration et une seule branche stable (`main`), supprimer `master`, ajouter `develop` aux déclencheurs de `ci.yml` | Task 1 | **Tranché (2026-12-25)** : `main` par défaut, `develop` pour l'intégration |
+| Q2 | **Machine de recette (D-1)** : hébergeur, nom de domaine, accès | Task 17 | **Tranché (2026-12-25)** : poste actuel (Docker dans WSL2) |
+| Q3 | **Accord du client sur l'usage de l'IA (D-7)** | Démarrage | **Levé (2026-12-25)** : accord acquis |
+| Q4 | Validation de D7 et D12, qui modifient des contrats déjà validés | Task 2 | Validé avec ce plan |
 | Q5 | Docker sur le poste (réserve D8 de l'itération 00) | Task 17 Step 4 | À confirmer ; la CI suffit pour les tâches 4 à 13 |
 | — | Nomenclature officielle des disciplines (RG-009) | Itération 02 | À demander à la MOA ; non bloquant en 01 |
 | — | Validation MOA de l'affiliation et de H1 (D-4) | Avant 02 | Atelier prévu au planning |
@@ -665,7 +665,7 @@ Un test d'intégration non exécuté localement n'est réputé passé qu'après 
 | Tests d'intégration trop longs (Keycloak, MailHog, Valkey) | Dépassement des 30 min du job | Keycloak réservé aux tests `Identity` ; conteneurs partagés par collection ; durée consignée |
 | Référence croisée `Organization` ↔ `Access` | Couplage | Uniquement par `Contracts` ; façades sans dépendance l'une envers l'autre |
 | Auth.js ou `keycloak-config-cli` incompatibles avec les versions retenues | Retard Task 16 ou 17 | Vérification avant tout code, arrêt et options |
-| Pas de machine de recette | REC-001 non jouée en conditions réelles | Q2 avant le groupe 5 ; à défaut, clôture avec réserve explicite |
+| Recette sur le poste de développement (Q2) | REC-001 non jouée en conditions réseau réelles ; 8 Go de mémoire dans WSL2 | Installation depuis zéro en suivant `recette.md` ; services limités à ceux de l'itération ; réserve explicite à la clôture |
 | Données personnelles réelles saisies en recette | Non-conformité | Jeu fictif, bandeau « données fictives uniquement », consigne dans `recette.md` ; AIPD avant toute donnée réelle |
 
 ## Decision de sortie

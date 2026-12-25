@@ -1,6 +1,6 @@
 # PNMT-CI — Guide de conception technique
 
-> Version 0.1 · 2026-12-24 · Statut : **à valider (Gate 2)**
+> Version 0.2 · 2026-12-25 · Statut : **à valider (Gate 2)**, corrigé en itération 01 (A4, A6, A7, A8)
 > Conventions de code applicables à `realisation/`. En cas de doute : le contrat (`docs/`) prime, puis ce guide, puis les conventions déjà présentes dans le code.
 
 ## Table des matières
@@ -135,6 +135,8 @@ public sealed class WorkflowInstance : AggregateRoot
 - **CQRS léger** : une commande modifie, une requête lit. Les requêtes peuvent lire via EF en `AsNoTracking()` et projeter directement en DTO.
 - **Un fichier par cas d'usage** : commande, validateur, handler.
 - **Bus** : Wolverine (handlers statiques découverts par convention). Middlewares (équivalent décorateurs) appliqués dans cet ordre : journalisation/trace → validation (FluentValidation) → transaction + Outbox (`[Transactional]` sur les commandes) → audit (attribut `[Audited("workflow.request-correction")]`).
+- **Portée** : signature unique `await scope.CheckAsync(unitId, ct)`, qui renvoie un `Result` (`access.out-of-scope`).
+- **Un handler ne modifie un agrégat qu'après son dernier contrôle** : Wolverine enregistre les changements suivis par le `DbContext` même si le handler renvoie un `Result` en échec. Chaque module a un test « échec sans écriture ».
 
 ```csharp
 public sealed record RequestDocumentCorrectionCommand(Guid DocumentId, string Reason, uint ExpectedVersion);
@@ -162,7 +164,8 @@ public static class RequestDocumentCorrectionHandler
         if (instance is null) return Errors.Document.NotFound(cmd.DocumentId);
 
         var doc = await catalog.GetDocumentAccessViewAsync(cmd.DocumentId, ct);
-        scope.EnsureCanManage(doc.OwnerUnitId, Role.Validator);       // POL-014 : portée
+        var inScope = await scope.CheckAsync(doc.OwnerUnitId, ct);     // POL-014 : portée
+        if (inScope.IsFailure) return inScope.Error;
         db.CheckConcurrency(instance, cmd.ExpectedVersion);            // ETag → 412
 
         var result = instance.RequestCorrection(user.Id, cmd.Reason, doc.Participants, clock.GetUtcNow());
@@ -189,7 +192,7 @@ public static class RequestDocumentCorrectionHandler
 - **Minimal APIs**, groupées par ressource ; chaque endpoint porte **exactement** l'`operationId` du contrat (`.WithName("submitDocument")`) et sa politique.
 - Routes, paramètres, codes de statut et schémas = contrat `openapi.yaml`. Un test compare le document OpenAPI généré au contrat (chemins, méthodes, `operationId`, codes de réponse).
 - Pagination : `page`, `pageSize` (≤ 100), réponse `{ page, pageSize, totalItems, items }` ; partenaires : curseur opaque.
-- Concurrence : `ETag` en réponse des lectures unitaires, `If-Match` sur `PATCH`/`PUT`/transitions ; absent → `428`, périmé → `412`.
+- Concurrence : `ETag` en réponse des lectures unitaires, `If-Match` sur `PATCH`/`PUT`/transitions ; absent → `428`, périmé → `412`. Exceptions : `updateDiscipline` et `updateAffiliation`, ressources sans lecture unitaire, donc sans `ETag`.
 - Dates en ISO 8601 UTC ; montants et identifiants jamais en `float`.
 - Upload : `multipart/form-data` en flux (pas de mise en mémoire du fichier), limites par endpoint (`RequestSizeLimit`).
 
@@ -224,7 +227,7 @@ public static class ValidationEndpoints
 ## A7. Erreurs et codes stables
 
 - Format : `application/problem+json` (RFC 9457) avec `code` stable et `traceId`.
-- `Result.Error` → statut HTTP par catégorie : `Validation` 422, `NotFound` 404, `Forbidden` 403, `Conflict` 409, `Gone` 410, `PreconditionFailed` 412.
+- `Result.Error` → statut HTTP par catégorie : `Validation` 422, `NotFound` 404, `Forbidden` 403, `Conflict` 409, `Gone` 410, `PreconditionFailed` 412, `Unavailable` 503.
 - Un gestionnaire global transforme les exceptions non gérées en `500` sans détail technique (détail dans les logs).
 
 **Catalogue initial des codes** (à compléter à chaque itération ; un test vérifie que tout code émis est listé ici) :
@@ -259,12 +262,31 @@ public static class ValidationEndpoints
 | `user.role-not-assignable` | 403 | Rôle non attribuable par l'acteur |
 | `batch.not-assigned` | 403 | Lot non affecté au prestataire |
 | `batch.closed` | 409 | Lot clos |
+| `user.self-change-forbidden` | 403 | Action interdite sur son propre compte |
+| `organization.not-found` | 404 | Unité introuvable ou non visible |
+| `discipline.not-found` | 404 | Discipline introuvable |
+| `user.not-found` | 404 | Compte introuvable ou non visible |
+| `user.role-assignment-not-found` | 404 | Affectation de rôle introuvable |
+| `affiliation.not-found` | 404 | Affiliation introuvable |
+| `affiliation.request-not-found` | 404 | Demande d'affiliation introuvable |
+| `organization.duplicate` | 409 | Nom ou sigle déjà utilisé par une unité active |
+| `organization.has-active-children` | 409 | Désactivation refusée : sous-unités actives (RG-005) |
+| `organization.email-domain-taken` | 409 | Domaine de courriel déjà déclaré par un autre établissement (RG-007) |
+| `discipline.duplicate-code` | 409 | Code de discipline déjà utilisé |
+| `user.duplicate-email` | 409 | Courriel déjà utilisé par un compte (RG-015) |
+| `user.last-national-admins` | 409 | Il doit rester deux `national-admin` actifs (RG-027) |
+| `user.role-already-assigned` | 409 | Rôle déjà attribué sur cette portée |
+| `affiliation.request-pending` | 409 | Demande déjà en attente pour cet établissement (RG-036) |
+| `affiliation.request-already-decided` | 409 | Demande d'affiliation déjà traitée |
+| `organization.invalid-move` | 422 | Déplacement impossible (établissement, unité elle-même ou descendant) |
+| `identity.unavailable` | 503 | Fournisseur d'identité indisponible |
 | `server.error` | 500 | Erreur interne (sans détail) |
 
 ## A8. Autorisation
 
 - Registre unique `Policies` (constantes `Pol001`… = `"POL-001"`…) ; `FallbackPolicy` = utilisateur authentifié **et** refus si aucun `RequireAuthorization` n'est déclaré (test de couverture).
 - Politique d'endpoint = rôles (`PNMT-CI-Securite.md` §6) ; condition contextuelle dans le handler via `IScopeGuard`, `IAccessDecisionService`.
+- **Une seule exigence par politique** : `RequireUsableRole(rôles…)`, au moins un rôle utilisable parmi ceux admis (`PNMT-CI-Securite.md` §9). Elle choisit elle-même entre `auth.mfa-required` et `access.denied` ; la MFA n'est jamais une exigence séparée, qui bloquerait les rôles non sensibles admis par la même politique.
 - Jamais de contrôle de droits dans le front comme seule protection : `allowedActions` sert à l'affichage, l'API décide.
 
 ```csharp
@@ -273,7 +295,7 @@ public static class AuthorizationSetup
     public static void AddPnmtPolicies(this AuthorizationOptions o)
     {
         o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
-        o.AddPolicy(Policies.Pol014, p => p.RequireActiveRole(Role.Validator).RequireMfa());
+        o.AddPolicy(Policies.Pol014, p => p.RequireUsableRole(Role.Validator));
         o.AddPolicy(Policies.Pol031, p => p.RequireAssertion(_ => true)); // anonyme ; décision dans le handler
         // ... une ligne par POL, tests de couverture dans Pnmt.ContractTests
     }
