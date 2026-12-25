@@ -125,6 +125,12 @@ Les sept points de la revue 1 sont levés. Trois points mineurs, traités par l'
 | REV-01-009 | Sécurité §11 : la limite cite aussi le compte dont le facteur vient d'être retiré |
 | REV-01-010 | CT-01-040 et CT-01-044, Task 10 du plan et en-têtes de version complétés |
 
+### Correction CI : gitleaks (2026-12-25)
+
+- **Constat** : le job `security` échoue sur la PR, règle `generic-api-key`, `RealmTests.cs` ligne 15 (commit `f6860c8`).
+- **Cause** : faux positif. La valeur est l'UUID du client Keycloak `pnmt-api` (REV-01-004), un identifiant sans valeur d'authentification.
+- **Correction** : exclusion limitée à cette valeur exacte dans `.gitleaks.toml`. Renommer la constante n'aurait pas suffi : gitleaks analyse aussi les commits déjà poussés.
+
 ## Etat constate
 
 ## Limites restantes
