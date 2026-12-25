@@ -23,7 +23,23 @@ var builder = WebApplication.CreateSlimBuilder(args);
 var profiles = WorkerProfiles.Parse(builder.Configuration[WorkerProfiles.EnvironmentVariable]);
 
 builder.AddPnmtObservability("pnmt-workers");
-builder.Host.UsePnmtMessaging(builder.Configuration, profiles);
+builder.Host.UsePnmtMessaging(
+    builder.Configuration,
+    [
+        typeof(OrganizationModule).Assembly,
+        typeof(AccessModule).Assembly,
+        typeof(CatalogModule).Assembly,
+        typeof(WorkflowModule).Assembly,
+        typeof(RightsModule).Assembly,
+        typeof(IngestionModule).Assembly,
+        typeof(DigitizationModule).Assembly,
+        typeof(DiscoveryModule).Assembly,
+        typeof(ReportingModule).Assembly,
+        typeof(PreservationModule).Assembly,
+        typeof(NotificationModule).Assembly,
+        typeof(AuditModule).Assembly,
+    ],
+    profiles);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddPnmtCurrentUser();

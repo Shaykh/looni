@@ -38,7 +38,7 @@ public sealed class WolverineIntegrationEventPublisher(IMessageBus bus, ICurrent
             OccurredAt = clock.GetUtcNow(),
             CorrelationId = Activity.Current?.Id ?? Guid.CreateVersion7().ToString(),
             CausationId = (bus as IMessageContext)?.Envelope?.Message is IIntegrationEventEnvelope cause ? cause.EventId : null,
-            ActorUserId = Guid.TryParse(currentUser.Subject, out var actor) ? actor : null,
+            ActorUserId = currentUser.UserId,
             ScopeUnitId = scopeUnitId,
             DataClassification = attribute.Classification,
             Payload = payload,

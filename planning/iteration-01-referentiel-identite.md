@@ -250,30 +250,30 @@ Expected: tous les tests passent en CI.
 - Modify: `BB/Messaging/MessagingSetup.cs`, `BB/Http/GlobalExceptionHandler.cs`, `BB/Security/AuthorizationSetup.cs`, `Pnmt.Api/Program.cs`, `Pnmt.Workers/Program.cs`, `Directory.Packages.props`, `.config/dotnet-tools.json`, `T/Pnmt.ContractTests/ContractCoverage.cs`
 - Create: `BB/Persistence/{ModuleDbContextSetup,MigrationRunner,UniqueViolation}.cs`, `BB/Http/ProblemAuthorizationResultHandler.cs`, `T/Pnmt.IntegrationTests/Fixtures/ApiFixture.cs`
 
-- [ ] **Step 1: Persistance**
+- [x] **Step 1: Persistance**
 
 - `AddModuleDbContext<T>(schema)` : `AddDbContextWithWolverineIntegration` (comme `MessagingHostFixture`), `snake_case`, historique `__ef_migrations` dans le schéma du module.
 - `Pnmt.Api --migrate` : applique les migrations dans l'ordre Organization, Access, Audit, Notification, puis s'arrête. Jamais au démarrage normal. L'extension `citext` est créée par migration, pas seulement par `init.sql`.
 - `UniqueViolation` : traduit une violation d'unicité PostgreSQL en `Result` 409, par nom de contrainte.
 - Paquets : `Microsoft.EntityFrameworkCore.Design` ; outil local `dotnet-ef`.
 
-- [ ] **Step 2: Bus et validation**
+- [x] **Step 2: Bus et validation**
 
 - `Discovery.IncludeAssembly` pour les 12 modules, dans les deux hôtes.
 - Les files RabbitMQ ne sont écoutées que par le profil `background` des workers. Un événement publié par l'API part vers RabbitMQ même si son handler est présent dans le processus.
 - `WolverineFx.FluentValidation` (même version que Wolverine) ; `ValidationException` → 422 `validation.failed` avec `errors` par champ en camelCase.
 
-- [ ] **Step 3: HTTP**
+- [x] **Step 3: HTTP**
 
 - `IAuthorizationMiddlewareResultHandler` : 401 `auth.required`, 403 `access.denied` ou `auth.mfa-required`, en problem+json avec `traceId`.
 - CORS limité aux origines configurées (`Pnmt:Cors:Origins`), `ETag` et `Location` exposés.
 - Test de couverture étendu aux **codes de réponse** : ceux déclarés par l'endpoint = ceux du contrat, 401 et 500 exceptés (Guide A6, non vérifié jusqu'ici).
 
-- [ ] **Step 4: Fixture API**
+- [x] **Step 4: Fixture API**
 
 `ApiFixture` : conteneurs existants, base migrée par `--migrate`, jetons signés par une clé de test (rôles, `acr`, `sub` au choix), remise à zéro des données entre classes.
 
-- [ ] **Step 5: Vérifier**
+- [x] **Step 5: Vérifier**
 
 Run: `[V-BACK]` puis `[V-INT]`
 Expected: tests verts, dont : 401 sans jeton en problem+json ; commande invalide → 422 ; événement publié par l'API traité **une seule fois**, par le worker ; écart volontaire de code de réponse détecté.
@@ -285,15 +285,15 @@ Expected: tests verts, dont : 401 sans jeton en problem+json ; commande invalide
 - Create: `M/Audit/Pnmt.Audit/{Domain/AuditEntry.cs,Application/RecordAuditEntryHandler.cs,Infrastructure/AuditDbContext.cs,Infrastructure/Migrations/}`
 - Test: `T/Pnmt.IntegrationTests/Audit/AuditTrailTests.cs`
 
-- [ ] **Step 1: Middleware**
+- [x] **Step 1: Middleware**
 
 `[Audited("organization.create-institution")]` sur la commande. Le handler renseigne ressource, unité de portée et avant/après par `IAuditContext` ; le middleware ajoute acteur, rôles, IP, agent, corrélation. Succès : message enregistré dans la transaction de la commande. Refus ou échec métier : message envoyé hors transaction avec `outcome = denied` ou `failed`. File locale durable, un seul traitement par `id`.
 
-- [ ] **Step 2: Stockage**
+- [x] **Step 2: Stockage**
 
 `audit.audit_entry` selon Sécurité §10, partitionnée par mois sur `occurred_at` (clé primaire `id`, `occurred_at`), partition par défaut de sécurité. Un déclencheur refuse `UPDATE` et `DELETE`, quel que soit le rôle PostgreSQL. Jamais de mot de passe, jeton ou numéro d'étudiant dans avant/après.
 
-- [ ] **Step 3: Vérifier**
+- [x] **Step 3: Vérifier**
 
 Run: `[V-INT]` filtré sur `~AuditTrailTests`
 Expected: succès → une entrée complète ; refus → une entrée `denied` ; commande annulée → aucune entrée `success` ; `UPDATE` et `DELETE` SQL refusés.
@@ -305,21 +305,21 @@ Expected: succès → une entrée complète ; refus → une entrée `denied` ; c
 - Create: `M/Organization/Pnmt.Organization.Contracts/{IOrganizationModule.cs,IntegrationEvents/OrganizationUnitCreatedV1.cs,IntegrationEvents/OrganizationUnitUpdatedV1.cs}`
 - Test: `T/Pnmt.Organization.UnitTests/` (nouveau projet)
 
-- [ ] **Step 1: Domaine**
+- [x] **Step 1: Domaine**
 
 - `OrganizationUnit` : table des parents autorisés (RG-002), renommage, déplacement, désactivation et réactivation (parent actif exigé), motif obligatoire et historique (RG-004), pas d'enfant actif à la désactivation (RG-005). Un établissement ne se déplace pas ; une unité ne se déplace pas sous elle-même ni sous un descendant (`organization.invalid-move`).
 - `InstitutionSettings` : niveaux d'ordre contigu à partir de 1, au plus un `supervisor_opinion` et en premier, au moins un `validator`, `unitId` appartenant à l'établissement ; téléchargement au moins aussi restrictif que la consultation (`rights.download-less-restrictive`) ; pas d'embargo (H7).
 - `Discipline` : code unique, parent existant, pas de cycle.
 
-- [ ] **Step 2: Persistance**
+- [x] **Step 2: Persistance**
 
 Schéma du DAT §8.1 et `institution_email_domain` (D6). Index uniques partiels (actifs seulement) sur `lower(name)` et `lower(acronym)` des établissements, et sur (`parent_id`, `lower(name)`) des unités. `unit_closure` maintenue dans la transaction de création ou de déplacement, sous verrou consultatif de l'arbre ; un déplacement met à jour `institution_id` des descendants. Vue `organization.v_unit_descendants` (DAT §12).
 
-- [ ] **Step 3: Façade**
+- [x] **Step 3: Façade**
 
 `IOrganizationModule` : unité par identifiant, noms par lot, « A est-il ancêtre de B », établissement par domaine de courriel, établissement actif.
 
-- [ ] **Step 4: Vérifier**
+- [x] **Step 4: Vérifier**
 
 Run: `dotnet test realisation/src/backend/Pnmt.sln --filter "FullyQualifiedName~Pnmt.Organization.UnitTests"`
 Expected: table complète des couples parent/enfant (autorisés et refusés), transitions et paramétrages couverts.
@@ -332,14 +332,14 @@ Expected: table complète des couples parent/enfant (autorisés et refusés), tr
 - Modify: `BB/Security/{AuthorizationSetup,ICurrentUser,ClaimsCurrentUser}.cs`, `BB/Messaging/WolverineIntegrationEventPublisher.cs`
 - Test: `T/Pnmt.Access.UnitTests/` (nouveau projet), `T/Pnmt.IntegrationTests/Security/`
 
-- [ ] **Step 1: Sujet**
+- [x] **Step 1: Sujet**
 
 - Résolution par `sub` avant l'autorisation : profil, affectations actives, affiliations ; cache D4 (`Microsoft.Extensions.Caching.Hybrid` et `.StackExchangeRedis` ; mémoire seule si Valkey n'est pas configuré).
 - **Première connexion** : création du profil avec `reader` et `depositor` (RG-020), idempotente sous accès concurrents. Les comptes de service (sans courriel) n'ont pas de profil. Un courriel non vérifié ne donne aucune affiliation.
 - Compte suspendu, désactivé ou échu (`account_end_date`) : aucun rôle, quel que soit le jeton.
 - `ICurrentUser` expose `UserId` interne, `UsableRoles` (D2) et `Affiliations` ; l'enveloppe d'événement prend `actorUserId = UserId`.
 
-- [ ] **Step 2: Politiques**
+- [x] **Step 2: Politiques**
 
 | Politique | Rôles (Sécurité §6) |
 |---|---|
@@ -350,11 +350,11 @@ Expected: table complète des couples parent/enfant (autorisés et refusés), tr
 
 Les 26 autres gardent `NotImplementedPolicyRequirement`.
 
-- [ ] **Step 3: Portée**
+- [x] **Step 3: Portée**
 
 `IScopeGuard.CheckAsync(unitId, ct)` : `national-admin` toujours ; sinon unité descendante d'une portée d'un rôle utilisable admis par la politique ; échec → `access.out-of-scope`. `IScopeFilter` : prédicat SQL sur `v_unit_descendants`, sans charger les identifiants en mémoire. L'exception de lecture inter-schémas est couverte par un test d'architecture dédié.
 
-- [ ] **Step 4: Vérifier**
+- [x] **Step 4: Vérifier**
 
 Run: `[V-BACK]` puis `[V-INT]` filtré sur `~Security`
 Expected: pour chaque politique, cas autorisé, rôle refusé et rôle sensible sans MFA (`auth.mfa-required`) ; portée sur l'unité, un descendant, un parent et un autre établissement ; rôle du jeton sans affectation en base ignoré ; révocation effective en 60 s au plus, y compris avec Valkey (conteneur) ; dix premières connexions simultanées → un seul profil.

@@ -6,7 +6,7 @@
 
 ## Mode d'emploi
 
-- **Auto** : prouvé par un test d'intégration ; on constate que le job `backend-integration` est vert sur le commit recetté, sans rien rejouer. Les noms cités sont **prévus**, sauf ceux du dossier `Identity/` déjà livrés en Task 4 (`StepUpTests`, `AccountSecurityTests`, `RealmTests`) ; ils sont tenus à jour à chaque groupe de tâches. Chemins relatifs à `Pnmt.IntegrationTests/`.
+- **Auto** : prouvé par un test d'intégration ; on constate que le job `backend-integration` est vert sur le commit recetté, sans rien rejouer. Les noms cités sont **prévus**, sauf ceux déjà livrés : dossier `Identity/` en Task 4 (`StepUpTests`, `AccountSecurityTests`, `RealmTests`), dossiers `Audit/` et `Security/` en Tasks 6 et 8 ; ils sont tenus à jour à chaque groupe de tâches. Chemins relatifs à `Pnmt.IntegrationTests/`.
 - **Manuel** : joué par la MOA ou l'utilisateur, pas à pas.
 - **Couvre** : `US-002.3` désigne le troisième critère d'acceptation de US-002 dans les spécifications.
 - Gravité des anomalies : spécifications chapeau §8.4. Identifiants `ANO-01-xxx`.
@@ -866,7 +866,7 @@ Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe vienn
 #### CT-01-067 — Tracer les écritures et les refus
 
 **Couvre** : transverse · D5 · Sécurité §10  
-**Type** : Auto (`Success_and_denial_are_audited`, `Audit/AuditTrailTests`)  
+**Type** : Auto (`Successful_command_leaves_one_complete_entry`, `Refused_or_failed_command_leaves_one_entry_and_no_success`, `Audit/AuditTrailTests`)  
 **Profil** : administrateur de l'établissement A (P-ADM-A) · **Préconditions** : —
 
 | # | Action | Résultat attendu |
@@ -878,7 +878,7 @@ Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe vienn
 #### CT-01-068 — Interdire la modification du journal
 
 **Couvre** : transverse · D5 · Sécurité §10  
-**Type** : Auto (`Audit_entries_cannot_be_changed`, `Audit/AuditTrailTests`)  
+**Type** : Auto (`Update_delete_and_truncate_are_refused_even_for_a_superuser_in_replica_mode`, `Audit/AuditTrailTests`)  
 **Profil** : propriétaire de la base · **Préconditions** : une entrée
 
 | # | Action | Résultat attendu |

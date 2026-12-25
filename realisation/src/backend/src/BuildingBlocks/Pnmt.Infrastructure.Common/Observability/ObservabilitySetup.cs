@@ -15,6 +15,10 @@ public static class ObservabilitySetup
 {
     private const string OtlpEndpointKey = "OTEL_EXPORTER_OTLP_ENDPOINT";
 
+    // Ligne de Wolverine qui reprend le message entier (ToString), données personnelles comprises. L'exception
+    // qu'elle accompagne est propagée à l'appelant, qui journalise les erreurs imprévues sans la commande.
+    private const string WolverineInvocationFailureTemplate = "Invocation of {Message} failed!";
+
     public static TBuilder AddPnmtObservability<TBuilder>(this TBuilder builder, string serviceName)
         where TBuilder : IHostApplicationBuilder
     {
@@ -30,6 +34,7 @@ public static class ObservabilitySetup
                 .MinimumLevel.Information()
                 .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
                 .ReadFrom.Configuration(builder.Configuration)
+                .Filter.ByExcluding(IsWolverineInvocationFailure)
                 .Enrich.FromLogContext()
                 .WriteTo.Console(new RenderedCompactJsonFormatter());
 
@@ -65,4 +70,7 @@ public static class ObservabilitySetup
 
         return builder;
     }
+
+    private static bool IsWolverineInvocationFailure(LogEvent logEvent) =>
+        string.Equals(logEvent.MessageTemplate.Text, WolverineInvocationFailureTemplate, StringComparison.Ordinal);
 }

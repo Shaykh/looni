@@ -51,12 +51,13 @@ public void Modules_only_reference_other_modules_through_contracts()
 ```csharp
 public static class CatalogModule
 {
+    public const string Name = "catalog";   // schéma PostgreSQL et préfixe producteur
+
     public static IServiceCollection AddCatalogModule(this IServiceCollection services, IConfiguration config)
     {
-        services.AddDbContext<CatalogDbContext>(o => o
-            .UseNpgsql(config.GetConnectionString("Pnmt"), npg => npg.MigrationsHistoryTable("__ef_migrations", "catalog"))
-            .UseSnakeCaseNamingConvention());
-        services.AddScoped<ICatalogModule, CatalogModuleFacade>();
+        // Socle : schéma, snake_case, historique __ef_migrations, Outbox et prise en compte par --migrate.
+        services.AddModuleDbContext<CatalogDbContext>(Name);
+        services.AddSingleton<ICatalogModule, CatalogModuleFacade>();   // ouvre sa propre portée (A4)
         return services;
     }
 
@@ -82,7 +83,7 @@ public static class CatalogModule
 | Codes d'erreur | `<domaine>.<erreur>` en minuscules | `document.incomplete` |
 | Tests | `Methode_condition_resultat` ou phrase en anglais | `Validator_who_is_author_is_refused` |
 
-Messages utilisateurs et libellés : **français**, dans les ressources (jamais en dur dans le domaine).
+Messages utilisateurs et libellés : **français**, dans les ressources du front, qui affiche d'après le **code** d'erreur (`errors.fr.ts`). Le domaine peut porter un libellé français par défaut dans ses erreurs (`detail` du problem+json) ; aucun traitement ne s'appuie sur ce texte.
 
 ## A3. Domaine
 
@@ -134,11 +135,15 @@ public sealed class WorkflowInstance : AggregateRoot
 
 - **CQRS léger** : une commande modifie, une requête lit. Les requêtes peuvent lire via EF en `AsNoTracking()` et projeter directement en DTO.
 - **Un fichier par cas d'usage** : commande, validateur, handler.
-- **Bus** : Wolverine (handlers statiques découverts par convention). Middlewares (équivalent décorateurs) appliqués dans cet ordre : journalisation/trace → validation (FluentValidation) → transaction + Outbox (`[Transactional]` sur les commandes) → audit (attribut `[Audited("workflow.request-correction")]`).
+- **Bus** : Wolverine (handlers statiques découverts par convention). Middlewares (équivalent décorateurs) appliqués dans cet ordre : journalisation/trace → transaction + Outbox (ouverte par Wolverine) → validation (FluentValidation ; rien n'est écrit si elle échoue) → audit (attribut `[Audited("workflow.request-correction")]`, posé sur la **commande**) → handler → enregistrement et commit.
+- **Accès aux données** : le handler dépend d'une abstraction déclarée dans `Application` (ici `IWorkflowInstances`), implémentée dans `Infrastructure` avec le `DbContext` du module et enregistrée **par type** (Wolverine y reconnaît alors le `DbContext` de la transaction). Il n'injecte jamais le `DbContext` lui-même (règle A1).
+- **Façade d'un autre module** (`I<Module>Module`) : singleton qui ouvre sa propre portée à chaque appel ; elle ne lit que les données validées.
 - **Portée** : signature unique `await scope.CheckAsync(unitId, ct)`, qui renvoie un `Result` (`access.out-of-scope`).
-- **Un handler ne modifie un agrégat qu'après son dernier contrôle** : Wolverine enregistre les changements suivis par le `DbContext` même si le handler renvoie un `Result` en échec. Chaque module a un test « échec sans écriture ».
+- **Un `Result` en échec annule la commande** : le socle annule la transaction du `DbContext` (y compris les `SaveChanges` déjà faits) et abandonne les messages publiés ; seule l'entrée d'audit part, hors transaction. `[Transactional]` est refusé au démarrage sur une commande renvoyant un `Result` : la transaction est automatique. Une commande a un seul handler, contrôlé aussi au démarrage. **Limites** : un appel externe (Keycloak, S3) n'est pas annulé, il faut le compenser ; une commande appelée depuis un handler a sa propre transaction et n'est pas annulée avec l'appelante : partager plutôt un service d'`Application`.
+- **Un handler ne modifie un agrégat qu'après son dernier contrôle** : la règle reste la norme, l'annulation est un filet de sécurité. Chaque module a un test « échec sans écriture ».
 
 ```csharp
+[Audited("workflow.request-correction")]
 public sealed record RequestDocumentCorrectionCommand(Guid DocumentId, string Reason, uint ExpectedVersion);
 
 public sealed class RequestDocumentCorrectionValidator : AbstractValidator<RequestDocumentCorrectionCommand>
@@ -149,10 +154,9 @@ public sealed class RequestDocumentCorrectionValidator : AbstractValidator<Reque
 
 public static class RequestDocumentCorrectionHandler
 {
-    [Transactional, Audited("workflow.request-correction")]
     public static async Task<Result<ManagedDocumentDto>> Handle(
         RequestDocumentCorrectionCommand cmd,
-        WorkflowDbContext db,
+        IWorkflowInstances instances,
         ICurrentUser user,
         IScopeGuard scope,
         ICatalogModule catalog,
@@ -160,13 +164,13 @@ public static class RequestDocumentCorrectionHandler
         TimeProvider clock,
         CancellationToken ct)
     {
-        var instance = await db.Instances.SingleOrDefaultAsync(i => i.DocumentId == cmd.DocumentId && i.ClosedAt == null, ct);
+        var instance = await instances.FindOpenByDocumentAsync(cmd.DocumentId, ct);
         if (instance is null) return Errors.Document.NotFound(cmd.DocumentId);
 
         var doc = await catalog.GetDocumentAccessViewAsync(cmd.DocumentId, ct);
         var inScope = await scope.CheckAsync(doc.OwnerUnitId, ct);     // POL-014 : portée
         if (inScope.IsFailure) return inScope.Error;
-        db.CheckConcurrency(instance, cmd.ExpectedVersion);            // ETag → 412
+        instances.CheckConcurrency(instance, cmd.ExpectedVersion);            // ETag → 412
 
         var result = instance.RequestCorrection(user.Id, cmd.Reason, doc.Participants, clock.GetUtcNow());
         if (result.IsFailure) return result.Error;
@@ -219,7 +223,7 @@ public static class ValidationEndpoints
             .RequireAuthorization(Policies.Pol014)
             .Produces<ManagedDocumentDto>()
             .ProducesProblem(403).ProducesProblem(404).ProducesProblem(409).ProducesProblem(412)
-            .ProducesValidationProblem();
+            .ProducesValidationProblem(422);   // 400 par défaut
     }
 }
 ```
@@ -305,7 +309,7 @@ public static class AuthorizationSetup
 ## A9. Événements et Outbox
 
 - Tout événement publié figure au catalogue (`docs/events/catalogue-evenements.md`) ; le type .NET porte un attribut `[IntegrationEvent("workflow.document-published.v1", Classification.Internal)]`.
-- Publication **uniquement** via `IIntegrationEventPublisher` dans une commande `[Transactional]` (Outbox Wolverine + EF Core) — jamais d'envoi direct à RabbitMQ.
+- Publication **uniquement** via `IIntegrationEventPublisher` dans un handler de commande (transaction automatique, A4 ; Outbox Wolverine + EF Core) — jamais d'envoi direct à RabbitMQ.
 - Consommateurs idempotents (Inbox Wolverine) et tolérants à l'ordre (comparer `versionNumber`).
 - Les payloads ne contiennent ni nom, ni courriel, ni motif : des identifiants (classification `internal`).
 - Test de contrat : sérialisation de chaque événement comparée à un exemple validé (`Verify`) et champs attendus du catalogue.

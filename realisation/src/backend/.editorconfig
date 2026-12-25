@@ -34,3 +34,8 @@ dotnet_diagnostic.MA0004.severity = none
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.MA0004.severity = none
+
+# Migrations EF Core : code généré par dotnet ef, non soumis aux règles d'analyse.
+[**/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

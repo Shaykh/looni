@@ -24,7 +24,7 @@ internal static class ArchitectureFixture
     public static Architecture Architecture { get; } =
         new ArchLoader().LoadAssemblies([.. Assemblies.Values]).Build();
 
-    private static string BackendRoot { get; } = FindBackendRoot();
+    public static string BackendRoot { get; } = FindBackendRoot();
 
     public static Assembly Module(string module) => Assemblies[$"Pnmt.{module}"];
 

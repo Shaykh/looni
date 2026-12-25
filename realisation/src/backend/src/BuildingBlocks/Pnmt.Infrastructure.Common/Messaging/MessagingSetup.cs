@@ -8,6 +8,7 @@ using Microsoft.Extensions.Hosting;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
 using Wolverine.ErrorHandling;
+using Wolverine.FluentValidation;
 using Wolverine.Postgresql;
 using Wolverine.RabbitMQ;
 
@@ -22,10 +23,21 @@ public static class MessagingSetup
     /// <summary>Schéma commun des tables Outbox/Inbox (décision D1 de l'itération 00).</summary>
     public const string StorageSchema = "wolverine";
 
-    public static IHostBuilder UsePnmtMessaging(this IHostBuilder host, IConfiguration configuration, params string[] activeProfiles)
+    /// <summary>Seul profil de worker qui écoute des files RabbitMQ.</summary>
+    public const string ConsumerProfile = "background";
+
+    /// <summary>Bus commun aux deux hôtes (DAT §6).</summary>
+    /// <param name="moduleAssemblies">Assemblies des modules, où sont découverts handlers et validateurs.</param>
+    /// <param name="activeProfiles">Profils du worker ; aucun pour l'API. Seul <see cref="ConsumerProfile"/> consomme.</param>
+    public static IHostBuilder UsePnmtMessaging(
+        this IHostBuilder host,
+        IConfiguration configuration,
+        IReadOnlyCollection<Assembly> moduleAssemblies,
+        params string[] activeProfiles)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(moduleAssemblies);
         ArgumentNullException.ThrowIfNull(activeProfiles);
 
         var connectionString = configuration.GetConnectionString(DatabaseConnectionName);
@@ -53,14 +65,27 @@ public static class MessagingSetup
         {
             // Les handlers sont découverts dans l'hôte, pas dans l'assembly qui porte cette configuration.
             options.ApplicationAssembly = Assembly.Load(new AssemblyName(applicationName));
-            options.ServiceName = activeProfiles.Length == 0
-                ? applicationName
-                : $"{applicationName}:{string.Join('+', activeProfiles)}";
+            // Wolverine en fait une URI (wolverine://<nom>) : ni ":" ni "+", sous peine d'échec au démarrage.
+            options.ServiceName = string.Join('-', [applicationName, .. activeProfiles]);
+
+            foreach (var assembly in moduleAssemblies)
+            {
+                options.Discovery.IncludeAssembly(assembly);
+            }
+
+            // Les files restent déclarées par tous les hôtes (un événement publié n'est jamais perdu faute de file),
+            // mais seul le profil background les écoute. Les files locales ne sont pas concernées.
+            options.DisableAllExternalListeners = !activeProfiles.Contains(ConsumerProfile, StringComparer.Ordinal);
 
             options.UseSystemTextJsonForSerialization(json => json.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
             UsePostgresqlOutbox(options, connectionString);
             UseRabbitMqTopology(options, rabbit);
             UseRetryPolicy(options);
+            options.Policies.Add(new ResultRollbackPolicy());
+
+            // Après l'ajout des assemblies : les validateurs sont enregistrés par balayage de celles-ci.
+            options.Services.AddSingleton(typeof(IFailureAction<>), typeof(RedactedFailureAction<>));
+            options.UseFluentValidation();
         });
     }
 
@@ -70,6 +95,9 @@ public static class MessagingSetup
         options.UseEntityFrameworkCoreTransactions();
         options.Policies.AutoApplyTransactions();
         options.Policies.UseDurableOutboxOnAllSendingEndpoints();
+        // Inbox : un message reçu en double n'est traité qu'une fois ; un message local survit à un arrêt.
+        options.Policies.UseDurableInboxOnAllListeners();
+        options.Policies.UseDurableLocalQueues();
         options.Services.AddResourceSetupOnStartup();
     }
 
