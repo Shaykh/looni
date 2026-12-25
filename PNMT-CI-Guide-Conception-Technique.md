@@ -1,6 +1,6 @@
 # PNMT-CI — Guide de conception technique
 
-> Version 0.1 · 2026-12-24 · Statut : **à valider (Gate 2)**
+> Version 0.2 · 2026-12-25 · Statut : **à valider (Gate 2)**, corrigé en itération 01 (A4, A6, A7, A8)
 > Conventions de code applicables à `realisation/`. En cas de doute : le contrat (`docs/`) prime, puis ce guide, puis les conventions déjà présentes dans le code.
 
 ## Table des matières
@@ -51,12 +51,13 @@ public void Modules_only_reference_other_modules_through_contracts()
 ```csharp
 public static class CatalogModule
 {
+    public const string Name = "catalog";   // schéma PostgreSQL et préfixe producteur
+
     public static IServiceCollection AddCatalogModule(this IServiceCollection services, IConfiguration config)
     {
-        services.AddDbContext<CatalogDbContext>(o => o
-            .UseNpgsql(config.GetConnectionString("Pnmt"), npg => npg.MigrationsHistoryTable("__ef_migrations", "catalog"))
-            .UseSnakeCaseNamingConvention());
-        services.AddScoped<ICatalogModule, CatalogModuleFacade>();
+        // Socle : schéma, snake_case, historique __ef_migrations, Outbox et prise en compte par --migrate.
+        services.AddModuleDbContext<CatalogDbContext>(Name);
+        services.AddSingleton<ICatalogModule, CatalogModuleFacade>();   // ouvre sa propre portée (A4)
         return services;
     }
 
@@ -82,7 +83,7 @@ public static class CatalogModule
 | Codes d'erreur | `<domaine>.<erreur>` en minuscules | `document.incomplete` |
 | Tests | `Methode_condition_resultat` ou phrase en anglais | `Validator_who_is_author_is_refused` |
 
-Messages utilisateurs et libellés : **français**, dans les ressources (jamais en dur dans le domaine).
+Messages utilisateurs et libellés : **français**, dans les ressources du front, qui affiche d'après le **code** d'erreur (`errors.fr.ts`). Le domaine peut porter un libellé français par défaut dans ses erreurs (`detail` du problem+json) ; aucun traitement ne s'appuie sur ce texte.
 
 ## A3. Domaine
 
@@ -134,9 +135,15 @@ public sealed class WorkflowInstance : AggregateRoot
 
 - **CQRS léger** : une commande modifie, une requête lit. Les requêtes peuvent lire via EF en `AsNoTracking()` et projeter directement en DTO.
 - **Un fichier par cas d'usage** : commande, validateur, handler.
-- **Bus** : Wolverine (handlers statiques découverts par convention). Middlewares (équivalent décorateurs) appliqués dans cet ordre : journalisation/trace → validation (FluentValidation) → transaction + Outbox (`[Transactional]` sur les commandes) → audit (attribut `[Audited("workflow.request-correction")]`).
+- **Bus** : Wolverine (handlers statiques découverts par convention). Middlewares (équivalent décorateurs) appliqués dans cet ordre : journalisation/trace → transaction + Outbox (ouverte par Wolverine) → validation (FluentValidation ; rien n'est écrit si elle échoue) → audit (attribut `[Audited("workflow.request-correction")]`, posé sur la **commande**) → handler → enregistrement et commit.
+- **Accès aux données** : le handler dépend d'une abstraction déclarée dans `Application` (ici `IWorkflowInstances`), implémentée dans `Infrastructure` avec le `DbContext` du module et enregistrée **par type** (Wolverine y reconnaît alors le `DbContext` de la transaction). Il n'injecte jamais le `DbContext` lui-même (règle A1).
+- **Façade d'un autre module** (`I<Module>Module`) : singleton qui ouvre sa propre portée à chaque appel ; elle ne lit que les données validées.
+- **Portée** : signature unique `await scope.CheckAsync(unitId, ct)`, qui renvoie un `Result` (`access.out-of-scope`).
+- **Un `Result` en échec annule la commande** : le socle annule la transaction du `DbContext` (y compris les `SaveChanges` déjà faits) et abandonne les messages publiés ; seule l'entrée d'audit part, hors transaction. `[Transactional]` est refusé au démarrage sur une commande renvoyant un `Result` : la transaction est automatique. Une commande a un seul handler, contrôlé aussi au démarrage. **Limites** : un appel externe (Keycloak, S3) n'est pas annulé, il faut le compenser ; une commande appelée depuis un handler a sa propre transaction et n'est pas annulée avec l'appelante : partager plutôt un service d'`Application`.
+- **Un handler ne modifie un agrégat qu'après son dernier contrôle** : la règle reste la norme, l'annulation est un filet de sécurité. Chaque module a un test « échec sans écriture ».
 
 ```csharp
+[Audited("workflow.request-correction")]
 public sealed record RequestDocumentCorrectionCommand(Guid DocumentId, string Reason, uint ExpectedVersion);
 
 public sealed class RequestDocumentCorrectionValidator : AbstractValidator<RequestDocumentCorrectionCommand>
@@ -147,10 +154,9 @@ public sealed class RequestDocumentCorrectionValidator : AbstractValidator<Reque
 
 public static class RequestDocumentCorrectionHandler
 {
-    [Transactional, Audited("workflow.request-correction")]
     public static async Task<Result<ManagedDocumentDto>> Handle(
         RequestDocumentCorrectionCommand cmd,
-        WorkflowDbContext db,
+        IWorkflowInstances instances,
         ICurrentUser user,
         IScopeGuard scope,
         ICatalogModule catalog,
@@ -158,12 +164,13 @@ public static class RequestDocumentCorrectionHandler
         TimeProvider clock,
         CancellationToken ct)
     {
-        var instance = await db.Instances.SingleOrDefaultAsync(i => i.DocumentId == cmd.DocumentId && i.ClosedAt == null, ct);
+        var instance = await instances.FindOpenByDocumentAsync(cmd.DocumentId, ct);
         if (instance is null) return Errors.Document.NotFound(cmd.DocumentId);
 
         var doc = await catalog.GetDocumentAccessViewAsync(cmd.DocumentId, ct);
-        scope.EnsureCanManage(doc.OwnerUnitId, Role.Validator);       // POL-014 : portée
-        db.CheckConcurrency(instance, cmd.ExpectedVersion);            // ETag → 412
+        var inScope = await scope.CheckAsync(doc.OwnerUnitId, ct);     // POL-014 : portée
+        if (inScope.IsFailure) return inScope.Error;
+        instances.CheckConcurrency(instance, cmd.ExpectedVersion);            // ETag → 412
 
         var result = instance.RequestCorrection(user.Id, cmd.Reason, doc.Participants, clock.GetUtcNow());
         if (result.IsFailure) return result.Error;
@@ -189,7 +196,7 @@ public static class RequestDocumentCorrectionHandler
 - **Minimal APIs**, groupées par ressource ; chaque endpoint porte **exactement** l'`operationId` du contrat (`.WithName("submitDocument")`) et sa politique.
 - Routes, paramètres, codes de statut et schémas = contrat `openapi.yaml`. Un test compare le document OpenAPI généré au contrat (chemins, méthodes, `operationId`, codes de réponse).
 - Pagination : `page`, `pageSize` (≤ 100), réponse `{ page, pageSize, totalItems, items }` ; partenaires : curseur opaque.
-- Concurrence : `ETag` en réponse des lectures unitaires, `If-Match` sur `PATCH`/`PUT`/transitions ; absent → `428`, périmé → `412`.
+- Concurrence : `ETag` en réponse des lectures unitaires, `If-Match` sur `PATCH`/`PUT`/transitions ; absent → `428`, périmé → `412`. Exceptions : `updateDiscipline` et `updateAffiliation`, ressources sans lecture unitaire, donc sans `ETag`.
 - Dates en ISO 8601 UTC ; montants et identifiants jamais en `float`.
 - Upload : `multipart/form-data` en flux (pas de mise en mémoire du fichier), limites par endpoint (`RequestSizeLimit`).
 
@@ -216,7 +223,7 @@ public static class ValidationEndpoints
             .RequireAuthorization(Policies.Pol014)
             .Produces<ManagedDocumentDto>()
             .ProducesProblem(403).ProducesProblem(404).ProducesProblem(409).ProducesProblem(412)
-            .ProducesValidationProblem();
+            .ProducesValidationProblem(422);   // 400 par défaut
     }
 }
 ```
@@ -224,7 +231,7 @@ public static class ValidationEndpoints
 ## A7. Erreurs et codes stables
 
 - Format : `application/problem+json` (RFC 9457) avec `code` stable et `traceId`.
-- `Result.Error` → statut HTTP par catégorie : `Validation` 422, `NotFound` 404, `Forbidden` 403, `Conflict` 409, `Gone` 410, `PreconditionFailed` 412.
+- `Result.Error` → statut HTTP par catégorie : `Validation` 422, `NotFound` 404, `Forbidden` 403, `Conflict` 409, `Gone` 410, `PreconditionFailed` 412, `Unavailable` 503.
 - Un gestionnaire global transforme les exceptions non gérées en `500` sans détail technique (détail dans les logs).
 
 **Catalogue initial des codes** (à compléter à chaque itération ; un test vérifie que tout code émis est listé ici) :
@@ -259,12 +266,31 @@ public static class ValidationEndpoints
 | `user.role-not-assignable` | 403 | Rôle non attribuable par l'acteur |
 | `batch.not-assigned` | 403 | Lot non affecté au prestataire |
 | `batch.closed` | 409 | Lot clos |
+| `user.self-change-forbidden` | 403 | Action interdite sur son propre compte |
+| `organization.not-found` | 404 | Unité introuvable ou non visible |
+| `discipline.not-found` | 404 | Discipline introuvable |
+| `user.not-found` | 404 | Compte introuvable ou non visible |
+| `user.role-assignment-not-found` | 404 | Affectation de rôle introuvable |
+| `affiliation.not-found` | 404 | Affiliation introuvable |
+| `affiliation.request-not-found` | 404 | Demande d'affiliation introuvable |
+| `organization.duplicate` | 409 | Nom ou sigle déjà utilisé par une unité active |
+| `organization.has-active-children` | 409 | Désactivation refusée : sous-unités actives (RG-005) |
+| `organization.email-domain-taken` | 409 | Domaine de courriel déjà déclaré par un autre établissement (RG-007) |
+| `discipline.duplicate-code` | 409 | Code de discipline déjà utilisé |
+| `user.duplicate-email` | 409 | Courriel déjà utilisé par un compte (RG-015) |
+| `user.last-national-admins` | 409 | Il doit rester deux `national-admin` actifs (RG-027) |
+| `user.role-already-assigned` | 409 | Rôle déjà attribué sur cette portée |
+| `affiliation.request-pending` | 409 | Demande déjà en attente pour cet établissement (RG-036) |
+| `affiliation.request-already-decided` | 409 | Demande d'affiliation déjà traitée |
+| `organization.invalid-move` | 422 | Déplacement impossible (établissement, unité elle-même ou descendant) |
+| `identity.unavailable` | 503 | Fournisseur d'identité indisponible |
 | `server.error` | 500 | Erreur interne (sans détail) |
 
 ## A8. Autorisation
 
 - Registre unique `Policies` (constantes `Pol001`… = `"POL-001"`…) ; `FallbackPolicy` = utilisateur authentifié **et** refus si aucun `RequireAuthorization` n'est déclaré (test de couverture).
 - Politique d'endpoint = rôles (`PNMT-CI-Securite.md` §6) ; condition contextuelle dans le handler via `IScopeGuard`, `IAccessDecisionService`.
+- **Une seule exigence par politique** : `RequireUsableRole(rôles…)`, au moins un rôle utilisable parmi ceux admis (`PNMT-CI-Securite.md` §9). Elle choisit elle-même entre `auth.mfa-required` et `access.denied` ; la MFA n'est jamais une exigence séparée, qui bloquerait les rôles non sensibles admis par la même politique.
 - Jamais de contrôle de droits dans le front comme seule protection : `allowedActions` sert à l'affichage, l'API décide.
 
 ```csharp
@@ -273,7 +299,7 @@ public static class AuthorizationSetup
     public static void AddPnmtPolicies(this AuthorizationOptions o)
     {
         o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
-        o.AddPolicy(Policies.Pol014, p => p.RequireActiveRole(Role.Validator).RequireMfa());
+        o.AddPolicy(Policies.Pol014, p => p.RequireUsableRole(Role.Validator));
         o.AddPolicy(Policies.Pol031, p => p.RequireAssertion(_ => true)); // anonyme ; décision dans le handler
         // ... une ligne par POL, tests de couverture dans Pnmt.ContractTests
     }
@@ -283,7 +309,7 @@ public static class AuthorizationSetup
 ## A9. Événements et Outbox
 
 - Tout événement publié figure au catalogue (`docs/events/catalogue-evenements.md`) ; le type .NET porte un attribut `[IntegrationEvent("workflow.document-published.v1", Classification.Internal)]`.
-- Publication **uniquement** via `IIntegrationEventPublisher` dans une commande `[Transactional]` (Outbox Wolverine + EF Core) — jamais d'envoi direct à RabbitMQ.
+- Publication **uniquement** via `IIntegrationEventPublisher` dans un handler de commande (transaction automatique, A4 ; Outbox Wolverine + EF Core) — jamais d'envoi direct à RabbitMQ.
 - Consommateurs idempotents (Inbox Wolverine) et tolérants à l'ordre (comparer `versionNumber`).
 - Les payloads ne contiennent ni nom, ni courriel, ni motif : des identifiants (classification `internal`).
 - Test de contrat : sérialisation de chaque événement comparée à un exemple validé (`Verify`) et champs attendus du catalogue.

@@ -3,8 +3,13 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../../BuildingBlocks/Pnmt.SharedKernel/Pnmt.SharedKernel.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Pnmt.Infrastructure.Common/Pnmt.Infrastructure.Common.csproj" />
     <ProjectReference Include="../Pnmt.Access.Contracts/Pnmt.Access.Contracts.csproj" />
+    <ProjectReference Include="../../Organization/Pnmt.Organization.Contracts/Pnmt.Organization.Contracts.csproj" />
   </ItemGroup>
 </Project>

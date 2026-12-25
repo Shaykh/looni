@@ -22,6 +22,8 @@ wsl -d Ubuntu -- docker compose ps
 
 `init.sql` n'est exécuté que sur un volume PostgreSQL vide ; le realm Keycloak n'est importé que s'il n'existe pas encore.
 
+Le realm de l'itération 01 demande `PNMT_KC_ADMIN_CLIENT_SECRET` dans `.env` (voir `.env.example`). Un Keycloak déjà initialisé garde l'ancien realm : supprimer le realm `pnmt` (ou la base `keycloak`) avant de redémarrer, voir `docs/keycloak/README.md`.
+
 ## Services
 
 Tous les ports sont liés à `127.0.0.1`. Identifiants dans `.env`.

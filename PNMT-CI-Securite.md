@@ -1,6 +1,6 @@
 # PNMT-CI — Sécurité, rôles et politiques d'accès
 
-> Version 0.1 · 2026-12-24 · Statut : **à valider (Gate 2)**
+> Version 0.2 · 2026-12-25 · Statut : **à valider (Gate 2)**, corrigé en itération 01 (portée nulle, garde de portée, audit, perte du second facteur §11)
 > Dépend de : `PNMT-CI-Architecture.md` §12-13. Référencé par : `docs/api-reference/openapi.yaml` (`x-policy`, `x-abac`), `PNMT-CI-Specifications-Fonctionnelles.md`.
 
 ## Table des matières
@@ -68,10 +68,10 @@ Profils du cahier des besoins → rôles :
 ### 3.1 Portée d'une affectation
 
 `role_assignment(user_id, role, scope_unit_id NULL)` :
-- `scope_unit_id = NULL` uniquement pour `national-admin` et `reader` ;
+- `scope_unit_id = NULL` uniquement pour `national-admin`, `reader`, et pour `depositor` et `supervisor` lorsqu'ils ne sont pas attribués par un `institution-admin` (ex. inscription) ;
 - sinon la portée couvre l'unité et **tous ses descendants** (arbre `organization_unit`) ;
 - `digitization-provider` : portée = établissement commanditaire, restreinte en plus aux lots affectés (`batch_assignment`) ;
-- `supervisor` : pas de portée d'unité ; le droit découle du lien `document_contributor(role = supervisor | co_supervisor)` avec son profil.
+- `supervisor` et `depositor` : portée **obligatoire** si l'affectation est faite par un `institution-admin`. Elle détermine qui peut voir et révoquer l'affectation ; elle ne restreint pas le droit lui-même, qui découle pour `supervisor` du lien `document_contributor(role = supervisor | co_supervisor)` avec son profil, et pour `depositor` de l'affiliation (POL-010).
 
 ### 3.2 Affiliation
 
@@ -170,7 +170,7 @@ Colonnes : **Ressource · Action · Rôles (politique d'endpoint) · Condition c
 | POL-004 | Comptes et affectations de rôle | Lire, créer, modifier, révoquer | `national-admin`, `institution-admin` | `institution-admin` : portée cible ⊂ sa portée, rôle attribuable (§2) ; jamais sur son propre compte |
 | POL-005 | Journal d'audit | Lire, exporter | `national-admin`, `institution-admin` | `institution-admin` : entrées de sa portée |
 | POL-006 | Paramètres généraux, référentiel des disciplines et types | Modifier | `national-admin` | — |
-| POL-007 | Affiliation | Valider, révoquer | `national-admin`, `institution-admin` | Établissement dans la portée |
+| POL-007 | Affiliation | Valider (`decideAffiliationRequest`), modifier ou révoquer (`updateAffiliation`) | `national-admin`, `institution-admin` | Établissement dans la portée |
 | POL-008 | Paramétrage d'établissement (niveaux de validation, défauts de diffusion, domaines de courriel) | Modifier | `national-admin`, `institution-admin` | Portée |
 
 ### Documents et circuit de validation
@@ -247,15 +247,16 @@ Jeton d'accès émis par Keycloak (realm `pnmt`) :
 | `email`, `email_verified` | Courriel | Affiliation par domaine |
 | `scope` | Scopes OAuth (`partners.read`…) | Surface partenaires |
 
-Les **portées** et **affiliations** ne sont **pas** dans le jeton (elles changent souvent et peuvent être nombreuses) : elles sont chargées par l'API depuis PostgreSQL (`Access`) et mises en cache 60 s par utilisateur. Un rôle présent dans le jeton mais sans affectation active en base est ignoré (la base fait foi pour la portée ; Keycloak fait foi pour l'authentification).
+Les **portées** et **affiliations** ne sont **pas** dans le jeton (elles changent souvent et peuvent être nombreuses) : elles sont chargées par l'API depuis PostgreSQL (`Access`) et mises en cache 60 s au plus par utilisateur (10 s en mémoire locale, 50 s dans Valkey ; DAT §12). Un rôle présent dans le jeton mais sans affectation active en base est ignoré (la base fait foi pour la portée ; Keycloak fait foi pour l'authentification).
 
 Durées : jeton d'accès 5 min, refresh 30 min glissant (8 h max) pour le back-office ; sessions portail 30 jours avec « rester connecté ».
 
 ## 9. Implémentation
 
+- **Rôle utilisable** : affectation active en base **et** (rôle non sensible **ou** `acr = mfa`). Si la MFA est le seul obstacle, refus `auth.mfa-required` ; sinon `access.denied`. Sans second facteur, un compte garde ses rôles non sensibles.
 - **Politiques d'endpoint** : `AuthorizationPolicy` ASP.NET Core nommées `POL-xxx`, déclarées dans un registre unique `Policies.cs` ; chaque endpoint porte `.RequireAuthorization("POL-0xx")` ou `.AllowAnonymous()` + politique publique explicite. Un test vérifie que chaque `operationId` du contrat a sa politique et que le `x-policy` du contrat correspond.
-- **Contrôles contextuels** : `IScopeGuard.EnsureInScope(unitId)`, `IAccessDecisionService.Decide(...)`, appelés dans les handlers après chargement de l'agrégat ; échec → exception métier traduite en `403`/`404` problem+json.
-- **Filtrage des listes** : les requêtes de gestion appliquent un prédicat de portée (`WHERE owner_unit_id IN (descendants des portées)`) construit par `IScopeFilter` ; la table de fermeture `organization_unit_closure` rend ce prédicat indexable.
+- **Contrôles contextuels** : `IScopeGuard.CheckAsync(unitId, ct)`, `IAccessDecisionService.Decide(...)`, appelés dans les handlers après chargement de l'agrégat et **avant** toute modification ; échec → `Result` en erreur (pas d'exception), traduit en `403`/`404` problem+json.
+- **Filtrage des listes** : les requêtes de gestion appliquent un prédicat de portée (`WHERE owner_unit_id IN (descendants des portées)`) construit par `IScopeFilter` ; la table de fermeture `organization.unit_closure` rend ce prédicat indexable.
 - **Recherche** : filtre OpenSearch construit par `AccessFilterBuilder` à partir du même modèle que §4.
 
 ## 10. Audit
@@ -272,6 +273,10 @@ Durées : jeton d'accès 5 min, refresh 30 min glissant (8 h max) pour le back-o
 | Administration | Paramètres, import en masse, création d'établissement |
 | Préservation | Échec d'intégrité, restauration |
 
+**Alimentation** : attribut `[Audited]` sur la commande ; le middleware enregistre un message local durable dans la transaction de la commande (refus et échecs : hors transaction, `outcome = denied` ou `failed`), traité par le module Audit. Le message reste dans PostgreSQL et ne transite pas par RabbitMQ (données personnelles) ; Audit ne consomme pas les événements d'intégration. `UPDATE` et `DELETE` sont refusés par un déclencheur, quel que soit le rôle PostgreSQL.
+
+**Authentification** : les événements de connexion sont conservés 1 an par Keycloak ; leur import dans le journal est prévu à l'itération 06, avec l'écran de consultation.
+
 Champs : `id`, `occurred_at`, `actor_user_id`, `actor_roles`, `action`, `resource_type`, `resource_id`, `scope_unit_id`, `ip`, `user_agent`, `correlation_id`, `before` / `after` (JSONB, sans contenu de fichier), `outcome`.
 Conservation : 1 an en ligne, puis archivage 5 ans (à valider avec la MOA et l'ARTCI).
 
@@ -279,6 +284,7 @@ Conservation : 1 an en ligne, puis archivage 5 ans (à valider avec la MOA et l'
 
 - **Création** : inscription en libre-service (`reader` + `depositor`, USR-007) avec vérification du courriel ; comptes de gestion créés par un administrateur.
 - **Revue périodique** : chaque semestre, l'`institution-admin` confirme les affectations de sa portée ; les affectations non confirmées sont suspendues.
+- **Perte du second facteur** : la réinitialisation du mot de passe ne permet pas d'en enregistrer un nouveau (RG-021), sinon l'accès à la boîte aux lettres suffirait à contourner la MFA. Un administrateur technique retire le facteur dans la console Keycloak après vérification de l'identité du titulaire (action tracée par les événements d'administration) ; un nouvel enrôlement est imposé à la connexion suivante. Limite : tant qu'un compte n'a pas de facteur enrôlé (jamais enrôlé, ou facteur retiré par un administrateur), l'accès à sa boîte aux lettres suffit à en enrôler un ; le retrait se fait donc au moment où le titulaire peut se reconnecter.
 - **Départ** : révocation des rôles et fin d'affiliation ; les documents déposés restent attachés à l'auteur.
 - **Prestataires** : comptes limités à la durée du marché ; désactivation automatique à la date de fin.
 - **Comptes inactifs** : comptes de gestion sans connexion depuis 90 jours suspendus.

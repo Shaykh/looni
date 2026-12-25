@@ -22,6 +22,7 @@ public static class ProblemDetailsMapping
         ErrorCategory.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
         ErrorCategory.PayloadTooLarge => StatusCodes.Status413PayloadTooLarge,
         ErrorCategory.UnsupportedMediaType => StatusCodes.Status415UnsupportedMediaType,
+        ErrorCategory.Unavailable => StatusCodes.Status503ServiceUnavailable,
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, "Unknown error category."),
     };
 

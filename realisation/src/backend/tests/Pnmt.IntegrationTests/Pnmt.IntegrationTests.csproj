@@ -12,12 +12,15 @@
     <PackageReference Include="Testcontainers" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Testcontainers.RabbitMq" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Pnmt.Api/Pnmt.Api.csproj" />
+    <!-- Alias : Pnmt.Api et Pnmt.Workers exposent chacun un type Program. -->
+    <ProjectReference Include="../../src/Pnmt.Workers/Pnmt.Workers.csproj" Aliases="workers" />
     <ProjectReference Include="../../src/BuildingBlocks/Pnmt.Infrastructure.Common/Pnmt.Infrastructure.Common.csproj" />
   </ItemGroup>
   <ItemGroup>

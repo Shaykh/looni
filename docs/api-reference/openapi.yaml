@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PNMT-CI API
-  version: 0.2.0
+  version: 0.3.0
   summary: Plateforme Nationale des Memoires et Theses de Cote d'Ivoire
   license:
     name: A definir par le commanditaire
@@ -12,7 +12,7 @@ info:
     - `x-abac` : condition contextuelle verifiee par le handler.
     - `x-requirements` : exigences du cahier des besoins couvertes.
     Les erreurs suivent RFC 9457 (application/problem+json) avec un `code` stable.
-    Statut : v0.2 - aligne sur PNMT-CI-Specifications-Fonctionnelles v0.1.
+    Statut : v0.3 - aligne sur PNMT-CI-Specifications-Fonctionnelles v0.1, corrections de l'iteration 01.
 servers:
   - url: https://pnmt.example.ci
     description: Production (domaine a definir)
@@ -324,6 +324,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/MyProfile'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     patch:
       tags: [Public - Profil]
       operationId: updateMyProfile
@@ -342,6 +343,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/MyProfile'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/public/v1/me/affiliation-requests:
@@ -370,7 +372,9 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AffiliationRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/public/v1/me/notifications:
     get:
@@ -469,6 +473,8 @@ paths:
       responses:
         '200':
           description: Unite
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OrganizationUnit'}
@@ -489,13 +495,17 @@ paths:
       responses:
         '200':
           description: Unite
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OrganizationUnit'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 
   /api/backoffice/v1/organizations/{unitId}/children:
     post:
@@ -519,6 +529,7 @@ paths:
               schema: {$ref: '#/components/schemas/OrganizationUnit'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/backoffice/v1/organizations/{unitId}/history:
@@ -538,6 +549,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/HistoryEntry'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
 
   /api/backoffice/v1/organizations/{unitId}/settings:
@@ -552,6 +564,8 @@ paths:
       responses:
         '200':
           description: Parametrage
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InstitutionSettings'}
@@ -573,12 +587,17 @@ paths:
       responses:
         '200':
           description: Parametrage
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InstitutionSettings'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 
   /api/backoffice/v1/disciplines:
     post:
@@ -607,6 +626,7 @@ paths:
       tags: [Referentiel]
       operationId: updateDiscipline
       summary: Modifier ou desactiver une discipline
+      description: "Pas d'If-Match : referentiel national sans lecture unitaire (Guide A6, exception)"
       x-policy: POL-006
       parameters:
         - {name: disciplineId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -623,6 +643,8 @@ paths:
               schema: {$ref: '#/components/schemas/Discipline'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   # ---------------------------------------------------------------------------
   # Back-office : utilisateurs et habilitations
@@ -675,6 +697,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
 
   /api/backoffice/v1/users/{userId}:
     get:
@@ -687,6 +710,8 @@ paths:
       responses:
         '200':
           description: Compte
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/User'}
@@ -699,7 +724,7 @@ paths:
       x-policy: POL-004
       x-abac: "Compte dans la portee, jamais son propre compte"
       x-requirements: [USR-001]
-      parameters: [{$ref: '#/components/parameters/UserId'}]
+      parameters: [{$ref: '#/components/parameters/UserId'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody:
         required: true
         content:
@@ -714,11 +739,17 @@ paths:
       responses:
         '200':
           description: Compte
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/User'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 
   /api/backoffice/v1/users/{userId}/role-assignments:
     post:
@@ -726,7 +757,7 @@ paths:
       operationId: assignRole
       summary: Attribuer un role avec une portee
       x-policy: POL-004
-      x-abac: "Portee cible incluse dans la portee de l'acteur ; role attribuable par l'acteur (Securite 2)"
+      x-abac: "Portee cible incluse dans la portee de l'acteur ; role attribuable par l'acteur (Securite 2) ; jamais son propre compte"
       x-requirements: [USR-003, USR-004, USR-005]
       parameters: [{$ref: '#/components/parameters/UserId'}]
       requestBody:
@@ -743,6 +774,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/backoffice/v1/users/{userId}/role-assignments/{assignmentId}:
     delete:
@@ -750,7 +782,7 @@ paths:
       operationId: revokeRole
       summary: Revoquer une affectation de role
       x-policy: POL-004
-      x-abac: "Affectation dans la portee de l'acteur"
+      x-abac: "Affectation dans la portee de l'acteur, jamais son propre compte"
       x-requirements: [USR-003]
       parameters:
         - $ref: '#/components/parameters/UserId'
@@ -759,6 +791,41 @@ paths:
         '204': {description: Revoquee}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/backoffice/v1/users/{userId}/affiliations/{affiliationId}:
+    patch:
+      tags: [Utilisateurs]
+      operationId: updateAffiliation
+      summary: Modifier ou revoquer une affiliation
+      description: "Pas d'If-Match : affiliation sans lecture unitaire (Guide A6, exception)"
+      x-policy: POL-007
+      x-abac: "Etablissement dans la portee"
+      x-requirements: [ACC-004]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - {name: affiliationId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                status: {type: string, enum: [student, staff, researcher, alumni]}
+                endDate: {type: string, format: date}
+                revoked: {type: boolean}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: Affiliation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Affiliation'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/backoffice/v1/role-assignments/confirmations:
     post:
@@ -788,6 +855,7 @@ paths:
                 properties:
                   confirmed: {type: integer}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/backoffice/v1/affiliation-requests:
     get:
@@ -812,6 +880,7 @@ paths:
                     required: [items]
                     properties:
                       items: {type: array, items: {$ref: '#/components/schemas/AffiliationRequest'}}
+        '403': {$ref: '#/components/responses/Forbidden'}
 
   /api/backoffice/v1/affiliation-requests/{requestId}/decision:
     post:
@@ -842,6 +911,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   # ---------------------------------------------------------------------------
   # Back-office : documents
@@ -2204,6 +2274,11 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    PreconditionRequired:
+      description: En-tete If-Match absent
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
     PayloadTooLarge:
       description: Fichier trop volumineux
       content:
@@ -2219,6 +2294,11 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/ValidationProblem'}
+    ServiceUnavailable:
+      description: Service externe indisponible (fournisseur d'identite)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
     TooManyRequests:
       description: Quota depasse
       content:
@@ -2336,6 +2416,8 @@ components:
         parentId: {type: string, format: uuid}
         active: {type: boolean}
         validTo: {type: string, format: date}
+        city: {type: string, maxLength: 100, description: Etablissement racine uniquement}
+        website: {type: string, format: uri, description: Etablissement racine uniquement}
         changeReason: {type: string, maxLength: 1000}
     InstitutionSettings:
       type: object
@@ -2732,6 +2814,7 @@ components:
         displayName: {type: string}
         roles: {type: array, items: {$ref: '#/components/schemas/RoleAssignment'}}
         affiliations: {type: array, items: {$ref: '#/components/schemas/Affiliation'}}
+        affiliationRequests: {type: array, items: {$ref: '#/components/schemas/AffiliationRequest'}, description: Demandes de l'utilisateur (US-013)}
         guestGrants:
           type: array
           description: Invitations recues (US-093)
@@ -2821,6 +2904,7 @@ components:
       type: object
       required: [institutionId, status, source]
       properties:
+        id: {type: string, format: uuid, description: "Absent si source = role (affiliation calculee, RG-037)"}
         institutionId: {type: string, format: uuid}
         institutionName: {type: string}
         status: {type: string, enum: [student, staff, researcher, alumni]}
@@ -2834,11 +2918,15 @@ components:
         userId: {type: string, format: uuid}
         userDisplayName: {type: string}
         institutionId: {type: string, format: uuid}
+        institutionName: {type: string}
         affiliationStatus: {type: string, enum: [student, staff, researcher, alumni]}
-        studentNumber: {type: string}
+        studentNumber: {type: string, description: "Renvoye uniquement a l'institution-admin de l'etablissement (RG-039)"}
+        comment: {type: string}
         status: {type: string, enum: [pending, approved, rejected]}
         requestedAt: {type: string, format: date-time}
         decidedAt: {type: [string, 'null'], format: date-time}
+        endDate: {type: [string, 'null'], format: date, description: Date de fin fixee a l'approbation}
+        reason: {type: [string, 'null'], description: Motif de la decision}
 
     # --- numerisation ---
     DigitizationBatchInput:

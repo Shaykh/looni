@@ -14,15 +14,20 @@ using Pnmt.Workflow;
 using Pnmt.Infrastructure.Common.Http;
 using Pnmt.Infrastructure.Common.Messaging;
 using Pnmt.Infrastructure.Common.Observability;
+using Pnmt.Infrastructure.Common.Persistence;
 using Pnmt.Infrastructure.Common.Security;
 using Pnmt.Infrastructure.Common.Storage;
+using Microsoft.Net.Http.Headers;
 
 const string ReadyTag = "ready";
+const string CorsOriginsKey = "Pnmt:Cors:Origins";
 
-var builder = WebApplication.CreateBuilder(args);
+// "--migrate" est retiré avant la configuration : sans valeur, il absorberait l'argument suivant.
+var migrate = args.Contains(MigrationRunner.Argument, StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(
+    [.. args.Where(argument => !string.Equals(argument, MigrationRunner.Argument, StringComparison.Ordinal))]);
 
 builder.AddPnmtObservability("pnmt-api");
-builder.Host.UsePnmtMessaging(builder.Configuration);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
@@ -30,6 +35,14 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddPnmtAuthorization(builder.Configuration);
 builder.Services.AddPnmtStorage();
 builder.Services.AddOpenApi();
+
+// Aucune origine configurée : aucun appel inter-origine n'est autorisé. Jetons Bearer, donc sans cookies.
+var corsOrigins = builder.Configuration.GetSection(CorsOriginsKey).Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(corsOrigins)
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .WithExposedHeaders(HeaderNames.ETag, HeaderNames.Location)));
 
 builder.Services.AddOrganizationModule(builder.Configuration);
 builder.Services.AddAccessModule(builder.Configuration);
@@ -44,6 +57,29 @@ builder.Services.AddPreservationModule(builder.Configuration);
 builder.Services.AddNotificationModule(builder.Configuration);
 builder.Services.AddAuditModule(builder.Configuration);
 
+// Les modules sont inscrits, et avec eux leurs DbContext ; ni hôte, ni bus, ni serveur HTTP ne sont construits.
+if (migrate)
+{
+    return await MigrationRunner.RunAsync(builder.Services);
+}
+
+builder.Host.UsePnmtMessaging(
+    builder.Configuration,
+    [
+        typeof(OrganizationModule).Assembly,
+        typeof(AccessModule).Assembly,
+        typeof(CatalogModule).Assembly,
+        typeof(WorkflowModule).Assembly,
+        typeof(RightsModule).Assembly,
+        typeof(IngestionModule).Assembly,
+        typeof(DigitizationModule).Assembly,
+        typeof(DiscoveryModule).Assembly,
+        typeof(ReportingModule).Assembly,
+        typeof(PreservationModule).Assembly,
+        typeof(NotificationModule).Assembly,
+        typeof(AuditModule).Assembly,
+    ]);
+
 builder.Services.AddOptions<MessagingOptions>().BindConfiguration(MessagingOptions.SectionName);
 builder.Services.AddSingleton<RabbitMqHealthConnection>();
 builder.Services.AddHealthChecks()
@@ -54,7 +90,9 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseCors();
 app.UseAuthentication();
+app.UsePnmtSubject();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
@@ -79,6 +117,7 @@ app.MapNotificationEndpoints();
 app.MapAuditEndpoints();
 
 await app.RunAsync();
+return 0;
 
 /// <summary>Point d'entrée exposé aux tests (<c>WebApplicationFactory</c>).</summary>
 public partial class Program;

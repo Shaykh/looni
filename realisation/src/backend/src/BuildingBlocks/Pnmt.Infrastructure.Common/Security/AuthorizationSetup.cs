@@ -2,9 +2,11 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Pnmt.Infrastructure.Common.Http;
 
 namespace Pnmt.Infrastructure.Common.Security;
 
@@ -16,6 +18,7 @@ public static class AuthorizationSetup
     {
         services.AddHttpContextAccessor();
         services.TryAddScoped<ICurrentUser, ClaimsCurrentUser>();
+        services.TryAddScoped<IScopeFilter, ScopeFilter>();
         return services;
     }
 
@@ -49,13 +52,54 @@ public static class AuthorizationSetup
 
             foreach (var policy in Policies.All)
             {
-                options.AddPolicy(policy, builder => builder
-                    .RequireAuthenticatedUser()
-                    .AddRequirements(new NotImplementedPolicyRequirement()));
+                options.AddPolicy(policy, builder => Define(builder, policy));
             }
         });
+        services.AddScoped<IAuthorizationHandler, RolePolicyHandler>();
+
+        // Corps problem+json des 401 et 403 ; l'hôte enregistre AddProblemDetails().
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
 
         return services.AddPnmtCurrentUser();
+    }
+
+    /// <summary>
+    /// Résout l'utilisateur en base entre l'authentification et l'autorisation (DAT §12). À placer après
+    /// <c>UseAuthentication</c> ; demande un <see cref="ISubjectResolver"/> (module Access).
+    /// </summary>
+    public static IApplicationBuilder UsePnmtSubject(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        return app.Use(async (context, next) =>
+        {
+            if (context.User.Identity?.IsAuthenticated == true)
+            {
+                var resolver = context.RequestServices.GetRequiredService<ISubjectResolver>();
+                if (await resolver.ResolveAsync(context.User, context.RequestAborted).ConfigureAwait(false) is { } subject)
+                {
+                    context.Features.Set(subject);
+                }
+            }
+
+            await next(context).ConfigureAwait(false);
+        });
+    }
+
+    // Toute politique exige un utilisateur authentifié ; les surfaces publiques sont anonymes par endpoint.
+    private static void Define(AuthorizationPolicyBuilder builder, string policy)
+    {
+        builder.RequireAuthenticatedUser();
+
+        // POL-003 (référentiel) : tout utilisateur authentifié sur le back-office, sans exigence de rôle.
+        if (string.Equals(policy, Policies.Pol003, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var roles = RolePolicies.For(policy);
+        builder.AddRequirements(
+            roles.Count > 0 ? new RolePolicyRequirement(roles) : new NotImplementedPolicyRequirement());
     }
 
     /// <summary>Recopie <c>resource_access.pnmt-api.roles</c> en claims de rôle.</summary>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.OpenApi;
 using Microsoft.OpenApi.Reader;
 
@@ -27,7 +28,9 @@ internal static class OpenApiContract
                    operation.Key.Method,
                    ContractCoverage.NormalizeRoute(path.Key),
                    ReadPolicy(operation.Value),
-                   IsAnonymous(operation.Value)),
+                   IsAnonymous(operation.Value),
+                   ContractCoverage.ResponseList(operation.Value.Responses!.Keys
+                       .Select(code => int.Parse(code, NumberStyles.None, CultureInfo.InvariantCulture)))),
         ];
     }
 

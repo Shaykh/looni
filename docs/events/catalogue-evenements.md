@@ -1,6 +1,6 @@
 # PNMT-CI — Catalogue des événements
 
-> Version 0.2 · 2026-12-24 · Statut : **à valider (Gate 3)** — aligné sur les spécifications fonctionnelles v0.1
+> Version 0.3 · 2026-12-25 · Statut : **à valider (Gate 3)** — aligné sur les spécifications fonctionnelles v0.1, corrigé en itération 01
 > Contrat asynchrone de référence : aucun événement n'est publié sans entrée dans ce catalogue (règle de réalisation n° 2). Les tests de contrat vérifient les payloads.
 
 ## 1. Portée
@@ -18,10 +18,11 @@
 |---|---|---|
 | `organization.unit-created.v1` | Organization | Discovery (facettes), Reporting |
 | `organization.unit-updated.v1` | Organization | Discovery (réindexation des documents de l'unité), Reporting, Access (cache des portées) |
-| `access.role-assigned.v1` | Access | Notification, Audit |
-| `access.role-revoked.v1` | Access | Notification, Audit |
+| `access.role-assigned.v1` | Access | Notification |
+| `access.role-revoked.v1` | Access | Notification |
 | `access.affiliation-requested.v1` | Access | Notification |
-| `access.affiliation-changed.v1` | Access | Notification, Audit |
+| `access.affiliation-request-decided.v1` | Access | Notification |
+| `access.affiliation-changed.v1` | Access | Notification |
 | `catalog.document-created.v1` | Catalog | Reporting |
 | `catalog.document-updated.v1` | Catalog | Discovery (si publié), Reporting |
 | `catalog.version-added.v1` | Catalog | Reporting |
@@ -36,15 +37,17 @@
 | `workflow.document-validated.v1` | Workflow | Notification, Preservation (scellement du maître), Reporting |
 | `workflow.document-published.v1` | Workflow | Discovery (indexation), Notification, Reporting |
 | `workflow.document-withdrawn.v1` | Workflow | Discovery (désindexation / masquage), Notification, Reporting |
-| `rights.policy-changed.v1` | Rights | Discovery (mise à jour des filtres d'accès), Audit |
+| `rights.policy-changed.v1` | Rights | Discovery (mise à jour des filtres d'accès) |
 | `rights.embargo-expired.v1` | Rights | Workflow (publication), Notification |
-| `rights.guest-granted.v1` | Rights | Notification, Audit |
+| `rights.guest-granted.v1` | Rights | Notification |
 | `digitization.batch-created.v1` | Digitization | Reporting |
 | `digitization.delivery-received.v1` | Digitization | Notification, Reporting |
 | `digitization.item-accepted.v1` | Digitization | Workflow (passage au circuit), Reporting |
 | `digitization.item-rejected.v1` | Digitization | Notification, Reporting |
 | `preservation.integrity-failed.v1` | Preservation | Notification (alerte), Reporting |
 | `preservation.replica-verified.v1` | Preservation | Reporting |
+
+Le journal d'audit ne consomme aucun événement : il est alimenté par le middleware `[Audited]`, dans la transaction de la commande (`PNMT-CI-Securite.md` §10).
 
 ## 3. Enveloppe commune
 
@@ -124,8 +127,11 @@ Notation : *champ* (type, classification). Tous les UUID sont des identifiants i
 **`access.affiliation-requested.v1`** — demande d'affiliation déposée (US-011).
 - `requestId` (uuid, internal), `userId` (uuid, internal), `institutionId` (uuid, internal), `affiliationStatus` (string, internal)
 
+**`access.affiliation-request-decided.v1`** — demande approuvée ou refusée (US-012) ; le motif se lit via `IAccessModule` (classification `restricted`).
+- `requestId` (uuid, internal), `userId` (uuid, internal), `institutionId` (uuid, internal), `decision` (string, internal : `approved`, `rejected`)
+
 **`access.affiliation-changed.v1`**
-- `userId` (uuid, internal), `institutionId` (uuid, internal), `change` (string, internal : `granted`, `revoked`, `expired`), `source` (string, internal)
+- `userId` (uuid, internal), `institutionId` (uuid, internal), `change` (string, internal : `granted`, `updated`, `revoked`, `expired` ; `updated` = statut ou date de fin modifiés par `updateAffiliation`), `source` (string, internal)
 
 ### 4.3 Catalog
 
