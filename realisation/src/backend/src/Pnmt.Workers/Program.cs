@@ -58,6 +58,7 @@ builder.Services.AddReportingModule(builder.Configuration);
 builder.Services.AddPreservationModule(builder.Configuration);
 builder.Services.AddNotificationModule(builder.Configuration);
 builder.Services.AddAuditModule(builder.Configuration);
+builder.Services.RequireIdentityProvider();
 
 var app = builder.Build();
 

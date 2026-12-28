@@ -224,13 +224,14 @@ Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe vienn
 
 #### CT-01-016 — Refuser un domaine de courriel déjà déclaré
 
-**Couvre** : US-005.3 · RG-007  
-**Type** : Auto (`US005_Email_domain_of_another_institution_is_refused`, `Organization`)  
-**Profil** : administrateur de l'établissement A (P-ADM-A) · **Préconditions** : domaine déclaré par l'établissement B
+**Couvre** : US-005.3, US-005.5 · RG-006, RG-007  
+**Type** : Auto (`US005_Email_domain_of_another_institution_is_refused`, `US005_Email_domains_are_changed_by_national_admins_only`, `Organization`)  
+**Profil** : administrateur national (P-NAT), puis administrateur de l'établissement A (P-ADM-A) · **Préconditions** : domaine déclaré par l'établissement B
 
 | # | Action | Résultat attendu |
 |---|---|---|
 | 1 | Déclarer ce domaine ; puis deux déclarations simultanées d'un domaine libre | `409 organization.email-domain-taken` ; en simultané, une seule réussit |
+| 2 | Avec P-ADM-A, modifier les domaines, puis la seule diffusion par défaut | Premier cas refusé (`403`), second accepté, domaines conservés |
 
 **Statut** : À jouer · **Joué par / le** :
 
@@ -401,12 +402,13 @@ Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe vienn
 #### CT-01-030 — Conserver deux administrateurs nationaux
 
 **Couvre** : US-007.3 · RG-027  
-**Type** : Auto (`US007_Last_two_national_admins_are_protected`, `Access/RolesTests`)  
+**Type** : Auto (`US007_Last_two_national_admins_are_protected`, `US007_A_never_connected_national_admin_does_not_count`, `US007_A_national_admin_counts_after_a_second_factor_sign_in`, `Access` ; `US007_A_pre_created_account_records_its_authentication`, `Access/ProfileTests`)  
 **Profil** : administratrice nationale (P-NAT) · **Préconditions** : deux `national-admin` actifs
 
 | # | Action | Résultat attendu |
 |---|---|---|
 | 1 | Révoquer, suspendre ou borner l'un d'eux ; à trois, deux révocations simultanées | `409 user.last-national-admins` ; en simultané, il en reste deux |
+| 2 | Avec deux administrateurs déjà connectés avec leur second facteur et un troisième connecté sans second facteur, révoquer l'un des deux premiers, puis le troisième | Premier cas refusé (`409`), second accepté : seuls comptent les comptes déjà connectés avec leur second facteur |
 
 **Statut** : À jouer · **Joué par / le** :
 
@@ -866,7 +868,7 @@ Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe vienn
 #### CT-01-067 — Tracer les écritures et les refus
 
 **Couvre** : transverse · D5 · Sécurité §10  
-**Type** : Auto (`Successful_command_leaves_one_complete_entry`, `Refused_or_failed_command_leaves_one_entry_and_no_success`, `Audit/AuditTrailTests`)  
+**Type** : Auto (`Successful_command_leaves_one_complete_entry`, `Refused_or_failed_command_leaves_one_entry_and_no_success`, `Audit/AuditTrailTests` ; `Insufficient_role_on_a_write_leaves_one_denied_entry`, `Missing_second_factor_on_a_write_is_traced_with_the_resource_of_the_route`, `Audit/EndpointDenialAuditTests`)  
 **Profil** : administrateur de l'établissement A (P-ADM-A) · **Préconditions** : —
 
 | # | Action | Résultat attendu |
@@ -922,6 +924,50 @@ Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe vienn
 | 1 | Afficher les écrans Référentiel, Utilisateurs et « Mon compte » à 360, 768 et 1920 px | Aucune perte de contenu ni défilement horizontal de la page |
 | 2 | Parcourir un formulaire au clavier seul | Ordre logique, focus visible, erreurs annoncées près du champ |
 | 3 | Contrôler les contrastes avec un outil de navigateur | Au moins 4,5:1 pour le texte (non contrôlé par axe sous jsdom, D11) |
+
+**Statut** : À jouer · **Joué par / le** :
+
+#### CT-01-072 — Protéger le compte d'un administrateur d'établissement
+
+**Couvre** : US-007 (complément) · RG-018 · POL-004  
+**Type** : Auto (`US007_An_institution_admin_account_is_managed_by_national_admins_only`, `RG018_An_institution_admin_does_not_lift_a_national_decision`, `RG018_A_stop_reserved_to_national_administrators_is_exposed_and_audited`, `Access`)  
+**Profil** : administrateur de l'établissement A (P-ADM-A) · **Préconditions** : un second `institution-admin` dans l'établissement A
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 1 | Suspendre, désactiver ou borner le compte du second administrateur | `403 user.role-not-assignable`, refus au journal d'audit |
+| 2 | Refaire l'action en administratrice nationale | Acceptée |
+| 3 | Avec P-ADM-A, renommer ce second administrateur, puis un administrateur national | `403` dans les deux cas |
+| 4 | Avec P-ADM-A, réactiver un compte de sa portée suspendu par un administrateur national, puis un compte suspendu par P-ADM-A | `403 access.denied`, puis acceptée |
+
+**Statut** : À jouer · **Joué par / le** :
+
+#### CT-01-073 — Encadrer la gestion d'un prestataire et des dates de fin de compte
+
+**Couvre** : US-014 (complément) · RG-018, RG-023 · POL-004  
+**Type** : Auto (`US014_An_institution_admin_may_only_suspend_a_provider`, `RG018_Only_a_national_admin_removes_an_account_end_date`, `RG018_A_national_end_date_is_a_ceiling_for_institution_admins`, `RG023_A_provider_keeps_its_end_date_and_company_under_concurrency`, `Access`)  
+**Profil** : administrateur de l'établissement A (P-ADM-A), puis administrateur national (P-NAT) · **Préconditions** : un prestataire (P-PRE) dans l'établissement A ; un compte de A avec une date de fin
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 1 | Avec P-ADM-A, suspendre le prestataire, puis le réactiver, puis le désactiver | Suspension acceptée ; réactivation et désactivation refusées (`403`) |
+| 2 | Retirer la date de fin du compte de A avec P-ADM-A, puis avec P-NAT | `403`, puis acceptée |
+| 3 | Avec P-NAT, retirer la date de fin du prestataire | `422` |
+| 4 | Avec P-NAT, fixer une date sur un compte ordinaire de A ; avec P-ADM-A, l'avancer, revenir à la date initiale, puis la dépasser d'un jour | Deux premières actions acceptées, dernière refusée (`403 access.denied`) |
+
+**Statut** : À jouer · **Joué par / le** :
+
+#### CT-01-074 — Encadrer sa propre affiliation et la date de fin avancée
+
+**Couvre** : US-008, US-012 (compléments) · RG-035 · POL-007  
+**Type** : Auto (`RG035_Nobody_decides_or_changes_their_own_affiliation`, `RG035_An_end_date_brought_forward_is_not_renewed`, `RG035_A_sign_in_does_not_overwrite_an_end_date_being_brought_forward`, `Access`)  
+**Profil** : administrateur de l'établissement A (P-ADM-A), puis étudiante (P-ETU) · **Préconditions** : une demande et une affiliation de P-ADM-A dans A ; affiliation automatique de P-ETU
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 1 | Avec P-ADM-A, approuver sa propre demande, puis modifier sa propre affiliation | `403 user.self-change-forbidden` dans les deux cas, refus au journal d'audit |
+| 2 | Avancer la date de fin de l'affiliation de P-ETU, puis se connecter avec P-ETU | La date avancée est conservée |
+| 3 | Fixer une date plus tardive, puis se reconnecter avec P-ETU | Le renouvellement automatique reprend |
 
 **Statut** : À jouer · **Joué par / le** :
 

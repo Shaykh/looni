@@ -18,6 +18,7 @@ internal sealed class UserProfileConfiguration : IEntityTypeConfiguration<UserPr
         builder.Property(u => u.Status).HasCode();
         builder.Property(u => u.ProviderCompany).HasMaxLength(UserProfile.ProviderCompanyMaxLength);
         builder.Property(u => u.NotificationPrefs).HasColumnType("jsonb");
+        builder.Property(u => u.StatusLiftableByInstitution).HasDefaultValue(false);
         builder.Property(u => u.Version).IsRowVersion();
         builder.Ignore(u => u.DomainEvents);
         builder.HasIndex(u => u.ExternalId).IsUnique().HasDatabaseName(AccessConstraints.ExternalId);

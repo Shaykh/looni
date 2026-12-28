@@ -27,6 +27,9 @@ internal sealed class RoleAssignmentConfiguration : IEntityTypeConfiguration<Rol
             // Le rôle national est global : une portée serait ignorée, et se lirait à tort comme une restriction.
             table.HasCheckConstraint(
                 "ck_role_assignment_national_scope", $"scope_unit_id IS NULL OR role <> '{Role.NationalAdmin}'");
+            // Sécurité §2 : reader n'a pas de portée ; elle rattacherait le compte à un établissement.
+            table.HasCheckConstraint(
+                "ck_role_assignment_reader_scope", $"scope_unit_id IS NULL OR role <> '{Role.Reader}'");
         });
         builder.HasKey(a => a.Id).HasName("pk_role_assignment");
         builder.Property(a => a.Id).ValueGeneratedNever();

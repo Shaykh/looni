@@ -13,6 +13,8 @@
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Testcontainers.RabbitMq" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
+    <!-- Lecture du contrat OpenAPI (REV-01-025) ; paquet déjà utilisé par les tests de contrat. -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

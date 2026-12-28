@@ -35,8 +35,9 @@ public sealed class ClaimsCurrentUser(IHttpContextAccessor httpContextAccessor) 
 
     public IReadOnlyCollection<SubjectAffiliation> Affiliations => Resolved?.Affiliations ?? [];
 
-    internal static bool HasSecondFactor(ClaimsPrincipal user) =>
-        user.Identity?.IsAuthenticated == true
+    /// <summary>Vrai si le jeton vient d'une authentification avec second facteur.</summary>
+    public static bool HasSecondFactor(ClaimsPrincipal user) =>
+        user?.Identity?.IsAuthenticated == true
         && string.Equals(user.FindFirst(AuthenticationContextClaim)?.Value, MfaLevel, StringComparison.Ordinal);
 
     private string? Find(string claimType) => IsAuthenticated ? User!.FindFirst(claimType)?.Value : null;

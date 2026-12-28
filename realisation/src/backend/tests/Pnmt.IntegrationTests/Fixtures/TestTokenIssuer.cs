@@ -32,12 +32,14 @@ public sealed class TestTokenIssuer : IDisposable
         });
 
     /// <param name="acr">Niveau d'authentification : <c>mfa</c> après un second facteur.</param>
+    /// <param name="authenticatedAt">Claim <c>auth_time</c> ; absent : aucune nouvelle authentification à traiter.</param>
     public string Create(
         string? subject = null,
         IReadOnlyCollection<string>? roles = null,
         string acr = "pwd",
         string? email = null,
-        bool emailVerified = true)
+        bool emailVerified = true,
+        DateTimeOffset? authenticatedAt = null)
     {
         var claims = new Dictionary<string, object>(StringComparer.Ordinal)
         {
@@ -51,6 +53,11 @@ public sealed class TestTokenIssuer : IDisposable
         {
             claims["email"] = email;
             claims["email_verified"] = emailVerified;
+        }
+
+        if (authenticatedAt is { } at)
+        {
+            claims["auth_time"] = at.ToUnixTimeSeconds();
         }
 
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor

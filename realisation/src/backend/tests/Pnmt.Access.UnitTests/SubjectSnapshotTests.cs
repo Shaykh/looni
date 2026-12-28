@@ -82,6 +82,27 @@ public sealed class SubjectSnapshotTests
         snapshot.Evaluate(Now.AddHours(1))!.Assignments.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void Management_roles_give_one_implicit_affiliation_per_institution()
+    {
+        var institution = Guid.CreateVersion7();
+        var snapshot = Snapshot() with
+        {
+            Assignments =
+            [
+                new SnapshotAssignment(Role.Validator, Guid.CreateVersion7(), Today, institution),
+                new SnapshotAssignment(Role.LibraryManager, Guid.CreateVersion7(), Today.AddDays(9), institution),
+                new SnapshotAssignment(Role.Depositor, Guid.CreateVersion7(), EndDate: null, Guid.CreateVersion7()),
+                new SnapshotAssignment(Role.InstitutionAdmin, Guid.CreateVersion7(), Today.AddDays(-1), Guid.CreateVersion7()),
+            ],
+            Affiliations = [],
+        };
+
+        var affiliation = snapshot.Evaluate(Now)!.Affiliations.ShouldHaveSingleItem();
+
+        affiliation.ShouldBe(new SubjectAffiliation(institution, "staff", "role", Today.AddDays(9)));
+    }
+
     private static SubjectSnapshot Snapshot() => new(
         User,
         Active: true,

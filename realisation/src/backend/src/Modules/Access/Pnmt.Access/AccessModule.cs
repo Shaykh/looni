@@ -1,8 +1,21 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
+using Polly;
+using Pnmt.Access.Application.Affiliations;
+using Pnmt.Access.Application.Identity;
+using Pnmt.Access.Application.Profile;
+using Pnmt.Access.Application.Users;
+using Pnmt.Access.Endpoints;
+using Pnmt.Access.Infrastructure.Keycloak;
+using Pnmt.Infrastructure.Common.Identity;
+using Wolverine;
 using Pnmt.Access.Application.Subjects;
 using Pnmt.Access.Contracts;
 using Pnmt.Access.Infrastructure;
@@ -18,6 +31,9 @@ public static class AccessModule
 
     /// <summary>Chaîne de connexion à Valkey ; facultative : sans elle, le cache reste en mémoire.</summary>
     public const string CacheConnectionName = "Valkey";
+
+    /// <summary>File locale durable des recopies vers le fournisseur d'identité (D3).</summary>
+    public const string IdentitySyncQueue = "identity-sync";
 
     public static IServiceCollection AddAccessModule(this IServiceCollection services, IConfiguration configuration)
     {
@@ -35,11 +51,87 @@ public static class AccessModule
         services.AddHttpContextAccessor();
         services.AddScoped<IScopeGuard, ScopeGuard>();
         services.AddSingleton<IAccessModule, AccessModuleFacade>();
+        AddAccountManagement(services, configuration);
+        AddAffiliations(services, configuration);
+        return services;
+    }
+
+    /// <summary>Refuse le démarrage d'un hôte sans clé valide de chiffrement des numéros d'étudiant (D8).</summary>
+    public static IServiceCollection RequireStudentNumberKey(this IServiceCollection services)
+    {
+        services.AddOptions<StudentNumberOptions>().ValidateOnStart();
+        return services;
+    }
+
+    /// <summary>
+    /// Refuse le démarrage d'un hôte sans configuration du fournisseur d'identité. Tout hôte qui partage la
+    /// messagerie peut reprendre une recopie laissée par un autre : sans configuration, elle finirait en rejet.
+    /// </summary>
+    public static IServiceCollection RequireIdentityProvider(this IServiceCollection services)
+    {
+        services.AddOptions<KeycloakOptions>()
+            .Validate(
+                options => options.IsComplete,
+                "Pnmt:Identity is incomplete: BaseUrl, Realm, AdminClientId, AdminClientSecret and ApiClientUuid are "
+                + "required (secret: environment variable Pnmt__Identity__AdminClientSecret).")
+            .ValidateOnStart();
         return services;
     }
 
     public static IEndpointRouteBuilder MapAccessEndpoints(this IEndpointRouteBuilder app)
-        => app;
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var users = app.MapGroup(UserEndpoints.Route).WithTags("Utilisateurs");
+        UserEndpoints.Map(users);
+        RoleAssignmentEndpoints.Map(users, app);
+        AffiliationEndpoints.Map(users, app);
+        MyProfileEndpoints.Map(app);
+        return app;
+    }
+
+    private static void AddAccountManagement(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddScoped<IUserAccounts, UserAccounts>();
+        services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<IIdentityAccountStates, IdentityAccountStates>();
+        services.AddScoped<IIdentitySync, IdentitySync>();
+        services.AddScoped<AccessCommandRunner>();
+        services.AddSingleton<IdentitySyncMonitor>();
+
+        services.AddOptions<KeycloakOptions>().Bind(configuration.GetSection(KeycloakOptions.SectionName));
+        // Aucun journal HttpClient (adresses, en-têtes) ; seules les écritures déclarées idempotentes sont retentées.
+        services.AddHttpClient(KeycloakIdentityProvider.ClientName)
+            .RemoveAllLoggers()
+            .AddStandardResilienceHandler(options => RetryIdempotentOnly(options.Retry));
+        services.AddSingleton<IIdentityProvider, KeycloakIdentityProvider>();
+
+        services.ConfigureWolverine(options =>
+            options.PublishMessage<SyncIdentityAccount>().ToLocalQueue(IdentitySyncQueue).UseDurableInbox());
+    }
+
+    // La suppression d'un compte, qui compense une création échouée, est rejouable ; la création ne l'est pas.
+    private static void RetryIdempotentOnly(HttpRetryStrategyOptions retry)
+    {
+        var transient = retry.ShouldHandle;
+        retry.DisableForUnsafeHttpMethods();
+        var safeMethodsOnly = retry.ShouldHandle;
+        retry.ShouldHandle = args =>
+            args.Context.GetRequestMessage()?.Options.TryGetValue(KeycloakIdentityProvider.Idempotent, out _) == true
+                ? transient(args)
+                : safeMethodsOnly(args);
+    }
+
+    private static void AddAffiliations(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddScoped<IAffiliationStore, AffiliationStore>();
+        services.AddScoped<IAffiliationDirectory, AffiliationDirectory>();
+        services.AddScoped<IMyProfileReader, MyProfileReader>();
+        services.AddOptions<StudentNumberOptions>().Bind(configuration.GetSection(StudentNumberOptions.SectionName));
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IValidateOptions<StudentNumberOptions>, StudentNumberOptionsValidator>());
+        services.AddSingleton<IStudentNumberProtector, StudentNumberProtector>();
+    }
 
     private static void AddSubjectCache(IServiceCollection services, string? valkey)
     {

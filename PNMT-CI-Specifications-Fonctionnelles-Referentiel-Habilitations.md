@@ -14,7 +14,7 @@
 | RG-003 | Une unité n'est **jamais supprimée**. Elle est **désactivée** (date de fin) : elle n'accepte plus de nouveau dépôt ni de nouveau lot ; les documents et comptes rattachés sont conservés et restent affichés avec leur rattachement. |
 | RG-004 | Tout renommage, déplacement ou désactivation d'une unité est **historisé** (avant/après, auteur, date, motif obligatoire). Le déplacement d'une unité emporte ses descendants ; les documents restent rattachés à l'unité (le chemin affiché est le chemin courant). |
 | RG-005 | Une unité désactivée ne peut avoir d'enfant actif : la désactivation d'un parent exige la désactivation ou le déplacement préalable de ses enfants actifs. |
-| RG-006 | Le **paramétrage d'un établissement** comprend : niveaux de validation ordonnés (un niveau `supervisor_opinion` optionnel en premier, puis **au moins un** niveau `validator`), politique de diffusion par défaut, domaines de courriel institutionnels, champs obligatoires supplémentaires. |
+| RG-006 | Le **paramétrage d'un établissement** comprend : niveaux de validation ordonnés (un niveau `supervisor_opinion` optionnel en premier, puis **au moins un** niveau `validator`), politique de diffusion par défaut, domaines de courriel institutionnels, champs obligatoires supplémentaires. Les **domaines de courriel** sont déclarés, modifiés et retirés par le seul `national-admin`, car ils ouvrent une affiliation automatique (RG-035) ; un `institution-admin` les lit et modifie le reste (décision du 2026-12-25). |
 | RG-007 | Un domaine de courriel ne peut être déclaré que par **un seul** établissement. |
 | RG-008 | Un établissement ne reçoit de dépôt que s'il a au moins **un** `library-manager` et **un** `validator` actifs ; à défaut, la création de dépôt est refusée avec un message invitant à contacter l'établissement. |
 | RG-009 | Le **référentiel des disciplines** est national, hiérarchique (2 niveaux minimum : domaine → discipline), géré par l'administration nationale. Une discipline utilisée n'est jamais supprimée, seulement désactivée (plus proposée à la saisie, conservée sur les documents). Référentiel initial : nomenclature du CAMES (à confirmer par la MOA). |
@@ -23,25 +23,25 @@
 
 | RG | Règle |
 |---|---|
-| RG-015 | Un compte est identifié par un **courriel unique** vérifié. |
+| RG-015 | Un compte est identifié par un **courriel unique** vérifié. À la création d'un compte par un administrateur, un courriel déjà utilisé est refusé (`409`), y compris si le compte existant est hors de sa portée : l'existence du compte est alors révélée, risque accepté (décision du 2026-12-25). |
 | RG-016 | Une affectation de rôle a une **portée** conforme à `PNMT-CI-Securite.md` §3.1 (nationale pour `national-admin`, unité pour les rôles de gestion, lots pour les prestataires). |
 | RG-017 | `institution-admin` n'attribue que `library-manager`, `validator`, `supervisor`, `depositor`, dans sa portée. Seul `national-admin` attribue `national-admin`, `institution-admin`, `digitization-provider`. |
-| RG-018 | Nul ne crée, modifie ou révoque **ses propres** affectations ni ne suspend son propre compte. |
+| RG-018 | Nul ne crée, modifie ou révoque **ses propres** affectations ni ne suspend son propre compte. Un `institution-admin` ne peut ni suspendre, ni désactiver, ni poser de date de fin sur le compte d'un autre `institution-admin`, même de sa portée : seul un `national-admin` le peut. Il ne peut pas non plus **renommer** un `national-admin` ni un autre `institution-admin`, ni **réactiver** un compte suspendu ou désactivé par un `national-admin`. Seul un `national-admin` retire une date de fin de compte (décisions du 2026-12-25). La date fixée par un `national-admin` est un **plafond** : un `institution-admin` peut l'avancer, puis revenir jusqu'à elle, jamais la dépasser ; il modifie librement une date fixée par un administrateur d'établissement, même passée (décision du 2026-12-28). |
 | RG-019 | Le **second facteur (MFA)** est obligatoire pour `national-admin`, `institution-admin`, `library-manager`, `validator`, `digitization-provider` : un utilisateur portant l'un de ces rôles doit enrôler un second facteur à sa connexion suivante ; tant qu'il ne l'a pas fait, les actions protégées par ces rôles sont refusées (`auth.mfa-required`). |
 | RG-020 | **Inscription libre** (si activée, paramètre national) : courriel vérifié, mot de passe conforme (12 caractères minimum, différent du courriel, non compromis), rôles attribués : `reader` et `depositor`. |
 | RG-021 | **Réinitialisation** du mot de passe : lien à usage unique valable 30 minutes ; le message affiché est identique que le compte existe ou non. La réinitialisation ne change **que** le mot de passe : un second facteur déjà enrôlé reste exigé et ne peut être ni remplacé ni ajouté par ce lien. En cas de perte du second facteur, un administrateur le retire après vérification de l'identité du titulaire. |
 | RG-022 | Après **5 échecs** de connexion, le compte est temporairement bloqué (délai croissant de 1 à 15 minutes). |
-| RG-023 | Un **compte prestataire** a obligatoirement une entreprise (`providerCompany`) et une date de fin de compte (fin du marché) ; à cette date, le compte est désactivé automatiquement. |
+| RG-023 | Un **compte prestataire** a obligatoirement une entreprise (`providerCompany`) et une date de fin de compte (fin du marché) ; à cette date, le compte est désactivé automatiquement. Comme le rôle lui-même (RG-017), son entreprise, sa date de fin, sa désactivation et sa réactivation relèvent du seul `national-admin` ; un `institution-admin` peut en revanche **suspendre** un prestataire de sa portée. La date de fin d'un prestataire se modifie mais ne se retire jamais (décision du 2026-12-25). |
 | RG-024 | Un compte portant un rôle de gestion sans connexion depuis **90 jours** est suspendu ; seule une réactivation par un administrateur le rétablit. |
 | RG-025 | **Revue semestrielle** : le 1er avril et le 1er octobre, chaque `institution-admin` reçoit la liste des affectations de sa portée à confirmer ; une affectation non confirmée sous 30 jours est suspendue (le `national-admin` revoit les `institution-admin`). |
 | RG-026 | L'historique des connexions (succès, échecs, MFA) et des actions sensibles est conservé **1 an** en ligne et consultable selon POL-005. |
-| RG-027 | Le premier `national-admin` est créé à l'installation ; il existe en permanence au moins deux `national-admin` actifs (la révocation du dernier ou de l'avant-dernier est refusée). |
+| RG-027 | Le premier `national-admin` est créé à l'installation ; il existe en permanence au moins deux `national-admin` actifs (la révocation du dernier ou de l'avant-dernier est refusée). Seuls comptent les comptes qui se sont **déjà connectés au moins une fois avec leur second facteur** (décision du 2026-12-25) : un compte jamais activé, ou sans second facteur, ne garantit pas une seconde personne capable d'agir. |
 
 ### 1.3 Affiliations
 
 | RG | Règle |
 |---|---|
-| RG-035 | **Affiliation automatique** : un compte dont le courriel vérifié appartient à un domaine déclaré par un établissement reçoit une affiliation `student` active jusqu'au **31 octobre** de l'année universitaire suivante ; elle est renouvelée automatiquement à chaque connexion si le courriel reste vérifié. L'administrateur d'établissement peut en modifier le statut. *Hypothèse H1 (à valider par la MOA)* : l'année universitaire N/N+1 commence le 1er septembre N et l'affiliation expire le 31 octobre N+1 (inscription en décembre 2026 → 31/10/2027). |
+| RG-035 | **Affiliation automatique** : un compte dont le courriel vérifié appartient à un domaine déclaré par un établissement reçoit une affiliation `student` active jusqu'au **31 octobre** de l'année universitaire suivante ; elle est renouvelée automatiquement à chaque connexion si le courriel reste vérifié. L'administrateur d'établissement peut en modifier le statut et la date de fin. Une date de fin **avancée** par un administrateur est respectée : l'affiliation n'est plus renouvelée automatiquement, tant qu'un administrateur n'a pas fixé une date plus tardive. Nul ne traite sa propre demande d'affiliation ni ne modifie sa propre affiliation (décisions du 2026-12-25). *Hypothèse H1 (à valider par la MOA)* : l'année universitaire N/N+1 commence le 1er septembre N et l'affiliation expire le 31 octobre N+1 (inscription en décembre 2026 → 31/10/2027). |
 | RG-036 | **Affiliation manuelle** : demande de l'utilisateur (statut, numéro d'étudiant facultatif, commentaire) approuvée par un `institution-admin` qui fixe une date de fin (au plus 5 ans) ; refus motivé. Une seule demande en attente par utilisateur et par établissement. |
 | RG-037 | Un **rôle de gestion** dans un établissement vaut affiliation implicite à cet établissement pendant la validité du rôle. |
 | RG-038 | Une affiliation échue ou révoquée ne donne plus accès aux contenus `institution` ; l'utilisateur est prévenu **30 jours** avant l'échéance. |
@@ -87,12 +87,13 @@
 
 ### US-005 — Paramétrer un établissement
 **Priorité** : Must (multi-niveaux : Should) · **Cahier** : VAL-011, QUA-016 · **Règles** : RG-006, RG-007, RG-008 · **Politique** : POL-008
-**En tant que** administrateur d'établissement **je veux** définir le circuit de validation, la diffusion par défaut et les domaines de courriel **afin d'**adapter la plateforme aux règles de mon établissement.
+**En tant que** administrateur d'établissement **je veux** définir le circuit de validation et la diffusion par défaut **afin d'**adapter la plateforme aux règles de mon établissement ; les domaines de courriel sont déclarés par l'administration nationale (RG-006).
 **Contrats** : `getInstitutionSettings`, `updateInstitutionSettings`
 **Critères d'acceptation**
 - Étant donné un paramétrage sans niveau `validator`, quand il l'enregistre, alors l'enregistrement est refusé (`422`).
 - Étant donné un circuit « avis encadrant + validation département + validation bibliothèque », quand un document est soumis, alors il suit ces trois niveaux dans l'ordre (voir US-035).
-- Étant donné le domaine `@uao.ci` déjà déclaré par un autre établissement, quand il le déclare, alors l'enregistrement est refusé (RG-007).
+- Étant donné le domaine `@uao.ci` déjà déclaré par un autre établissement, quand un administrateur national le déclare, alors l'enregistrement est refusé (RG-007).
+- Étant donné un administrateur d'établissement, quand il modifie les domaines de courriel, alors l'action est refusée ; quand il modifie le reste du paramétrage, alors les domaines sont conservés (RG-006).
 - Étant donné un document déjà soumis, quand le circuit est modifié, alors le document conserve le circuit en vigueur à sa soumission.
 
 ### US-006 — Créer un compte de gestion et attribuer des rôles

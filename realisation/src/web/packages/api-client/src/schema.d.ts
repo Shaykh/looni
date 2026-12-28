@@ -1301,7 +1301,8 @@ export interface components {
             traceId?: string;
         };
         ValidationProblem: components["schemas"]["Problem"] & {
-            errors: {
+            /** @description Messages par champ ; toujours present avec le code validation.failed, absent si le refus ne vise pas un champ */
+            errors?: {
                 [key: string]: string[];
             };
         };
@@ -1409,6 +1410,7 @@ export interface components {
                 unitId?: string | null;
             }[];
             defaultAccessPolicy: components["schemas"]["AccessPolicyInput"];
+            /** @description Absent : inchanges ; liste vide : tous retires. Modification reservee a national-admin (RG-006) */
             emailDomains?: string[];
             additionalRequiredFields?: string[];
         };
@@ -1811,6 +1813,8 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "active" | "suspended" | "disabled";
+            /** @description Vrai si le compte est arrete et que seul un national-admin peut changer son statut (RG-018, RG-023) */
+            statusReservedToNational?: boolean;
             providerCompany?: string | null;
             /** Format: date */
             accountEndDate?: string | null;
@@ -2437,6 +2441,8 @@ export interface operations {
         parameters: {
             query?: {
                 parentId?: string;
+                /** @description Etablissements (racines) seulement ; incompatible avec parentId */
+                rootsOnly?: boolean;
                 type?: components["schemas"]["OrganizationUnitType"];
             };
             header?: never;
@@ -2454,6 +2460,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrganizationUnit"][];
                 };
             };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     listDisciplines: {
@@ -2674,6 +2681,8 @@ export interface operations {
         parameters: {
             query?: {
                 parentId?: string;
+                /** @description Etablissements (racines) seulement ; incompatible avec parentId */
+                rootsOnly?: boolean;
                 type?: components["schemas"]["OrganizationUnitType"];
                 includeInactive?: boolean;
                 q?: string;
@@ -2693,6 +2702,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrganizationUnit"][];
                 };
             };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     createInstitution: {
@@ -3057,8 +3067,11 @@ export interface operations {
                     /** @enum {string} */
                     status?: "active" | "suspended" | "disabled";
                     providerCompany?: string;
-                    /** Format: date */
-                    accountEndDate?: string;
+                    /**
+                     * Format: date
+                     * @description Absent : inchangee ; null : retiree (national-admin seulement, refuse pour un prestataire)
+                     */
+                    accountEndDate?: string | null;
                 };
             };
         };

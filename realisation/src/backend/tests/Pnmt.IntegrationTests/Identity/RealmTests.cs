@@ -27,9 +27,41 @@ public sealed class RealmTests(KeycloakFixture keycloak)
         claims.GetProperty("email").GetString().ShouldBe(account.Email);
         claims.GetProperty("email_verified").GetBoolean().ShouldBeTrue();
         claims.GetProperty("acr").GetString().ShouldBe("pwd");
+        // Sa variation déclenche l'affiliation automatique (RG-035).
+        claims.GetProperty("auth_time").GetInt64().ShouldBeGreaterThan(0);
         Strings(claims.GetProperty("aud")).ShouldContain("pnmt-api", StringComparer.Ordinal);
         Strings(claims.GetProperty("resource_access").GetProperty("pnmt-api").GetProperty("roles"))
             .ShouldBe(["reader", "depositor"], ignoreOrder: true);
+    }
+
+    // REV-01-008 : le niveau 2 ne passe que par le TOTP ; aucune autre action ne permet d'enrôler un facteur.
+    [Fact]
+    public async Task Other_second_factor_enrolments_are_disabled()
+    {
+        var actions = (await keycloak.AdminGetAsync("/authentication/required-actions")).EnumerateArray()
+            .ToDictionary(a => a.GetProperty("alias").GetString()!, a => a.GetProperty("enabled").GetBoolean(), StringComparer.Ordinal);
+
+        actions["webauthn-register"].ShouldBeFalse();
+        actions["webauthn-register-passwordless"].ShouldBeFalse();
+        actions["CONFIGURE_RECOVERY_AUTHN_CODES"].ShouldBeFalse();
+        actions["CONFIGURE_TOTP"].ShouldBeTrue();
+        actions["UPDATE_PASSWORD"].ShouldBeTrue();
+        actions["VERIFY_EMAIL"].ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("webauthn-register")]
+    [InlineData("webauthn-register-passwordless")]
+    [InlineData("CONFIGURE_RECOVERY_AUTHN_CODES")]
+    public async Task Disabled_enrolment_requested_by_a_signed_in_user_shows_no_page(string requested)
+    {
+        var account = await keycloak.CreateAccountAsync();
+        using var browser = new KeycloakBrowser(keycloak);
+        await browser.SignInAsync(await browser.AuthorizeAsync(), account);
+
+        var page = await browser.AuthorizeAsync("pwd&kc_action=" + requested);
+
+        page.Callback.ShouldNotBeNull(page.Text);
     }
 
     [Fact]

@@ -17,21 +17,27 @@ using Pnmt.Infrastructure.Common.Observability;
 using Pnmt.Infrastructure.Common.Persistence;
 using Pnmt.Infrastructure.Common.Security;
 using Pnmt.Infrastructure.Common.Storage;
+using Pnmt.Api.Commands;
+using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.Net.Http.Headers;
 
 const string ReadyTag = "ready";
 const string CorsOriginsKey = "Pnmt:Cors:Origins";
 
-// "--migrate" est retiré avant la configuration : sans valeur, il absorberait l'argument suivant.
+// Les commandes sont retirées avant la configuration : sans valeur, elles absorberaient l'argument suivant.
 var migrate = args.Contains(MigrationRunner.Argument, StringComparer.Ordinal);
+var bootstrap = args.Contains(BootstrapAdminCommand.Argument, StringComparer.Ordinal);
+string[] commands = [MigrationRunner.Argument, BootstrapAdminCommand.Argument];
 var builder = WebApplication.CreateBuilder(
-    [.. args.Where(argument => !string.Equals(argument, MigrationRunner.Argument, StringComparison.Ordinal))]);
+    [.. args.Where(argument => !commands.Contains(argument, StringComparer.Ordinal))]);
 
 builder.AddPnmtObservability("pnmt-api");
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+// Une requête illisible passe par ce gestionnaire, au lieu d'un 400 ou d'un 415 sans corps (Guide A7).
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddPnmtAuthorization(builder.Configuration);
 builder.Services.AddPnmtStorage();
 builder.Services.AddOpenApi();
@@ -87,13 +93,33 @@ builder.Services.AddHealthChecks()
     .AddRabbitMQ(provider => provider.GetRequiredService<RabbitMqHealthConnection>().GetAsync(), name: "rabbitmq", tags: [ReadyTag])
     .AddCheck<S3HealthCheck>("s3", tags: [ReadyTag]);
 
+// Commande d'installation : le bus démarre, aucun serveur HTTP.
+if (bootstrap)
+{
+    builder.Services.AddSingleton<IServer, NoServer>();
+}
+else
+{
+    // Servir l'API exige la clé des numéros d'étudiant (D8) ; les commandes d'installation n'en ont pas l'usage.
+    builder.Services.RequireStudentNumberKey();
+}
+
+// Qui sert l'API recopie des comptes, et --bootstrap-admin en crée un ; seul --migrate s'en passe (sorti plus haut).
+builder.Services.RequireIdentityProvider();
+
 var app = builder.Build();
+
+if (bootstrap)
+{
+    return await BootstrapAdminCommand.RunAsync(app);
+}
 
 app.UseExceptionHandler();
 app.UseCors();
 app.UseAuthentication();
 app.UsePnmtSubject();
 app.UseAuthorization();
+app.UsePnmtInputGuard();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(ReadyTag) }).AllowAnonymous();

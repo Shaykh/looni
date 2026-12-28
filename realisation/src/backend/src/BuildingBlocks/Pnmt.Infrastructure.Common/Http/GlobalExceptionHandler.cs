@@ -44,11 +44,18 @@ public sealed partial class GlobalExceptionHandler(
         }
 
         httpContext.Response.StatusCode = problem.Status!.Value;
-        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+        var written = await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             ProblemDetails = problem,
         }).ConfigureAwait(false);
+        if (!written)
+        {
+            // En-tête Accept sans JSON : l'exception ne doit pas repartir, son message reprend la valeur reçue.
+            await TypedResults.Problem(problem).ExecuteAsync(httpContext).ConfigureAwait(false);
+        }
+
+        return true;
     }
 
     private static readonly Error Stale = new(

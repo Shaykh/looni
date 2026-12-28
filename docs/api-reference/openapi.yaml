@@ -234,6 +234,7 @@ paths:
       x-requirements: [VALS-004]
       parameters:
         - {name: parentId, in: query, schema: {type: string, format: uuid}}
+        - {name: rootsOnly, in: query, description: Etablissements (racines) seulement ; incompatible avec parentId, schema: {type: boolean, default: false}}
         - {name: type, in: query, schema: {$ref: '#/components/schemas/OrganizationUnitType'}}
       responses:
         '200':
@@ -243,6 +244,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/OrganizationUnit'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/public/v1/disciplines:
     get:
@@ -429,6 +431,7 @@ paths:
       x-requirements: [ETB-001, ETB-003, ETB-004]
       parameters:
         - {name: parentId, in: query, schema: {type: string, format: uuid}}
+        - {name: rootsOnly, in: query, description: Etablissements (racines) seulement ; incompatible avec parentId, schema: {type: boolean, default: false}}
         - {name: type, in: query, schema: {$ref: '#/components/schemas/OrganizationUnitType'}}
         - {name: includeInactive, in: query, schema: {type: boolean, default: false}}
         - {name: q, in: query, schema: {type: string}}
@@ -440,6 +443,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/OrganizationUnit'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
     post:
       tags: [Referentiel]
       operationId: createInstitution
@@ -576,7 +580,7 @@ paths:
       operationId: updateInstitutionSettings
       summary: Modifier le parametrage d'un etablissement
       x-policy: POL-008
-      x-abac: "Etablissement dans la portee"
+      x-abac: "Etablissement dans la portee ; domaines de courriel modifiables par un national-admin seulement (RG-006)"
       x-requirements: [VAL-011, QUA-016]
       parameters: [{$ref: '#/components/parameters/UnitId'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody:
@@ -722,7 +726,7 @@ paths:
       operationId: updateUser
       summary: Modifier, suspendre ou reactiver un compte
       x-policy: POL-004
-      x-abac: "Compte dans la portee, jamais son propre compte"
+      x-abac: "Compte dans la portee, jamais son propre compte ; nom d'un national-admin, nom, statut et date de fin d'un autre institution-admin, retrait d'une date de fin, report au-dela de la date fixee par un national-admin et reactivation d'un compte suspendu ou desactive par un national-admin reserves a national-admin (RG-018) ; entreprise, date de fin, desactivation et reactivation d'un prestataire aussi, sa suspension restant ouverte (RG-023)"
       x-requirements: [USR-001]
       parameters: [{$ref: '#/components/parameters/UserId'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody:
@@ -735,7 +739,7 @@ paths:
                 displayName: {type: string, maxLength: 200}
                 status: {type: string, enum: [active, suspended, disabled]}
                 providerCompany: {type: string, maxLength: 200}
-                accountEndDate: {type: string, format: date}
+                accountEndDate: {type: [string, 'null'], format: date, description: "Absent : inchangee ; null : retiree (national-admin seulement, refuse pour un prestataire)"}
       responses:
         '200':
           description: Compte
@@ -800,7 +804,7 @@ paths:
       summary: Modifier ou revoquer une affiliation
       description: "Pas d'If-Match : affiliation sans lecture unitaire (Guide A6, exception)"
       x-policy: POL-007
-      x-abac: "Etablissement dans la portee"
+      x-abac: "Etablissement dans la portee ; jamais sa propre affiliation (RG-035)"
       x-requirements: [ACC-004]
       parameters:
         - $ref: '#/components/parameters/UserId'
@@ -888,7 +892,7 @@ paths:
       operationId: decideAffiliationRequest
       summary: Approuver ou refuser une demande d'affiliation
       x-policy: POL-007
-      x-abac: "Etablissement dans la portee"
+      x-abac: "Etablissement dans la portee ; jamais sa propre demande (RG-035)"
       parameters:
         - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -2324,10 +2328,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/Problem'
         - type: object
-          required: [errors]
           properties:
             errors:
               type: object
+              description: Messages par champ ; toujours present avec le code validation.failed, absent si le refus ne vise pas un champ
               additionalProperties:
                 type: array
                 items: {type: string}
@@ -2434,7 +2438,7 @@ components:
               kind: {type: string, enum: [supervisor_opinion, validator]}
               unitId: {type: [string, 'null'], format: uuid, description: Unite dont les validateurs traitent ce niveau}
         defaultAccessPolicy: {$ref: '#/components/schemas/AccessPolicyInput'}
-        emailDomains: {type: array, items: {type: string}}
+        emailDomains: {type: array, items: {type: string}, description: "Absent : inchanges ; liste vide : tous retires. Modification reservee a national-admin (RG-006)"}
         additionalRequiredFields: {type: array, items: {type: string}}
     Discipline:
       type: object
@@ -2869,6 +2873,7 @@ components:
         email: {type: string, format: email}
         displayName: {type: string}
         status: {type: string, enum: [active, suspended, disabled]}
+        statusReservedToNational: {type: boolean, description: "Vrai si le compte est arrete et que seul un national-admin peut changer son statut (RG-018, RG-023)"}
         providerCompany: {type: [string, 'null']}
         accountEndDate: {type: [string, 'null'], format: date}
         lastLoginAt: {type: [string, 'null'], format: date-time}

@@ -239,7 +239,7 @@ public static class ValidationEndpoints
 | Code | HTTP | Signification |
 |---|---|---|
 | `request.invalid` | 400 | Paramètres invalides |
-| `validation.failed` | 422 | Données invalides (détail dans `errors`) |
+| `validation.failed` | 422 | Données invalides (détail dans `errors`, toujours présent avec ce code et facultatif avec les autres codes 422) |
 | `auth.required` | 401 | Authentification requise |
 | `auth.mfa-required` | 403 | Second facteur requis pour ce rôle |
 | `access.denied` | 403 | Droits insuffisants |
@@ -278,7 +278,7 @@ public static class ValidationEndpoints
 | `organization.email-domain-taken` | 409 | Domaine de courriel déjà déclaré par un autre établissement (RG-007) |
 | `discipline.duplicate-code` | 409 | Code de discipline déjà utilisé |
 | `user.duplicate-email` | 409 | Courriel déjà utilisé par un compte (RG-015) |
-| `user.last-national-admins` | 409 | Il doit rester deux `national-admin` actifs (RG-027) |
+| `user.last-national-admins` | 409 | Il doit rester deux `national-admin` actifs et déjà connectés avec leur second facteur (RG-027) |
 | `user.role-already-assigned` | 409 | Rôle déjà attribué sur cette portée |
 | `affiliation.request-pending` | 409 | Demande déjà en attente pour cet établissement (RG-036) |
 | `affiliation.request-already-decided` | 409 | Demande d'affiliation déjà traitée |

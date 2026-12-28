@@ -1,11 +1,17 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Pnmt.Access.Application.Affiliations;
 using Pnmt.Access.Domain.Roles;
 using Pnmt.Access.Domain.Users;
 using Pnmt.Access.Infrastructure.Configurations;
+using Pnmt.Infrastructure.Common.Auditing;
 using Pnmt.Infrastructure.Common.Security;
+using Pnmt.Organization.Contracts;
+using Wolverine.EntityFrameworkCore;
 
 namespace Pnmt.Access.Infrastructure;
 
@@ -13,9 +19,14 @@ namespace Pnmt.Access.Infrastructure;
 /// Lecture du sujet et création du profil à la première connexion. Singleton qui ouvre sa propre portée : rien
 /// n'est suivi par le <c>DbContext</c> de la requête.
 /// </summary>
-public sealed partial class SubjectStore(IServiceScopeFactory scopes, TimeProvider clock, ILogger<SubjectStore> logger)
+public sealed partial class SubjectStore(
+    IServiceScopeFactory scopes,
+    IOrganizationModule organization,
+    TimeProvider clock,
+    ILogger<SubjectStore> logger)
 {
     private const int Attempts = 3;
+    private const int UserAgentMaxLength = 512;
 
     /// <summary>
     /// Durée maximale d'une lecture du sujet. Une lecture commencée avant une révocation peut remettre l'ancien droit
@@ -38,7 +49,7 @@ public sealed partial class SubjectStore(IServiceScopeFactory scopes, TimeProvid
             var db = scope.ServiceProvider.GetRequiredService<AccessDbContext>();
             var user = await db.Users.AsNoTracking()
                 .Where(u => u.ExternalId == externalId)
-                .Select(u => new { u.Id, u.Status, u.AccountEndDate })
+                .Select(u => new { u.Id, u.Status, u.AccountEndDate, u.LastLoginAt, u.MfaLoginAt })
                 .SingleOrDefaultAsync(ct)
                 .ConfigureAwait(false);
             if (user is null)
@@ -56,13 +67,44 @@ public sealed partial class SubjectStore(IServiceScopeFactory scopes, TimeProvid
                 .ToListAsync(ct)
                 .ConfigureAwait(false);
 
+            // Établissement des seuls rôles de gestion : il fonde l'affiliation implicite (RG-037).
+            var units = assignments
+                .Where(a => a.ScopeUnitId is not null && ImplicitAffiliations.IsManagementRole(a.Role))
+                .Select(a => a.ScopeUnitId!.Value)
+                .Distinct()
+                .ToArray();
+            if (units.Length > 0)
+            {
+                var institutions = await organization.GetInstitutionIdsAsync(units, ct).ConfigureAwait(false);
+                assignments = [.. assignments.Select(a =>
+                    a.ScopeUnitId is { } unit && institutions.TryGetValue(unit, out var institution)
+                        ? a with { InstitutionId = institution }
+                        : a)];
+            }
+
             return new SubjectSnapshot(
                 user.Id,
                 user.Status == UserStatus.Active,
                 user.AccountEndDate,
                 assignments,
                 [.. affiliations.Select(a => new SnapshotAffiliation(
-                    a.InstitutionId, Codes.Of(a.Status), Codes.Of(a.Source), a.StartDate, a.EndDate))]);
+                    a.InstitutionId, Codes.Of(a.Status), Codes.Of(a.Source), a.StartDate, a.EndDate))],
+                user.LastLoginAt,
+                user.MfaLoginAt is not null);
+        }
+    }
+
+    /// <summary>Date la première connexion avec second facteur ; sans effet ensuite (RG-027).</summary>
+    public async Task RecordSecondFactorAsync(Guid userId, CancellationToken ct)
+    {
+        var scope = scopes.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            var now = clock.GetUtcNow();
+            await scope.ServiceProvider.GetRequiredService<AccessDbContext>().Users
+                .Where(u => u.Id == userId && u.MfaLoginAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(u => u.MfaLoginAt, now), ct)
+                .ConfigureAwait(false);
         }
     }
 
@@ -127,11 +169,47 @@ public sealed partial class SubjectStore(IServiceScopeFactory scopes, TimeProvid
                 db.RoleAssignments.AddRange(
                     RoleAssignment.Grant(profile.Id, Role.Reader, scopeUnitId: null, grantedBy: null, endDate: null, now),
                     RoleAssignment.Grant(profile.Id, Role.Depositor, scopeUnitId: null, grantedBy: null, endDate: null, now));
+
+                // Hors d'un handler : l'Outbox de Wolverine enregistre le message d'audit dans cette transaction.
+                // Aucun événement : ces rôles sont ceux de tout compte (RG-020).
+                var outbox = scope.ServiceProvider.GetRequiredService<IDbContextOutbox>();
+                outbox.Enroll(db);
+                await outbox.PublishAsync(FirstSignInEntry(
+                    profile.Id, now, scope.ServiceProvider.GetService<IHttpContextAccessor>()?.HttpContext))
+                    .ConfigureAwait(false);
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
                 await transaction.CommitAsync(ct).ConfigureAwait(false);
+                await outbox.FlushOutgoingMessagesAsync().ConfigureAwait(false);
                 return true;
             }
         }
+    }
+
+    private static RecordAuditEntry FirstSignInEntry(Guid userId, DateTimeOffset now, HttpContext? request) =>
+        Entry("access.first-sign-in", userId, now, request) with
+        {
+            ActorRoles = [Role.Reader, Role.Depositor],
+            ResourceType = "user",
+            ResourceId = userId,
+            After = $$"""{"roles":["{{Role.Reader}}","{{Role.Depositor}}"]}""",
+        };
+
+    /// <summary>Entrée d'audit d'une écriture faite à la connexion, hors de tout endpoint : l'acteur est le titulaire.</summary>
+    internal static RecordAuditEntry Entry(string action, Guid userId, DateTimeOffset now, HttpContext? request)
+    {
+        var userAgent = request?.Request.Headers.UserAgent.ToString();
+        return new RecordAuditEntry
+        {
+            Id = Guid.CreateVersion7(),
+            OccurredAt = now,
+            Action = action,
+            ActorUserId = userId,
+            Ip = request?.Connection.RemoteIpAddress?.ToString(),
+            UserAgent = string.IsNullOrEmpty(userAgent)
+                ? null
+                : userAgent[..Math.Min(userAgent.Length, UserAgentMaxLength)],
+            CorrelationId = Activity.Current?.Id ?? Guid.CreateVersion7().ToString(),
+        };
     }
 
     [LoggerMessage(

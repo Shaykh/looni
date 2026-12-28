@@ -13,6 +13,8 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
 
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
 
+    public DbSet<PendingActivation> PendingActivations => Set<PendingActivation>();
+
     public DbSet<Affiliation> Affiliations => Set<Affiliation>();
 
     public DbSet<AffiliationRequest> AffiliationRequests => Set<AffiliationRequest>();

@@ -40,7 +40,7 @@ public sealed class AccessConstraintTests(SecurityApiFixture api) : IClassFixtur
         var user = await api.AddUserAsync(Guid.NewGuid().ToString());
         var institution = Guid.CreateVersion7();
         var submit = (Guid target) => SaveAsync(AffiliationRequest.Submit(
-            user, target, AffiliationStatus.Student, null, null, DateTimeOffset.UtcNow));
+            Guid.CreateVersion7(), user, target, AffiliationStatus.Student, null, null, DateTimeOffset.UtcNow));
         await submit(institution);
         await submit(Guid.CreateVersion7());
 
@@ -71,6 +71,18 @@ public sealed class AccessConstraintTests(SecurityApiFixture api) : IClassFixtur
             RoleAssignment.Grant(user, Role.InstitutionAdmin, null, null, null, DateTimeOffset.UtcNow)));
 
         exception.InnerException.ShouldBeOfType<PostgresException>().ConstraintName.ShouldBe("ck_role_assignment_scope");
+    }
+
+    [Fact]
+    public async Task Reader_cannot_be_stored_with_a_scope()
+    {
+        var user = await api.AddUserAsync(Guid.NewGuid().ToString());
+
+        var exception = await Should.ThrowAsync<DbUpdateException>(() => SaveAsync(
+            RoleAssignment.Grant(user, Role.Reader, Guid.CreateVersion7(), null, null, DateTimeOffset.UtcNow)));
+
+        exception.InnerException.ShouldBeOfType<PostgresException>().ConstraintName
+            .ShouldBe("ck_role_assignment_reader_scope");
     }
 
     [Fact]

@@ -1,10 +1,12 @@
 extern alias workers;
 
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Pnmt.IntegrationTests.Fixtures.Contract;
 using workers::Pnmt.Workers;
 
 namespace Pnmt.IntegrationTests.Fixtures;
@@ -25,6 +27,9 @@ public class ApiFixture(PlatformContainersFixture containers) : IAsyncLifetime
     private readonly List<IAsyncDisposable> _hosts = [];
     private WebApplicationFactory<Program>? _api;
     private IReadOnlyDictionary<string, string?>? _settings;
+
+    /// <summary>Clé des numéros d'étudiant de la classe, tirée à chaque exécution.</summary>
+    public string StudentNumberKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     public TestTokenIssuer Tokens { get; } = new();
 
@@ -62,16 +67,32 @@ public class ApiFixture(PlatformContainersFixture containers) : IAsyncLifetime
     }
 
     /// <summary>Démarre un worker sur la même base et le même virtual host ; arrêté avec la fixture.</summary>
-    public IServiceProvider StartWorker(string profile)
+    /// <param name="overrides">Configuration propre à cette instance.</param>
+    public IServiceProvider StartWorker(string profile, IReadOnlyDictionary<string, string?>? overrides = null)
     {
         var worker = new WebApplicationFactory<workers::Program>().WithWebHostBuilder(builder =>
         {
             Apply(builder);
             builder.UseSetting(WorkerProfiles.EnvironmentVariable, profile);
+            UseIdentitySettings(builder);
+            foreach (var (key, value) in overrides ?? new Dictionary<string, string?>(StringComparer.Ordinal))
+            {
+                builder.UseSetting(key, value);
+            }
+
             builder.ConfigureTestServices(services => ConfigureServices(services, profile));
         });
         _hosts.Add(worker);
         return worker.Services;
+    }
+
+    /// <summary>Arrête l'API de la classe, comme à l'arrêt d'une instance ; ses clients deviennent inutilisables.</summary>
+    public async Task StopApiAsync()
+    {
+        var api = Api;
+        _api = null;
+        _hosts.Remove(api);
+        await api.DisposeAsync();
     }
 
     public virtual async ValueTask InitializeAsync()
@@ -88,6 +109,7 @@ public class ApiFixture(PlatformContainersFixture containers) : IAsyncLifetime
         var api = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             Apply(builder);
+            UseIdentitySettings(builder);
             builder.UseSetting("Pnmt:Cors:Origins:0", AllowedOrigin);
             foreach (var (key, value) in overrides ?? new Dictionary<string, string?>(StringComparer.Ordinal))
             {
@@ -96,6 +118,8 @@ public class ApiFixture(PlatformContainersFixture containers) : IAsyncLifetime
 
             builder.ConfigureTestServices(services =>
             {
+                // Toute réponse de l'API est comparée au schéma de son opération (REV-01-025).
+                services.AddSingleton<IStartupFilter, ContractResponseFilter>();
                 Tokens.Trust(services);
                 ConfigureServices(services, "api");
             });
@@ -136,9 +160,28 @@ public class ApiFixture(PlatformContainersFixture containers) : IAsyncLifetime
     {
     }
 
+    // Exigée de l'API et des workers au démarrage ; valeurs factices quand la classe n'en donne pas (aucun appel réel).
+    private void UseIdentitySettings(IWebHostBuilder builder)
+    {
+        foreach (var (key, value) in new (string, string)[]
+        {
+            ("Pnmt:Identity:BaseUrl", "http://identity.test.invalid"),
+            ("Pnmt:Identity:AdminClientId", "pnmt-api-admin"),
+            ("Pnmt:Identity:AdminClientSecret", Guid.NewGuid().ToString("N")),
+            ("Pnmt:Identity:ApiClientUuid", Guid.NewGuid().ToString()),
+        })
+        {
+            if (!Settings.ContainsKey(key))
+            {
+                builder.UseSetting(key, value);
+            }
+        }
+    }
+
     private void Apply(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Test");
+        builder.UseSetting("Pnmt:StudentNumber:Keys:1", StudentNumberKey);
         foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);

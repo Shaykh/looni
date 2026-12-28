@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Http;
+using Pnmt.Infrastructure.Common.Auditing;
 using Pnmt.Infrastructure.Common.Security;
 using Pnmt.SharedKernel;
 
@@ -9,6 +10,7 @@ namespace Pnmt.Infrastructure.Common.Http;
 /// <summary>
 /// Ajoute le corps problem+json aux refus d'autorisation : 401 <c>auth.required</c>, 403 <c>access.denied</c> ou
 /// <c>auth.mfa-required</c>. Statut et en-têtes (<c>WWW-Authenticate</c>) restent ceux du schéma d'authentification.
+/// Le 403 d'un endpoint d'écriture est tracé au journal d'audit (<see cref="EndpointDenialAudit"/>).
 /// </summary>
 public sealed class ProblemAuthorizationResultHandler(IProblemDetailsService problemDetailsService)
     : IAuthorizationMiddlewareResultHandler
@@ -23,7 +25,17 @@ public sealed class ProblemAuthorizationResultHandler(IProblemDetailsService pro
 
         await _default.HandleAsync(next, context, policy, authorizeResult).ConfigureAwait(false);
 
-        if (authorizeResult.Succeeded || context.Response.HasStarted)
+        if (authorizeResult.Succeeded)
+        {
+            return;
+        }
+
+        if (authorizeResult.Forbidden)
+        {
+            await EndpointDenialAudit.RecordAsync(context).ConfigureAwait(false);
+        }
+
+        if (context.Response.HasStarted)
         {
             return;
         }

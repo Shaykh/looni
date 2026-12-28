@@ -29,13 +29,20 @@ public static partial class AuditMiddleware
         ArgumentNullException.ThrowIfNull(currentUser);
         ArgumentNullException.ThrowIfNull(httpContextAccessor);
 
-        var command = context.Envelope!.Message!.GetType();
-        var request = httpContextAccessor.HttpContext;
+        var action = context.Envelope!.Message!.GetType().GetCustomAttribute<AuditedAttribute>()!.Action;
+        var ambient = Ambient(action, currentUser, httpContextAccessor.HttpContext);
+
+        return new AuditContext(ambient, runtime, clock);
+    }
+
+    /// <summary>Ce que l'entrée tient de la requête et non de la commande : acteur, adresse, agent, corrélation.</summary>
+    internal static RecordAuditEntry Ambient(string action, ICurrentUser currentUser, HttpContext? request)
+    {
         var userAgent = request?.Request.Headers.UserAgent.ToString();
 
-        var ambient = new RecordAuditEntry
+        return new RecordAuditEntry
         {
-            Action = command.GetCustomAttribute<AuditedAttribute>()!.Action,
+            Action = action,
             ActorUserId = currentUser.UserId,
             ActorRoles = [.. currentUser.UsableRoles],
             Ip = request?.Connection.RemoteIpAddress?.ToString(),
@@ -44,8 +51,6 @@ public static partial class AuditMiddleware
                 : userAgent[..Math.Min(userAgent.Length, UserAgentMaxLength)],
             CorrelationId = Activity.Current?.Id ?? Guid.CreateVersion7().ToString(),
         };
-
-        return new AuditContext(ambient, runtime, clock);
     }
 
     /// <summary>Après le handler et avant l'enregistrement : un handler sans <see cref="Result"/> a réussi.</summary>

@@ -110,6 +110,8 @@ Aucun secret n'est dans les `appsettings*.json`. Les valeurs suivantes sont à f
 | `ConnectionStrings:Pnmt` | Chaîne complète, mot de passe compris (`POSTGRES_PASSWORD` du `.env`) |
 | `Pnmt:Messaging:Password` | `RABBITMQ_DEFAULT_PASS` du `.env` |
 | `Pnmt:Storage:AccessKey`, `Pnmt:Storage:SecretKey` | `S3_ACCESS_KEY` et `S3_SECRET_KEY` du `.env`. Obligatoires au démarrage |
+| `Pnmt:Identity:AdminClientSecret` | `PNMT_KC_ADMIN_CLIENT_SECRET` du `.env`. Obligatoire au démarrage de l'API, des workers et de `--bootstrap-admin` (pas de `--migrate`) |
+| `Pnmt:StudentNumber:Keys:1` | Clé de 32 octets en base64. Obligatoire au démarrage de l'API seulement (voir `.env.example`) |
 
 ```bash
 API=realisation/src/backend/src/Pnmt.Api
@@ -117,7 +119,10 @@ dotnet user-secrets set "ConnectionStrings:Pnmt" "Host=localhost;Port=5432;Datab
 dotnet user-secrets set "Pnmt:Messaging:Password" "<mot-de-passe>" --project $API
 dotnet user-secrets set "Pnmt:Storage:AccessKey" "<cle>" --project $API
 dotnet user-secrets set "Pnmt:Storage:SecretKey" "<secret>" --project $API
-# Mêmes quatre commandes avec --project realisation/src/backend/src/Pnmt.Workers
+dotnet user-secrets set "Pnmt:Identity:AdminClientSecret" "<secret>" --project $API
+# Mêmes cinq commandes avec --project realisation/src/backend/src/Pnmt.Workers
+# API seulement :
+dotnet user-secrets set "Pnmt:StudentNumber:Keys:1" "<cle-base64>" --project $API
 ```
 
 Il n'y a pas de `launchSettings.json` : **définissez l'environnement**, sans quoi ni `appsettings.Development.json` ni les user-secrets ne sont lus.

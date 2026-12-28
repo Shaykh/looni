@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Pnmt.Access.Application.Affiliations;
 using Pnmt.Infrastructure.Common.Security;
 
 namespace Pnmt.Access.Infrastructure;
@@ -12,13 +13,17 @@ namespace Pnmt.Access.Infrastructure;
 /// <param name="AccountEndDate">Plus aucun droit à partir de ce jour (RG-023).</param>
 /// <param name="Assignments">Affectations non révoquées.</param>
 /// <param name="Affiliations">Affiliations non révoquées.</param>
+/// <param name="LastAuthentication">Dernière authentification traitée pour l'affiliation automatique.</param>
+/// <param name="SecondFactorSeen">Une connexion avec second facteur est déjà enregistrée (RG-027).</param>
 [ImmutableObject(true)]
 public sealed record SubjectSnapshot(
     Guid? UserId,
     bool Active,
     DateOnly? AccountEndDate,
     IReadOnlyList<SnapshotAssignment> Assignments,
-    IReadOnlyList<SnapshotAffiliation> Affiliations)
+    IReadOnlyList<SnapshotAffiliation> Affiliations,
+    DateTimeOffset? LastAuthentication = null,
+    bool SecondFactorSeen = false)
 {
     public static SubjectSnapshot Unknown { get; } = new(UserId: null, Active: false, AccountEndDate: null, [], []);
 
@@ -37,15 +42,25 @@ public sealed record SubjectSnapshot(
             return new Subject(userId, [], []);
         }
 
+        var assignments = Assignments
+            .Where(assignment => assignment.EndDate is not { } end || end >= today)
+            .ToArray();
+        var recorded = Affiliations
+            .Where(affiliation => affiliation.StartDate <= today
+                && (affiliation.EndDate is not { } end || end >= today))
+            .Select(affiliation => new SubjectAffiliation(
+                affiliation.InstitutionId, affiliation.Status, affiliation.Source, affiliation.EndDate));
+        var implicitLinks = ImplicitAffiliations
+            .From(assignments
+                .Where(assignment => assignment.InstitutionId is not null
+                    && ImplicitAffiliations.IsManagementRole(assignment.Role))
+                .Select(assignment => (assignment.InstitutionId!.Value, assignment.EndDate)))
+            .Select(link => new SubjectAffiliation(
+                link.InstitutionId, ImplicitAffiliations.Status, ImplicitAffiliations.Source, link.EndDate));
+
         return new Subject(
             userId,
-            [.. Assignments
-                .Where(assignment => assignment.EndDate is not { } end || end >= today)
-                .Select(assignment => new SubjectAssignment(assignment.Role, assignment.ScopeUnitId))],
-            [.. Affiliations
-                .Where(affiliation => affiliation.StartDate <= today
-                    && (affiliation.EndDate is not { } end || end >= today))
-                .Select(affiliation => new SubjectAffiliation(
-                    affiliation.InstitutionId, affiliation.Status, affiliation.Source, affiliation.EndDate))]);
+            [.. assignments.Select(assignment => new SubjectAssignment(assignment.Role, assignment.ScopeUnitId))],
+            [.. recorded, .. implicitLinks]);
     }
 }

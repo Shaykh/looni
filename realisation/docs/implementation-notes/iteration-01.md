@@ -168,7 +168,7 @@ Livré le 2026-12-25 : écriture du journal d'audit (`[Audited]`, `IAuditContext
 
 **Limites**
 
-- Les refus 401/403 de la politique d'endpoint n'atteignent pas le bus : non tracés. À arbitrer au point d'arrêt (critère d'acceptation 6).
+- Les refus 401/403 de la politique d'endpoint n'atteignent pas le bus : non tracés. Décision du 2026-12-25 : tracer les 403 des opérations d'écriture en Task 9.
 - Task 13 : la création d'une partition échoue si la partition par défaut contient déjà des lignes du mois.
 - Task 17 : rôle PostgreSQL à `INSERT` seul non créé ; un superutilisateur peut encore désactiver les déclencheurs ou supprimer une partition ; adresse IP à configurer derrière un proxy (en-têtes transférés).
 - Le retour arrière de la migration supprime le journal : à n'exécuter qu'après archivage.
@@ -259,10 +259,10 @@ Livré le 2026-12-25 : modèle et schéma `access` (première migration, `citext
 | Fichiers en plus dans `BB/Security` et `BB/Persistence` (politique, portées, middleware, vue) | Une seule définition des rôles par politique pour l'autorisation et la portée |
 | Tests modifiés : `AuditTrailTests` (le compte est en base ; le jeton annonce un rôle en trop, absent du journal), `IntegrationEventPublisherTests`, `ApiFixture` (`StartApi`, `CreateSettingsAsync`) | Acteur et rôles viennent désormais de la base |
 
-**Points à arbitrer**
+**Points arbitrés par l'utilisateur le 2026-12-25** (voir « Groupe 2 — revue 2 »)
 
-- POL-003 (back-office) : un compte suspendu dont le jeton vit encore lit le référentiel, le plan admettant « tout utilisateur authentifié ».
-- Les rôles donnés à la première connexion ne produisent ni entrée d'audit ni `access.role-assigned.v1` (critère d'acceptation 6).
+- POL-003 (back-office) : un compte suspendu dont le jeton vit encore lit le référentiel, le plan admettant « tout utilisateur authentifié » : conservé.
+- Les rôles donnés à la première connexion ne produisent ni entrée d'audit ni `access.role-assigned.v1` (critère d'acceptation 6) : entrée d'audit ajoutée en Task 10, sans événement.
 
 **Limites**
 
@@ -280,6 +280,85 @@ Livré le 2026-12-25 : modèle et schéma `access` (première migration, `citext
 - Un `Result` en échec annule toute la commande : un handler ne peut pas conserver une écriture (trace d'une tentative, par exemple) en renvoyant un échec. `[Transactional]` est refusé au démarrage sur une commande qui renvoie un `Result`.
 - Conflit de version à l'enregistrement : `412 concurrency.stale` sans code dans le module.
 - Tout nouveau type d'événement est comparé au catalogue, champ par champ, sans modification du test.
+
+## Avancement Task 9
+
+Livré le 2026-12-25 : référentiel exposé, 12 opérations (`createInstitution`, `createOrganizationUnit`, `updateOrganizationUnit`, `listOrganizationUnits`, `getOrganizationUnit`, `getOrganizationUnitHistory`, `getInstitutionSettings`, `updateInstitutionSettings`, `createDiscipline`, `updateDiscipline`, `listDisciplines`, `listPublicOrganizations`), événements `organization.unit-created.v1` et `unit-updated.v1`, audit de toutes les écritures. `currentIteration` reste à 0.
+
+**Refus 403 des politiques d'endpoint** (décision du 2026-12-25) : `Audits<TCommand>()` sur l'endpoint et `EndpointDenialAudit` (socle), appelé par `ProblemAuthorizationResultHandler`. Entrée `denied` avec acteur, rôles utilisables, IP, agent, corrélation et ressource de la route ; rien sur un 401 ni sur une lecture. Une trace perdue ne change pas la réponse et laisse un journal critique. Un test de contrat exige la déclaration sur tout endpoint d'écriture du back-office.
+
+**Preuves locales, dans une copie sans la Task 10 ; la CI reste à passer.** Build Release 0 avertissement, format conforme, 577 tests hors intégration verts ; WSL2 : `Organization` et `Audit` 66/66, catégorie `Integration` 153/153. Aucun paquet ajouté.
+
+**Comportements**
+
+- Établissement : créé avec son paramétrage par défaut ; sa modification exige `national-admin` (contrôle dans le handler). Un déplacement contrôle la portée de l'unité et du nouveau parent.
+- Écritures de l'arbre : verrou, chargement, portée, `If-Match`, écriture. Validation (422) avant 404, 403, puis 428 et 412.
+- `unit-updated` : non publié si seuls la ville ou le site changent, ou si rien ne change.
+- `listDisciplines` : actives seulement sans authentification ; toutes, avec `active`, pour un utilisateur authentifié.
+- `updateDiscipline` : `parentId` et `active` absents conservés ; `parentId` nul détache.
+- `PUT` du paramétrage : remplacement complet ; `additionalRequiredFields` absent vidé, `emailDomains` absent inchangé (groupe 3, revue 1).
+- Historique : du plus ancien au plus récent, `action` = `organization.update-unit`, auteur inconnu « Système ».
+- Listes sans pagination (contrat) ; `type` inconnu : 400.
+
+**Écarts**
+
+| Écart | Raison |
+|---|---|
+| `IScopeFilter` et `MapUnitDescendants()` non utilisés dans Organization | Aucune liste du référentiel n'est filtrée par portée (POL-003) |
+| `Pnmt.Organization` référence `Pnmt.Access.Contracts` | Nom de l'auteur dans l'historique (`IAccessModule`) |
+| Abstractions de lecture `IUnitStore`, `IInstitutionSettingsStore`, `IDisciplineStore` | `Application` ne dépend pas d'`Infrastructure` |
+
+**Limites**
+
+- Sans filtre, `listOrganizationUnits` et `listPublicOrganizations` renvoient toutes les unités, sans pagination. **Décision de l'utilisateur (2026-12-25)** : paramètre `rootsOnly` ajouté aux deux (contrat, client web, API, tests), refusé en 422 avec `parentId` ; il sert à l'arbre du back-office (Task 14) et au choix de l'établissement sur le portail (Task 16).
+- `licenseCode` sans longueur maximale, ni au contrat ni dans le code.
+- Les entrées `denied` de politique n'ont pas d'unité de portée : un journal filtré par portée (itération 06) ne les montrerait pas à un `institution-admin`.
+
+## Avancement Task 10
+
+Livré le 2026-12-25 : `listUsers`, `createUser`, `getUser`, `updateUser`, `assignRole`, `revokeRole`, `confirmRoleAssignments` ; `IIdentityProvider` et son implémentation Keycloak ; recopie durable vers Keycloak ; `access.role-assigned.v1` et `access.role-revoked.v1` ; `Pnmt.Api --bootstrap-admin` ; audit `access.first-sign-in` dans la transaction du profil (décision du 2026-12-25).
+
+**Preuves locales, dans une copie sans la Task 9 ; la CI reste à passer.** Build Release 0 avertissement, format conforme, 573 tests hors intégration verts ; WSL2 : `Integration` 159/159. Mutations détectées : RG-017, RG-018, RG-027 (seuil et verrou), compensation retirée. Paquet ajouté : `Microsoft.Extensions.Http.Resilience` 10.11.1 (MIT) ; aucune reprise des méthodes non sûres, hormis la suppression de compte (groupe 3, revue 1).
+
+**Choix et écarts**
+
+- Création : contrôles, puis Keycloak (compte désactivé, sans rôle), puis base. En cas d'échec, y compris au commit ou sur annulation, le compte créé est supprimé. Un compte présent seulement dans Keycloak n'est ni adopté ni supprimé (409).
+- Compte orphelin (suppression impossible) : journal critique avec le seul identifiant externe ; le supprimer dans la console Keycloak puis recréer. Même procédure si Keycloak a créé le compte sans répondre.
+- Le rôle `reader` implicite de `createUser` ne publie pas d'événement.
+- Suspension et désactivation ne révoquent pas les affectations ; H2 s'applique au statut et à la date de fin de compte.
+- Le changement de nom affiché n'est pas recopié dans Keycloak.
+- RG-027 compte les autres `national-admin` actifs, sans date de fin de compte ni d'affectation, et **déjà connectés avec second facteur** (groupe 3, revue 1 ; auparavant : connectés au moins une fois). La connexion est datée dans `last_login_at` à chaque changement d'`auth_time`, courriel vérifié ou non, avec ou sans affiliation ; aucune écriture sur une requête ordinaire. Retirer ou suspendre un compte jamais connecté est autorisé. Tests : `US007_A_never_connected_national_admin_does_not_count`, `US007_A_pre_created_account_records_its_authentication`, `US007_Last_two_national_admins_are_protected` (acteurs rendus connectés par `NationalAsync`).
+- RG-018 (décision du 2026-12-25) : statut et date de fin du compte d'un `institution-admin` actif réservés à `national-admin` (403 `user.role-not-assignable`, tracé) ; l'entreprise reste modifiable, sauf pour un prestataire ; le nom affiché n'est plus modifiable (groupe 3, revue 1). Test : `US007_An_institution_admin_account_is_managed_by_national_admins_only`.
+- Les portées `institution-admin` et `digitization-provider` sont des établissements.
+- Une affectation échue et non révoquée bloque la réattribution (409) jusqu'à la Task 13.
+- Liste : rôle ou statut inconnu donne une page vide ; taille de page bornée à 100.
+- Recopie : reprises de la politique globale (environ 11 min) puis file d'erreurs.
+- Bootstrap : code 0 créé, 1 rien de créé, 2 créé avec activation en attente.
+- Realm : `requiredActions` déclaré en entier ; `webauthn-register` et `CONFIGURE_RECOVERY_AUTHN_CODES` désactivés (REV-01-008) ; `UPDATE_PASSWORD` en priorité 52 pour demander le mot de passe avant le TOTP (CT-01-023).
+- Orchestrateur, à la fusion : `Audits<TCommand>()` posé sur les cinq endpoints d'écriture ; `webauthn-register-passwordless` désactivé aussi, pour la même raison que REV-01-008.
+- CT-01-025 : aucune opération de l'itération n'est ouverte au validateur ; la portée est prouvée par la résolution du sujet et la hiérarchie des unités, pas par un appel d'API.
+- US-014.2 (désactivation à l'échéance) relève de la Task 13.
+
+## Avancement Task 11
+
+Livré le 2026-12-25 : `getMyProfile`, `updateMyProfile`, `requestAffiliation`, `listAffiliationRequests`, `decideAffiliationRequest`, `updateAffiliation` ; affiliation automatique (RG-035, H1), manuelle (RG-036) et implicite (RG-037) ; numéro d'étudiant chiffré (D8, RG-039) ; événements `access.affiliation-*` ; `currentIteration` = 1 (25 opérations conformes).
+
+**Preuves locales ; la CI reste à passer.** Build Release 0 avertissement, format conforme, 591 tests hors intégration verts ; WSL2 : `Integration` 220/220, copie resynchronisée après l'ajout de `rootsOnly`. Mutations détectées (6) : portée de la décision, numéro d'étudiant révélé hors `institution-admin`, affiliation révoquée recréée, unicité de la demande en attente, RG-018 entre pairs, RG-027 sans le filtre des comptes connectés. Aucun paquet ajouté par la tâche.
+
+**Choix et écarts**
+
+- `auth_time` est retenu dans `last_login_at` (visible par `getUser`) ; seul un `auth_time` strictement plus récent déclenche un traitement. L'écriture change la version du compte : un `updateUser` en cours peut recevoir 412.
+- Affiliation automatique échue : renouvelée à l'authentification suivante (même enregistrement, statut conservé, échéance H1), sauf si un administrateur a avancé l'échéance (groupe 3, revue 1). Jamais recréée ni renouvelée si une affiliation de cet établissement, quelle qu'en soit la source, est révoquée.
+- Création et renouvellement publient `change = granted`. L'enveloppe de l'événement automatique n'a pas d'`actorUserId` ; l'audit désigne le titulaire.
+- Implicite : rôles `institution-admin`, `library-manager` et `validator`, statut `staff`, source `role`, sans `id`, sans condition de second facteur. Présente dans le profil, `getUser` et `ICurrentUser.Affiliations`.
+- Révocation terminale : modification ensuite en 404 ; `revoked: false` est sans effet. Date de fin modifiée entre aujourd'hui et cinq ans (borne reprise de RG-036). Modification sans changement : 200 sans événement.
+- Approbation : une affiliation manuelle non révoquée du même établissement est réutilisée.
+- Motif de refus : dans la demande seulement (ni événement, ni journal, ni audit). Commentaire et numéro d'étudiant absents de l'audit. Le demandeur ne relit pas son numéro.
+- Nul ne décide de sa propre demande ni ne modifie sa propre affiliation (RG-035, POL-007 ; groupe 3, revue 1).
+- Ajout hors liste de fichiers du plan : `IOrganizationModule.GetInstitutionIdsAsync`. `IAccessModule` non étendu (Task 12).
+- Préférences de notification par défaut : courriel et dans l'application activés.
+- Clé : `Pnmt__StudentNumber__Keys__1` (32 octets, base64), contrôlée au démarrage de l'API ; `--migrate` et `--bootstrap-admin` n'en ont pas besoin.
+- **Recopie vers Keycloak et workers.** Établi sur la source de Wolverine 6.68.4 et par test : API et workers partagent le stockage des messages ; un worker peut reprendre un message local d'un nœud arrêté (ou une reprise planifiée). Sans configuration `Pnmt:Identity`, la recopie finissait en file d'erreurs. Correction : configuration des workers et refus de démarrer sans elle (l'API aussi depuis la revue 1 du groupe 3). Contrepartie : chaque profil de worker reçoit le secret d'administration Keycloak (à fournir au déploiement, Task 17) ; à arbitrer.
 
 ## Corrections de revue
 
@@ -328,7 +407,7 @@ Rédigé avec l'aide de l'IA, à relire.
 | REV-01-017 | Secteur enregistré sous `public` / `private` (`SectorCodes`) ; colonne inchangée, migration non modifiée. Les autres énumérations stockées, JSONB du paramétrage compris, utilisaient déjà les codes du contrat |
 | REV-01-018 | Noms réels des tests reportés dans CT-01-067 et CT-01-068, dossiers `Audit/` et `Security/` cités comme livrés (orchestrateur) |
 | REV-01-019 | `EventCatalogueTests` compare les champs sérialisés (camelCase) de chaque type d'événement au catalogue : présence, noms, aucun en trop |
-| REV-01-020 | Guide A1 : `AddModuleDbContext`. A2 : libellé français par défaut admis dans les erreurs du domaine, le front affichant d'après le code (choix de l'orchestrateur, à valider). A6 : `ProducesValidationProblem(422)` |
+| REV-01-020 | Guide A1 : `AddModuleDbContext`. A2 : libellé français par défaut admis dans les erreurs du domaine, le front affichant d'après le code (validé par l'utilisateur le 2026-12-25). A6 : `ProducesValidationProblem(422)` |
 
 **Vérifications (2026-12-25 ; la CI reste à passer).** Windows : build Release 0 avertissement, `dotnet format --verify-no-changes` conforme, tests hors intégration verts (5 + 235 + 39 + 39 + 220 + 32 = 570). WSL2 (copie neuve, `--no-incremental`) : tests ciblés 105/105, puis toute la catégorie `Integration` 125/125. Licences, vulnérabilités et CI non rejouées ; aucun paquet ajouté ni modifié.
 
@@ -365,24 +444,130 @@ Les dix points de la revue 1 sont levés. Trois points mineurs, corrigés par l'
 
 **Vérifications sur l'état final (2026-12-25 ; la CI reste à passer).** Windows : build Release 0 avertissement, format conforme, 573 tests hors intégration verts, licences conformes. WSL2, copie neuve : `Integration` 125/125. Un premier passage a donné 122/125 : les handlers d'essai invalides étaient découverts par l'hôte de `MessagingHostFixture` ; renommés sans le suffixe `Handler`.
 
-**À arbitrer par l'utilisateur au point d'arrêt du groupe 2**
+**Décisions de l'utilisateur au point d'arrêt du groupe 2 (2026-12-25)** : les quatre recommandations sont validées.
 
-| Sujet | Recommandation |
+| Sujet | Décision |
 |---|---|
-| Refus 403 des politiques d'endpoint absents du journal d'audit | Tracer ceux des opérations d'écriture, avant ou pendant la Task 9 (critère d'acceptation 6) |
+| Refus 403 des politiques d'endpoint absents du journal d'audit | Tracer ceux des opérations d'écriture, en Task 9 (critère d'acceptation 6) ; pas les 401, sans acteur identifié |
 | Rôles de la première connexion sans entrée d'audit | Ajouter l'entrée d'audit en Task 10, sans événement |
 | Compte suspendu lisant le référentiel (POL-003) jusqu'à l'expiration du jeton | Conserver : lecture seule, conforme au plan |
-| Guide A2 : libellé français par défaut admis dans les erreurs du domaine | Valider |
+| Guide A2 : libellé français par défaut admis dans les erreurs du domaine | Admis ; le front affiche d'après le code |
+
+**Décisions de l'utilisateur sur le groupe 3 (2026-12-25)** : neuf recommandations validées, inscrites dans les règles, le contrat et la recette avant le code.
+
+| N° | Décision | Où |
+|---|---|---|
+| 1 | Pas de traitement de sa propre demande d'affiliation ni de modification de sa propre affiliation | RG-035, POL-007 |
+| 2 | Date de fin d'une affiliation automatique avancée par un administrateur : respectée | RG-035 |
+| 3 | Un `institution-admin` peut suspendre un prestataire de sa portée ; réactivation par un `national-admin` | RG-023 |
+| 4 | Il ne réactive pas un compte suspendu par un `national-admin` | RG-018 |
+| 5 | Domaines de courriel : `national-admin` seul | RG-006, POL-008, US-005 |
+| 6 | Il ne renomme ni un `national-admin` ni un autre `institution-admin` | RG-018 |
+| 7 | Un `national-admin` peut retirer une date de fin de compte, sauf pour un prestataire | RG-018, RG-023 |
+| 8 | Courriel déjà utilisé : `409` accepté, bien qu'il révèle l'existence du compte | RG-015 |
+| 9 | Minimum de deux `national-admin` : comptés après une connexion avec second facteur | RG-027 |
+
+Décision de l'utilisateur du 2026-12-28 : un `institution-admin` ne repousse pas une date de fin de compte fixée par un `national-admin` (RG-018). Précisions de l'orchestrateur, validées par l'utilisateur le même jour : cette date sert de plafond, sinon l'avancer puis la repousser contournerait la règle ; une date déjà en base, d'origine inconnue, compte comme nationale.
+
+Précisions de l'orchestrateur, validées par l'utilisateur le 2026-12-28 : la décision 1 vaut pour tous les rôles, `national-admin` compris ; la désactivation d'un prestataire reste au `national-admin` ; la décision 4 couvre aussi la désactivation ; une date plus tardive fixée par un administrateur rétablit le renouvellement ; `emailDomains` absent signifie « inchangé », liste vide « tous retirés ».
+
+### Groupe 3 — revue 1 (`realisation/docs/revues/iteration-01-g3-revue-1.md`)
+
+Rédigé avec l'aide de l'IA, à relire. Les neuf décisions validées (tableau ci-dessus) sont codées dans le même lot.
+
+| Point | Correction |
+|---|---|
+| REV-01-024 | Compte portant `digitization-provider` non révoqué, affectation échue comprise : pour un `institution-admin`, date de fin, entreprise et réactivation refusées (403 `user.role-not-assignable`, tracé). Seule la suspension d'un compte actif reste ouverte (décision 3) |
+| REV-01-025 | Contrat corrigé par l'orchestrateur. Toute réponse des hôtes d'API des tests d'intégration est validée contre le schéma de son opération (`Fixtures/Contract/`) : corps, type de contenu, champ non prévu refusé, mot-clé de schéma inconnu refusé. 400, 401, 415 et 500 non déclarés sont validés comme `Problem`. Les en-têtes ne sont pas vérifiés. Validateur maison sur YamlDotNet (déjà référencé dans la solution) : aucun paquet nouveau |
+| REV-01-026 | `RequireIdentityProvider` au démarrage de l'API servie et de `--bootstrap-admin` (refus avec message, code 1) ; pas pour `--migrate` |
+| REV-01-027 | Activation en attente dans la table `access.pending_activation` (séparée pour ne pas changer l'`ETag` du compte), supprimée après l'envoi |
+| REV-01-028 | RG-027 ne contrôle que la pose ou l'avancement d'une date de fin |
+| REV-01-029 | Date de fin nouvelle refusée si elle n'est pas à venir (422 `accountEndDate`) |
+| REV-01-030 | `reader` sans portée (422 `scopeUnitId`) et contrainte `ck_role_assignment_reader_scope` |
+| REV-01-031 | `InputGuard` (socle) : U+0000 refusé dans la requête et le corps JSON, à toute profondeur ; 422 si l'opération le déclare, sinon 400 ; aucune valeur journalisée |
+| REV-01-032 | Seul le `DELETE` de compte est repris ; 404 = succès |
+| Décisions 1, 2 | 403 `user.self-change-forbidden`, contrôlé une fois la demande ou l'affiliation trouvée (une affiliation absente sous son propre identifiant reste 404). Colonne `affiliation.end_date_brought_forward` |
+| Décision 4 | Colonne `user_profile.status_liftable_by_institution`, fausse par défaut : lignes antérieures et changements automatiques comptent comme nationaux (la Task 13 doit la laisser fausse). Sur un tel compte arrêté, un `institution-admin` ne change pas le statut, même pour le durcir. Un `national-admin` qui renvoie un statut le reprend à son compte |
+| Décision 5 | Comparaison des domaines normalisés, sans ordre ; liste différente : 403 `access.denied`, rien n'est enregistré |
+| Décision 6 | Renommage d'un `institution-admin` ou d'un `national-admin` refusé à un `institution-admin` |
+| Décision 7 | `accountEndDate` absent ou nul distingués à la désérialisation ; retrait réservé au `national-admin`, interdit pour un prestataire (422). Le retrait déclenche la recopie (l'activation Keycloak dépend de la date). Retirer une date inexistante est sans effet |
+| Décision 8 | Aucun code |
+| Décision 9 | Colonne `user_profile.mfa_login_at`, datée à la première requête avec `acr=mfa`, indépendamment d'`auth_time`, sans invalider le cache (l'écriture, sans effet ensuite, peut être refaite tant que le cache n'a pas expiré). La date change une fois l'`ETag` du compte. Les comptes existants ne comptent qu'après une nouvelle requête avec second facteur |
+
+Migration ajoutée : `AddGroup3ReviewRules` (les initiales, commitées, ne sont pas réécrites). Tests adaptés sans affaiblissement : déclaration de domaines par un `national-admin` ; `US007_A_never_connected_national_admin_does_not_count` (le compte « jamais connecté » ne peut plus agir, sous peine d'être compté) ; renommage entre pairs désormais refusé. Onboarding : secret d'identité exigé au démarrage de l'API.
+
+**Vérifications (2026-12-28 ; la CI reste à passer).** Windows : build Release `--no-incremental` 0 avertissement, `dotnet format --verify-no-changes` conforme, 604 tests hors intégration verts (5 + 235 + 55 + 56 + 33 + 220). WSL2, copie neuve : build 0 avertissement, les mêmes 604, puis `Integration` 236/236 en deux lots parallèles (49 `Identity`, 187 autres). Un premier passage a donné 233/236 : la date du second facteur relisait le sujet et vidait le cache (deux tests de révocation), et le refus sur soi précédait le 404 d'une affiliation d'autrui ; code corrigé, tests inchangés. Le validateur de contrat n'a signalé aucun autre écart. Licences, vulnérabilités, web et CI non rejoués ; aucun paquet nouveau.
+
+Contrôle de l'orchestrateur sur le même état (2026-12-28) : build 0 avertissement, format conforme, 604 hors intégration, `Integration` 236/236 en copie WSL neuve, web complet (lint, format, types, tests, build, client d'API stable), contrat valide, licences npm et NuGet conformes, gitleaks sans fuite. Vulnérabilités et CI non rejouées.
+
+**Preuves par mutation** (copie WSL, `--no-incremental`, tests inchangés) : chaque correction retirée fait échouer son test.
+
+| Correction retirée | Test en échec |
+|---|---|
+| Décision 1 (deux handlers) | `RG035_Nobody_decides_or_changes_their_own_affiliation` |
+| Décision 2 | `RG035_An_end_date_brought_forward_is_not_renewed` |
+| Décision 3, puis REV-01-024 | `US014_An_institution_admin_may_only_suspend_a_provider` |
+| Décision 4 | `RG018_An_institution_admin_does_not_lift_a_national_decision` |
+| Décision 5 | `US005_Email_domains_are_changed_by_national_admins_only` |
+| Décision 6 | `US007_An_institution_admin_account_is_managed_by_national_admins_only` |
+| Décision 7 | `RG018_Only_a_national_admin_removes_an_account_end_date` |
+| Décision 9 (comptage, puis enregistrement) | `US007_A_national_admin_counts_after_a_second_factor_sign_in` |
+| 025, champ d'un DTO renommé | les 4 tests de `DisciplineTests` (`ContractViolationException`) |
+| 026 | 2 tests de `StartupRequirementsTests` |
+| 027 | `US006_Activation_email_waits_for_the_account_to_be_active` |
+| 028 | `US007_Postponing_a_national_admin_end_date_is_allowed` |
+| 029 | `US007_A_past_account_end_date_is_refused_on_update` |
+| 030 | `US006_The_reader_role_takes_no_scope` |
+| 031 | `Null_character_is_refused_as_invalid_input` |
+| 032 | `Failed_creation_deletes_the_account_even_after_a_first_refusal` |
+
+**Limites**
+
+- Effets sur la suite : Task 13, désactivation automatique sans marquer l'arrêt comme levable ; Tasks 14 à 16, nouveaux 403, `emailDomains` en lecture seule pour l'`institution-admin`, `null` pour retirer une date ; Task 17, secret d'identité requis par l'API.
+
+### Groupe 3 — revue 2 (`realisation/docs/revues/iteration-01-g3-revue-2.md`)
+
+Rédigé avec l'aide de l'IA, à relire. Dernier tour : la vérification revient à l'orchestrateur.
+
+| Point | Correction | Test |
+|---|---|---|
+| REV-01-033 | `ThrowOnBadRequest` : les erreurs de liaison passent par `GlobalExceptionHandler` (400 ou 415, `request.invalid`), non journalisées. Si l'en-tête `Accept` exclut le JSON, la réponse est écrite quand même, pour que l'exception (qui reprend la valeur) ne soit pas relancée. Le 415 du routage, sans corps, est complété dans `UsePnmtInputGuard` | `UnreadableRequestTests` (7 cas ; journaux de toutes catégories au niveau `Trace`, sauf les lignes d'hébergement qui reprennent l'URL, écartées aussi au niveau livré) |
+| REV-01-034 | `assignRole` prend le verrou `access.national-admins` de `updateUser`, `revokeRole` et du bootstrap, avant toute lecture | `RG023_A_provider_keeps_its_end_date_and_company_under_concurrency` (date, entreprise) |
+| REV-01-035 | Verrou des affiliations du compte, pris avant lecture par la connexion, `updateAffiliation` et `decideAffiliationRequest`. Ordre : demande puis compte ; la connexion le prend avant d'écrire la ligne du compte. Aucune commande ne prend les deux verrous dans l'ordre inverse, ni le verrou national avec celui-ci. La connexion attend, elle n'échoue pas | `RG035_A_sign_in_does_not_overwrite_an_end_date_being_brought_forward`, `RG035_An_approval_does_not_overwrite_a_concurrent_update` |
+| REV-01-036 | Valeur ou nom indécodable : saisie refusée ; jeu de caractères inconnu : 415 | `Null_character_is_refused_as_invalid_input` |
+| REV-01-037 | `statusReservedToNational` : compte non actif, et arrêt non levable ou rôle `digitization-provider` non révoqué (échu compris), `institution-admin` ou `national-admin` actif. Une requête de plus par page. `before` et `after` de l'audit portent `statusLiftableByInstitution` | `RG018_A_stop_reserved_to_national_administrators_is_exposed_and_audited` |
+
+**Plafond de date de fin (décision du 2026-12-28, RG-018).** Colonne `user_profile.national_end_date_ceiling`, fixée par la date qu'un `national-admin` pose ou renvoie (`createUser`, `updateUser`), effacée quand il la retire ; `--bootstrap-admin` ne pose pas de date. Au-delà du plafond : 403 `access.denied`, rien d'enregistré. `before` et `after` de l'audit la portent. Migration ajoutée (`AddNationalEndDateCeiling`), qui fait un plafond de chaque date déjà en base. Tests : `RG018_A_national_end_date_is_a_ceiling_for_institution_admins`, `RG018_Existing_end_dates_become_ceilings` (retour à la migration précédente, lignes ajoutées, reprise).
+
+La simultanéité est réelle : `StatementGate` retient la première écriture par un déclencheur propre au test, le temps que la seconde requête aboutisse ou attende.
+
+**Vérifications (2026-12-28 ; la CI reste à passer).** Windows : build Release `--no-incremental` 0 avertissement, format conforme, 604 tests hors intégration verts (5 + 235 + 55 + 56 + 33 + 220). WSL2, copie neuve : build 0 avertissement, les mêmes 604, `Integration` 250/250 (49 `Identity`, puis 201 autres). Un premier passage en deux lots parallèles a échoué sur 27 tests, tous à l'initialisation de leur fixture (délais dépassés au démarrage des conteneurs, charge de la machine jusqu'à environ 49) ; rejoué en deux lots successifs, sans modifier de délai. Licences, vulnérabilités, web, redocly et CI non rejoués ; aucun paquet ajouté.
+
+Contrôle de l'orchestrateur sur l'état final (2026-12-28), code relu : build 0 avertissement, format conforme, 604 hors intégration, `Integration` 250/250 en copie WSL neuve (deux lots successifs, 37 + 213), web complet, contrat valide, licences npm et NuGet conformes, aucun paquet NuGet vulnérable, gitleaks sans fuite. Ces corrections n'ont pas été revues par un relecteur (deux tours au maximum) ; clôture du groupe 3 acceptée ainsi par l'utilisateur le 2026-12-28.
+
+**Preuves par mutation** (copie WSL, `--no-incremental`, tests inchangés) :
+
+| Correction retirée | Test en échec |
+|---|---|
+| 033 : `ThrowOnBadRequest` | 7 cas de `UnreadableRequestTests` |
+| 033 : exception de liaison journalisée | 6 cas sur 7 (valeur retrouvée dans les journaux) |
+| 033 : corps du 415 de routage | le cas `text/plain` |
+| 034 : verrou dans `assignRole` | les 2 cas de `RG023_A_provider_keeps_its_end_date_and_company_under_concurrency` |
+| 035 : verrou à la connexion | `RG035_A_sign_in_does_not_overwrite_an_end_date_being_brought_forward` |
+| 035 : verrou dans la décision | `RG035_An_approval_does_not_overwrite_a_concurrent_update` |
+| 035 : verrou dans `updateAffiliation` | les 2 tests précédents |
+| 036 : chaîne indécodable, puis jeu de caractères | `Null_character_is_refused_as_invalid_input` |
+| 037 : rôle réservé, puis origine auditée | `RG018_A_stop_reserved_to_national_administrators_is_exposed_and_audited` |
+| Plafond : contrôle, puis pose à la modification et à la création | `RG018_A_national_end_date_is_a_ceiling_for_institution_admins` |
+| Plafond : reprise des lignes | `RG018_Existing_end_dates_become_ceilings` |
 
 ## Etat constate
 
 ## Limites restantes
 
-- Actions Keycloak `webauthn-register` et `CONFIGURE_RECOVERY_AUTHN_CODES` encore actives (REV-01-008), à désactiver en Task 10.
 - Recette sur le poste de développement (Q2) : pas de conditions réseau réelles.
-
-- Appel externe (Keycloak, S3) non annulé avec la transaction : compensation à écrire en Task 10.
-- `national-admin` ne peut pas porter de portée : contrôle à faire dans `assignRole` (Task 10), sinon la contrainte de base donnerait un `500`.
+- Appel externe (Keycloak, S3) non annulé avec la transaction : la création de compte est compensée (Task 10) ; un compte orphelin reste possible si la compensation échoue (procédure en Task 10).
+- Tous les profils de worker reçoivent le secret d'administration Keycloak, car tout hôte peut reprendre une recopie laissée par un autre : à fournir au déploiement (Task 17).
 - Schéma `wolverine` créé au démarrage des hôtes et non par `--migrate` ; rôle PostgreSQL à `INSERT` seul pour l'audit non créé (Task 17).
 
 ## Decision de sortie

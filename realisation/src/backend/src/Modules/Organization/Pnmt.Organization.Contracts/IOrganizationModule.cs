@@ -12,6 +12,9 @@ public interface IOrganizationModule
     /// <summary>Noms par identifiant ; un identifiant inconnu est absent du résultat.</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetUnitNamesAsync(IReadOnlyCollection<Guid> unitIds, CancellationToken ct = default);
 
+    /// <summary>Établissement racine de chaque unité ; un identifiant inconnu est absent du résultat.</summary>
+    Task<IReadOnlyDictionary<Guid, Guid>> GetInstitutionIdsAsync(IReadOnlyCollection<Guid> unitIds, CancellationToken ct = default);
+
     /// <summary>Vrai si <paramref name="ancestorId"/> est l'unité <paramref name="unitId"/> ou l'un de ses ancêtres.</summary>
     Task<bool> IsAncestorOrSelfAsync(Guid ancestorId, Guid unitId, CancellationToken ct = default);
 

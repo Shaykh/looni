@@ -36,13 +36,15 @@ public sealed class AffiliationRequest : AggregateRoot<Guid>
 
     public string? Reason { get; private set; }
 
+    /// <param name="id">Fixé par l'appelant : le numéro chiffré est lié à sa demande (D8).</param>
     public static AffiliationRequest Submit(
+        Guid id,
         Guid userId,
         Guid institutionId,
         AffiliationStatus affiliationStatus,
         byte[]? encryptedStudentNumber,
         string? comment,
-        DateTimeOffset now) => new(Guid.CreateVersion7())
+        DateTimeOffset now) => new(id)
         {
             UserId = userId,
             InstitutionId = institutionId,
@@ -52,4 +54,30 @@ public sealed class AffiliationRequest : AggregateRoot<Guid>
             Status = AffiliationRequestStatus.Pending,
             RequestedAt = now,
         };
+
+    public void Approve(Guid decidedBy, DateOnly endDate, string? reason, DateTimeOffset now)
+    {
+        Decide(AffiliationRequestStatus.Approved, decidedBy, reason, now);
+        EndDate = endDate;
+    }
+
+    public void Reject(Guid decidedBy, string reason, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        Decide(AffiliationRequestStatus.Rejected, decidedBy, reason, now);
+    }
+
+    // Une demande n'est décidée qu'une fois ; l'appelant l'a vérifié sous verrou.
+    private void Decide(AffiliationRequestStatus status, Guid decidedBy, string? reason, DateTimeOffset now)
+    {
+        if (Status != AffiliationRequestStatus.Pending)
+        {
+            throw new InvalidOperationException("The affiliation request has already been decided.");
+        }
+
+        Status = status;
+        DecidedBy = decidedBy;
+        DecidedAt = now;
+        Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+    }
 }

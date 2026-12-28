@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -49,10 +50,16 @@ public sealed class HealthAndErrorsTests(PlatformContainersFixture containers) :
     private WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            builder.UseSetting(
+                "Pnmt:StudentNumber:Keys:1", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
             foreach (var (key, value) in containers.GetSettings())
             {
                 builder.UseSetting(key, value);
             }
+
+            // Exigée au démarrage ; aucun appel au fournisseur d'identité ici.
+            builder.UseSetting("Pnmt:Identity:BaseUrl", "http://identity.test.invalid");
+            builder.UseSetting("Pnmt:Identity:AdminClientSecret", Guid.NewGuid().ToString("N"));
 
             builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, FailingStartupFilter>());
         });

@@ -80,7 +80,7 @@ L'accès « réservé à l'établissement » repose sur l'**affiliation** de l'u
 | Source d'affiliation | Statut |
 |---|---|
 | Rôle de gestion dans l'établissement | Implicite |
-| Domaine de courriel institutionnel déclaré par l'établissement (ex. `@univ-xxx.ci`) et vérifié | Automatique |
+| Domaine de courriel institutionnel déclaré pour l'établissement par un `national-admin` (ex. `@univ-xxx.ci`) et vérifié | Automatique |
 | Déclaration de l'utilisateur validée par un `institution-admin` | Manuelle |
 | Fédération SSO avec l'établissement (USR-008, ultérieur) | Automatique |
 
@@ -167,11 +167,11 @@ Colonnes : **Ressource · Action · Rôles (politique d'endpoint) · Condition c
 | POL-001 | Établissement | Créer, modifier, désactiver | `national-admin` | — |
 | POL-002 | Unité organisationnelle | Créer, modifier, déplacer, désactiver | `national-admin`, `institution-admin` | `institution-admin` : unité dans sa portée |
 | POL-003 | Référentiel (unités, disciplines, types) | Lire | Anonyme | Unités actives uniquement pour l'anonyme |
-| POL-004 | Comptes et affectations de rôle | Lire, créer, modifier, révoquer | `national-admin`, `institution-admin` | `institution-admin` : portée cible ⊂ sa portée, rôle attribuable (§2) ; jamais sur son propre compte |
+| POL-004 | Comptes et affectations de rôle | Lire, créer, modifier, révoquer | `national-admin`, `institution-admin` | `institution-admin` : portée cible ⊂ sa portée, rôle attribuable (§2) ; jamais sur son propre compte ; comptes `institution-admin` et `digitization-provider` : restrictions de RG-018 et RG-023 |
 | POL-005 | Journal d'audit | Lire, exporter | `national-admin`, `institution-admin` | `institution-admin` : entrées de sa portée |
 | POL-006 | Paramètres généraux, référentiel des disciplines et types | Modifier | `national-admin` | — |
-| POL-007 | Affiliation | Valider (`decideAffiliationRequest`), modifier ou révoquer (`updateAffiliation`) | `national-admin`, `institution-admin` | Établissement dans la portée |
-| POL-008 | Paramétrage d'établissement (niveaux de validation, défauts de diffusion, domaines de courriel) | Modifier | `national-admin`, `institution-admin` | Portée |
+| POL-007 | Affiliation | Valider (`decideAffiliationRequest`), modifier ou révoquer (`updateAffiliation`) | `national-admin`, `institution-admin` | Établissement dans la portée ; jamais sa propre demande ni sa propre affiliation (RG-035) |
+| POL-008 | Paramétrage d'établissement (niveaux de validation, défauts de diffusion, domaines de courriel) | Modifier | `national-admin`, `institution-admin` | Portée ; domaines de courriel : `national-admin` seul (RG-006) |
 
 ### Documents et circuit de validation
 
@@ -273,7 +273,7 @@ Durées : jeton d'accès 5 min, refresh 30 min glissant (8 h max) pour le back-o
 | Administration | Paramètres, import en masse, création d'établissement |
 | Préservation | Échec d'intégrité, restauration |
 
-**Alimentation** : attribut `[Audited]` sur la commande ; le middleware enregistre un message local durable dans la transaction de la commande (refus et échecs : hors transaction, `outcome = denied` ou `failed`), traité par le module Audit. Le message reste dans PostgreSQL et ne transite pas par RabbitMQ (données personnelles) ; Audit ne consomme pas les événements d'intégration. `UPDATE` et `DELETE` sont refusés par un déclencheur, quel que soit le rôle PostgreSQL.
+**Alimentation** : attribut `[Audited]` sur la commande ; le middleware enregistre un message local durable dans la transaction de la commande (refus et échecs : hors transaction, `outcome = denied` ou `failed`), traité par le module Audit. Le message reste dans PostgreSQL et ne transite pas par RabbitMQ (données personnelles) ; Audit ne consomme pas les événements d'intégration. Un 403 prononcé par la politique d'un endpoint d'écriture, avant le bus, est aussi tracé (`outcome = denied`) : l'endpoint déclare sa commande par `Audits<TCommand>()` ; les 401 et les lectures ne le sont pas. `UPDATE` et `DELETE` sont refusés par un déclencheur, quel que soit le rôle PostgreSQL.
 
 **Authentification** : les événements de connexion sont conservés 1 an par Keycloak ; leur import dans le journal est prévu à l'itération 06, avec l'écran de consultation.
 

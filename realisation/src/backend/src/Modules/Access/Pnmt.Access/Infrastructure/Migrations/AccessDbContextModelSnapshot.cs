@@ -34,6 +34,12 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         .HasColumnType("date")
                         .HasColumnName("end_date");
 
+                    b.Property<bool>("EndDateBroughtForward")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("end_date_brought_forward");
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid")
                         .HasColumnName("institution_id");
@@ -211,10 +217,24 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("ck_role_assignment_national_scope", "scope_unit_id IS NULL OR role <> 'national-admin'");
 
+                            t.HasCheckConstraint("ck_role_assignment_reader_scope", "scope_unit_id IS NULL OR role <> 'reader'");
+
                             t.HasCheckConstraint("ck_role_assignment_role", "role IN ('national-admin', 'institution-admin', 'library-manager', 'validator', 'digitization-provider', 'supervisor', 'depositor', 'reader')");
 
                             t.HasCheckConstraint("ck_role_assignment_scope", "scope_unit_id IS NOT NULL OR role IN ('national-admin', 'reader', 'depositor', 'supervisor')");
                         });
+                });
+
+            modelBuilder.Entity("Pnmt.Access.Domain.Users.PendingActivation", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_pending_activation");
+
+                    b.ToTable("pending_activation", "access");
                 });
 
             modelBuilder.Entity("Pnmt.Access.Domain.Users.UserProfile", b =>
@@ -252,6 +272,14 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_login_at");
 
+                    b.Property<DateTimeOffset?>("MfaLoginAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mfa_login_at");
+
+                    b.Property<DateOnly?>("NationalEndDateCeiling")
+                        .HasColumnType("date")
+                        .HasColumnName("national_end_date_ceiling");
+
                     b.Property<string>("NotificationPrefs")
                         .HasColumnType("jsonb")
                         .HasColumnName("notification_prefs");
@@ -266,6 +294,12 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
+
+                    b.Property<bool>("StatusLiftableByInstitution")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("status_liftable_by_institution");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -338,6 +372,16 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_role_assignment_user");
+                });
+
+            modelBuilder.Entity("Pnmt.Access.Domain.Users.PendingActivation", b =>
+                {
+                    b.HasOne("Pnmt.Access.Domain.Users.UserProfile", null)
+                        .WithOne()
+                        .HasForeignKey("Pnmt.Access.Domain.Users.PendingActivation", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pending_activation_user");
                 });
 #pragma warning restore 612, 618
         }

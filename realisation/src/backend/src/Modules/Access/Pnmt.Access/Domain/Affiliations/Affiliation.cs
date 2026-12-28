@@ -25,6 +25,9 @@ public sealed class Affiliation : Entity<Guid>
 
     public DateTimeOffset? RevokedAt { get; private set; }
 
+    /// <summary>Un administrateur a avancé la date de fin : la connexion ne la repousse plus (RG-035).</summary>
+    public bool EndDateBroughtForward { get; private set; }
+
     public static Affiliation Create(
         Guid userId,
         Guid institutionId,
@@ -40,4 +43,34 @@ public sealed class Affiliation : Entity<Guid>
             StartDate = startDate,
             EndDate = endDate,
         };
+
+    /// <summary>Renouvellement automatique (RG-035) : l'échéance ne recule jamais, le statut est conservé.</summary>
+    /// <returns>Vrai si l'échéance a été repoussée.</returns>
+    public bool Renew(DateOnly endDate)
+    {
+        if (EndDateBroughtForward || EndDate is not { } current || current >= endDate)
+        {
+            return false;
+        }
+
+        EndDate = endDate;
+        return true;
+    }
+
+    /// <returns>Vrai si le statut ou la date de fin a changé ; une valeur absente ne change rien.</returns>
+    public bool Change(AffiliationStatus? status, DateOnly? endDate)
+    {
+        var changed = (status is { } newStatus && newStatus != Status) || (endDate is not null && endDate != EndDate);
+        // Une date avancée est respectée ; une date plus tardive rétablit le renouvellement.
+        if (endDate is { } next && EndDate is { } current && next != current)
+        {
+            EndDateBroughtForward = next < current;
+        }
+
+        Status = status ?? Status;
+        EndDate = endDate ?? EndDate;
+        return changed;
+    }
+
+    public void Revoke(DateTimeOffset now) => RevokedAt = now;
 }

@@ -367,7 +367,7 @@ Expected: pour chaque politique, cas autorisé, rôle refusé et rôle sensible 
 - Create: `M/Organization/Pnmt.Organization/Application/{Units,Settings,Disciplines}/` (un fichier par cas d'usage), `Endpoints/{OrganizationUnitEndpoints,InstitutionSettingsEndpoints,DisciplineEndpoints}.cs`
 - Test: `T/Pnmt.IntegrationTests/Organization/`
 
-- [ ] **Step 1: Opérations (11)**
+- [x] **Step 1: Opérations (11)**
 
 `createInstitution`, `createOrganizationUnit`, `updateOrganizationUnit`, `listOrganizationUnits`, `getOrganizationUnit`, `getOrganizationUnitHistory`, `getInstitutionSettings`, `updateInstitutionSettings`, `createDiscipline`, `updateDiscipline`, `listDisciplines` ; plus `listPublicOrganizations` (unités actives, sans filtre « document publié » avant 04).
 
@@ -376,11 +376,13 @@ Expected: pour chaque politique, cas autorisé, rôle refusé et rôle sensible 
 - L'historique affiche le nom de l'auteur, obtenu par `IAccessModule`.
 - Les surfaces publiques ne renvoient que l'actif ; `listDisciplines` marque `active` pour les écrans d'administration authentifiés.
 
-- [ ] **Step 2: Événements et audit**
+- [x] **Step 2: Événements et audit**
 
 `organization.unit-created.v1`, `organization.unit-updated.v1` ; `[Audited]` sur toutes les écritures.
 
-- [ ] **Step 3: Vérifier**
+Ajout du 2026-12-25 (décision de l'utilisateur) : un 403 prononcé par la politique d'endpoint sur une opération d'écriture produit une entrée d'audit `denied` (critère 6) ; pas les 401. Mécanisme dans le socle, valable pour les tâches 10 et 11, avec un test : rôle insuffisant et MFA absente.
+
+- [x] **Step 3: Vérifier**
 
 Run: `[V-INT]` filtré sur `~IntegrationTests.Organization`
 Expected: un test par critère de US-001 à US-005 et US-016 prouvable en 01 ; 412 et 428 ; deux créations simultanées du même sigle ou du même domaine → une seule réussit, l'autre reçoit 409.
@@ -392,11 +394,11 @@ Expected: un test par critère de US-001 à US-005 et US-016 prouvable en 01 ; 4
 - Create: `M/Access/Pnmt.Access.Contracts/IntegrationEvents/{RoleAssignedV1,RoleRevokedV1}.cs`, `Pnmt.Api/Commands/BootstrapAdminCommand.cs`
 - Test: `T/Pnmt.IntegrationTests/Access/{Users,Roles}Tests.cs`, `T/Pnmt.IntegrationTests/Identity/IdentityProviderTests.cs`
 
-- [ ] **Step 1: Client d'administration Keycloak**
+- [x] **Step 1: Client d'administration Keycloak**
 
 Appels REST typés écrits à la main (création, activation et désactivation, rôles, courriel d'actions, fin de sessions) avec le compte de service `pnmt-api-admin` et `AddStandardResilienceHandler` (pas de reprise automatique sur la création). Indisponible → `identity.unavailable`. L'UUID du client `pnmt-api`, fixé dans le realm (`docs/keycloak/README.md`), est lu en configuration : le compte de service n'a pas le droit de le rechercher (REV-01-004). Désactiver dans le realm les actions `webauthn-register` et `CONFIGURE_RECOVERY_AUTHN_CODES`, avec un test (REV-01-008).
 
-- [ ] **Step 2: Opérations (7)**
+- [x] **Step 2: Opérations (7)**
 
 `listUsers`, `createUser`, `getUser`, `updateUser`, `assignRole`, `revokeRole`, `confirmRoleAssignments`.
 
@@ -404,13 +406,14 @@ Appels REST typés écrits à la main (création, activation et désactivation, 
 - Rôles attribuables selon RG-017 et portée selon D7 ; prestataire : entreprise et date de fin obligatoires (RG-023) ; jamais son propre compte (RG-018).
 - RG-027 : révocation, suspension ou date de fin qui laisserait moins de deux `national-admin` actifs → `user.last-national-admins`, sous verrou consultatif.
 - Suspension selon H2 ; elle met fin aux sessions Keycloak.
+- Ajout du 2026-12-25 (décision de l'utilisateur) : les rôles `reader` et `depositor` donnés à la première connexion produisent une entrée d'audit, dans la même transaction et une seule fois sous accès concurrents ; pas d'événement.
 - `confirmRoleAssignments` : tout ou rien ; une affectation hors portée ou personnelle → 403, rien n'est confirmé.
 
-- [ ] **Step 3: Premier administrateur**
+- [x] **Step 3: Premier administrateur**
 
 `Pnmt.Api --bootstrap-admin` lit le courriel dans `PNMT_BOOTSTRAP_ADMIN_EMAIL`, crée le premier `national-admin` et refuse s'il en existe déjà un. L'action est auditée. La règle RG-027 s'applique dès que deux administrateurs existent.
 
-- [ ] **Step 4: Vérifier**
+- [x] **Step 4: Vérifier**
 
 Run: `[V-INT]` filtré sur `~IntegrationTests.Access|~IdentityProviderTests`
 Expected: un test par critère de US-006, US-007 et US-014 prouvable en 01 ; panne de base simulée → aucun compte orphelin dans Keycloak ; deux révocations simultanées de `national-admin` → une seule passe au plus et il en reste deux ; contre un Keycloak réel : création, courriel reçu dans MailHog, suspension → connexion refusée.
@@ -423,7 +426,7 @@ Expected: un test par critère de US-006, US-007 et US-014 prouvable en 01 ; pan
 - Modify: `realisation/contract-coverage.json` (`currentIteration` = 1)
 - Test: `T/Pnmt.IntegrationTests/Access/AffiliationTests.cs`, `ProfileTests.cs`
 
-- [ ] **Step 1: Opérations (6)**
+- [x] **Step 1: Opérations (6)**
 
 `getMyProfile`, `updateMyProfile`, `requestAffiliation`, `listAffiliationRequests`, `decideAffiliationRequest`, `updateAffiliation`.
 
@@ -433,7 +436,7 @@ Expected: un test par critère de US-006, US-007 et US-014 prouvable en 01 ; pan
 - Numéro d'étudiant (RG-039) : chiffré (D8), déchiffré uniquement pour l'`institution-admin` de l'établissement.
 - `guestGrants` reste vide jusqu'à l'itération 03.
 
-- [ ] **Step 2: Vérifier**
+- [x] **Step 2: Vérifier**
 
 Run: `[V-BACK]` puis `[V-INT]`
 Expected: un test par critère de US-008, US-011, US-012 et US-013 ; numéro d'étudiant absent de la réponse faite à un `national-admin` et illisible en base ; test de couverture vert avec **25 opérations** dues.
@@ -481,6 +484,8 @@ Profil `background`, chaque nuit à 01:00 (heure d'Abidjan) et au démarrage si 
 3. numéros d'étudiant effacés 30 jours après la décision (RG-039) ;
 4. partitions d'audit des trois mois suivants.
 
+Ajout du 2026-12-28 : une désactivation automatique laisse `status_liftable_by_institution` à faux ; seul un `national-admin` peut la lever (RG-018).
+
 - [ ] **Step 2: Vérifier**
 
 Run: `[V-INT]` filtré sur `~JobsTests`
@@ -500,7 +505,7 @@ Expected: avec une horloge de test, chaque échéance produit son effet une seul
 
 - [ ] **Step 2: Écrans « Référentiel »**
 
-Arbre des établissements et unités (chargement par niveau, recherche, unités inactives), création, modification, déplacement et désactivation avec motif, historique, paramétrage (niveaux, diffusion par défaut, domaines), disciplines. Types proposés limités aux enfants autorisés. 412 → proposition de recharger ; 422 → message sur le champ ; états vides et erreurs explicites.
+Arbre des établissements et unités (chargement par niveau, recherche, unités inactives), création, modification, déplacement et désactivation avec motif, historique, paramétrage (niveaux, diffusion par défaut, domaines), disciplines. Types proposés limités aux enfants autorisés. 412 → proposition de recharger ; 422 → message sur le champ ; états vides et erreurs explicites. Domaines de courriel en lecture seule pour un `institution-admin` (RG-006, ajout du 2026-12-28).
 
 - [ ] **Step 3: Vérifier**
 
@@ -516,6 +521,8 @@ Expected: tests des formulaires, de l'élévation MFA (client OIDC simulé), du 
 - [ ] **Step 1: Écrans**
 
 Liste paginée et filtrée (recherche, rôle, unité, statut), détail, création (champs prestataire conditionnels), attribution avec choix de portée limité à celle de l'acteur, révocation et suspension avec confirmation, confirmation d'affectations par sélection, demandes d'affiliation (approuver avec date de fin, refuser avec motif), modification et révocation d'affiliation. Aucune action proposée sur son propre compte.
+
+Ajout du 2026-12-28 : ne pas proposer les actions réservées au `national-admin` (RG-018, RG-023 ; pour un compte arrêté, `User.statusReservedToNational` l'indique) ; `accountEndDate` à `null` retire la date, absent la laisse inchangée ; expliquer le 403 d'un report au-delà de la date fixée par un `national-admin`.
 
 - [ ] **Step 2: Vérifier**
 
@@ -555,7 +562,7 @@ Expected: tests verts, axe sans violation, aucun jeton dans le HTML ni dans les 
 
 - [ ] **Step 2: Composition**
 
-Images `ghcr.io/.../pnmt-*` d'un tag `v0.1.0-rc.N` ; tâche `migrate` avant l'API ; worker `background` ; portail, back-office ; PostgreSQL, RabbitMQ, RustFS, Valkey ; Keycloak en mode production, configuré par `keycloak-config-cli` à partir du realm du dépôt (README Keycloak : pas d'import manuel hors du poste de développement) ; MailHog en accès restreint. Seul Caddy est exposé, en HTTPS. Tous les secrets sont dans un `.env` non suivi. OpenSearch, ClamAV et SFTP viennent avec les itérations qui les utilisent.
+Images `ghcr.io/.../pnmt-*` d'un tag `v0.1.0-rc.N` ; tâche `migrate` avant l'API ; worker `background` ; portail, back-office ; PostgreSQL, RabbitMQ, RustFS, Valkey ; Keycloak en mode production, configuré par `keycloak-config-cli` à partir du realm du dépôt (README Keycloak : pas d'import manuel hors du poste de développement) ; MailHog en accès restreint. Seul Caddy est exposé, en HTTPS. Tous les secrets sont dans un `.env` non suivi, dont celui de l'administration Keycloak, exigé au démarrage par l'API et par les workers. OpenSearch, ClamAV et SFTP viennent avec les itérations qui les utilisent.
 
 - [ ] **Step 3: Documentation et contrôle**
 

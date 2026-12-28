@@ -46,4 +46,12 @@ public sealed class RoleAssignment : Entity<Guid>
             GrantedAt = now,
         };
     }
+
+    /// <summary>Non révoquée et non échue ce jour-là.</summary>
+    public bool IsActiveOn(DateOnly today) => RevokedAt is null && (EndDate is not { } end || end >= today);
+
+    public void Revoke(DateTimeOffset now) => RevokedAt = now;
+
+    /// <summary>Revue périodique (RG-025).</summary>
+    public void Confirm(DateTimeOffset now) => ConfirmedAt = now;
 }

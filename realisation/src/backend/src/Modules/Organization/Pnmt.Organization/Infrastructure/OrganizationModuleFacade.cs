@@ -34,6 +34,17 @@ public sealed class OrganizationModuleFacade(IServiceScopeFactory scopes) : IOrg
             .ConfigureAwait(false));
     }
 
+    public Task<IReadOnlyDictionary<Guid, Guid>> GetInstitutionIdsAsync(
+        IReadOnlyCollection<Guid> unitIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(unitIds);
+
+        return QueryAsync<IReadOnlyDictionary<Guid, Guid>>(async db => await db.Units
+            .Where(u => unitIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.InstitutionId, ct)
+            .ConfigureAwait(false));
+    }
+
     public Task<bool> IsAncestorOrSelfAsync(Guid ancestorId, Guid unitId, CancellationToken ct = default) =>
         QueryAsync(db => db.Closure.AnyAsync(c => c.AncestorId == ancestorId && c.DescendantId == unitId, ct));
 

@@ -18,6 +18,7 @@ internal sealed class AffiliationConfiguration : IEntityTypeConfiguration<Affili
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Status).HasCode();
         builder.Property(a => a.Source).HasCode();
+        builder.Property(a => a.EndDateBroughtForward).HasDefaultValue(false);
         builder.HasOne<UserProfile>().WithMany().HasForeignKey(a => a.UserId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_affiliation_user");
         builder.HasIndex(a => a.UserId).HasDatabaseName("ix_aff_user");

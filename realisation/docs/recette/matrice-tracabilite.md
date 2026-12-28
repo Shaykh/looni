@@ -21,6 +21,7 @@
 | US-005.2 | Il suit ces trois niveaux dans l'ordre | Must | CT-01-015, CT-01-017 | Partiel — prouvé : paramétrage enregistré ; reste : circuit appliqué au document (itération 03) | À jouer |
 | US-005.3 | L'enregistrement est refusé (RG-007) | Must | CT-01-016 | Complet | À jouer |
 | US-005.4 | Le document conserve le circuit en vigueur à sa soumission | Must | CT-01-015 | Partiel — prouvé : paramétrage enregistré seulement ; reste : circuit figé à la soumission (itération 03) | À jouer |
+| US-005.5 | L'action est refusée ; les domaines sont conservés (RG-006) | Must | CT-01-016 | Complet | À jouer |
 | US-006.1 | Mariam reçoit un courriel d'activation et, à sa première connexion, doit enrôler un second facteur | Must | CT-01-001, CT-01-023, CT-01-024 | Complet | À jouer |
 | US-006.2 | Le validateur ne voit que les documents de cette UFR et de ses descendants | Must | CT-01-025 | Partiel — prouvé : garde et filtre de portée ; reste : documents visibles limités à l'UFR (itération 03) | À jouer |
 | US-006.3 | L'action est refusée (`user.role-not-assignable` / `access.out-of-scope`) | Must | CT-01-026 | Complet | À jouer |
@@ -76,6 +77,9 @@ Refus par rôle, par portée ou sans MFA, règles de gestion complémentaires et
 | CT-01-069 | Ne pas envoyer deux fois un courriel | RG-250 · catalogue §5 |
 | CT-01-070 | Ne pas exposer de donnée personnelle | critère 8 du plan |
 | CT-01-071 | Utiliser les écrans aux trois tailles | QUA-001 |
+| CT-01-072 | Protéger le compte d'un administrateur d'établissement | RG-018 |
+| CT-01-073 | Encadrer la gestion d'un prestataire et des dates de fin de compte | RG-018, RG-023 |
+| CT-01-074 | Encadrer sa propre affiliation et la date de fin avancée | RG-035 |
 
 ### Scénarios de recette du cahier des besoins
 

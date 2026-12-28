@@ -20,6 +20,13 @@ public static class OrganizationErrors
     public static Error HasActiveChildren { get; } = new(
         ErrorCodes.OrganizationHasActiveChildren, "Des sous-unités sont encore actives.", ErrorCategory.Conflict);
 
+    /// <summary>Refus de rôle que seul le handler peut prononcer (établissement racine : POL-001).</summary>
+    public static Error AccessDenied { get; } =
+        new(ErrorCodes.AccessDenied, "Droits insuffisants.", ErrorCategory.Forbidden);
+
+    public static Error Stale { get; } = new(
+        ErrorCodes.ConcurrencyStale, "La ressource a été modifiée entre-temps.", ErrorCategory.PreconditionFailed);
+
     public static Error Duplicate { get; } = new(
         ErrorCodes.OrganizationDuplicate, "Nom ou sigle déjà utilisé par une unité active.", ErrorCategory.Conflict);
 

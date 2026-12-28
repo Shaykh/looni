@@ -131,7 +131,7 @@ Notation : *champ* (type, classification). Tous les UUID sont des identifiants i
 - `requestId` (uuid, internal), `userId` (uuid, internal), `institutionId` (uuid, internal), `decision` (string, internal : `approved`, `rejected`)
 
 **`access.affiliation-changed.v1`**
-- `userId` (uuid, internal), `institutionId` (uuid, internal), `change` (string, internal : `granted`, `updated`, `revoked`, `expired` ; `updated` = statut ou date de fin modifiés par `updateAffiliation`), `source` (string, internal)
+- `userId` (uuid, internal), `institutionId` (uuid, internal), `change` (string, internal : `granted`, `updated`, `revoked`, `expired` ; `granted` = créée ou renouvelée automatiquement (RG-035), ou demande approuvée ; `updated` = statut ou date de fin modifiés par `updateAffiliation`), `source` (string, internal)
 
 ### 4.3 Catalog
 

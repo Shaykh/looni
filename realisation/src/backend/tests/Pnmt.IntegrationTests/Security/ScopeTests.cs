@@ -147,7 +147,7 @@ public sealed class ScopeTests(SecurityApiFixture api) : IClassFixture<SecurityA
     {
         var user = await api.AddUserAsync(Guid.NewGuid().ToString(), assignment);
         await using var scope = api.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<Access.Infrastructure.AccessDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<Pnmt.Access.Infrastructure.AccessDbContext>();
         return db.RoleAssignments.Single(a => a.UserId == user).Id;
     }
 
