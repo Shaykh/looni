@@ -17,7 +17,7 @@ using Shouldly;
 namespace Pnmt.IntegrationTests.Access;
 
 /// <summary>API réelle ; le fournisseur d'identité est en mémoire.</summary>
-public sealed class AccessApiFixture(PlatformContainersFixture containers) : ApiFixture(containers)
+public class AccessApiFixture(PlatformContainersFixture containers) : ApiFixture(containers)
 {
     public const string Users = "/api/backoffice/v1/users";
     public const string Me = "/api/public/v1/me";

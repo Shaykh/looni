@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Pnmt.Audit.Domain;
+using Pnmt.Infrastructure.Common.Scheduling;
 
 namespace Pnmt.Audit.Infrastructure;
 
@@ -12,6 +13,7 @@ public sealed class AuditDbContext(DbContextOptions<AuditDbContext> options) : D
         ArgumentNullException.ThrowIfNull(modelBuilder);
 
         modelBuilder.HasDefaultSchema(AuditModule.Name);
+        modelBuilder.MapScheduledJobs();
         modelBuilder.Entity<AuditEntry>(entry =>
         {
             // La table est partitionnée : sa création est écrite en SQL dans la migration.

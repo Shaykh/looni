@@ -40,6 +40,15 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("end_date_brought_forward");
 
+                    b.PrimitiveCollection<DateOnly[]>("ExpiryNoticeEndDates")
+                        .IsRequired()
+                        .HasColumnType("date[]")
+                        .HasColumnName("expiry_notice_end_dates");
+
+                    b.Property<DateOnly?>("ExpiryPublishedFor")
+                        .HasColumnType("date")
+                        .HasColumnName("expiry_published_for");
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid")
                         .HasColumnName("institution_id");
@@ -225,6 +234,27 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Pnmt.Access.Domain.Users.AccountExpiryMark", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.HasKey("UserId", "Kind", "EndDate")
+                        .HasName("pk_account_expiry_mark");
+
+                    b.ToTable("account_expiry_mark", "access");
+                });
+
             modelBuilder.Entity("Pnmt.Access.Domain.Users.PendingActivation", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -289,6 +319,10 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("provider_company");
 
+                    b.Property<DateOnly?>("ProviderEndedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("provider_ended_on");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -344,6 +378,23 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Pnmt.Infrastructure.Common.Scheduling.ScheduledJob", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateOnly>("LastRunOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_run_on");
+
+                    b.HasKey("Name")
+                        .HasName("pk_scheduled_job");
+
+                    b.ToTable("scheduled_job", "access");
+                });
+
             modelBuilder.Entity("Pnmt.Access.Domain.Affiliations.Affiliation", b =>
                 {
                     b.HasOne("Pnmt.Access.Domain.Users.UserProfile", null)
@@ -372,6 +423,16 @@ namespace Pnmt.Access.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_role_assignment_user");
+                });
+
+            modelBuilder.Entity("Pnmt.Access.Domain.Users.AccountExpiryMark", b =>
+                {
+                    b.HasOne("Pnmt.Access.Domain.Users.UserProfile", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_account_expiry_mark_user");
                 });
 
             modelBuilder.Entity("Pnmt.Access.Domain.Users.PendingActivation", b =>

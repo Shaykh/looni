@@ -739,7 +739,7 @@ paths:
                 displayName: {type: string, maxLength: 200}
                 status: {type: string, enum: [active, suspended, disabled]}
                 providerCompany: {type: string, maxLength: 200}
-                accountEndDate: {type: [string, 'null'], format: date, description: "Absent : inchangee ; null : retiree (national-admin seulement, refuse pour un prestataire)"}
+                accountEndDate: {type: [string, 'null'], format: date, description: "Absent : inchangee ; null : retiree (national-admin seulement ; 422 tant qu'un role prestataire est en cours ; sinon met fin a la qualite de prestataire)"}
       responses:
         '200':
           description: Compte

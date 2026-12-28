@@ -29,6 +29,12 @@ public sealed class UserProfile : AggregateRoot<Guid>
     public DateOnly? AccountEndDate { get; private set; }
 
     /// <summary>
+    /// Jour du retrait de la date de fin qui a mis fin à la qualité de prestataire (RG-023) : une affectation
+    /// terminée avant ce jour ne fait plus du compte un prestataire.
+    /// </summary>
+    public DateOnly? ProviderEndedOn { get; private set; }
+
+    /// <summary>
     /// Date de fin fixée par un <c>national-admin</c> : un administrateur d'établissement ne la dépasse pas (RG-018).
     /// Absente : aucun plafond.
     /// </summary>
@@ -91,6 +97,8 @@ public sealed class UserProfile : AggregateRoot<Guid>
         ProviderCompany = string.IsNullOrWhiteSpace(providerCompany) ? null : providerCompany.Trim();
 
     public void SetAccountEndDate(DateOnly? accountEndDate) => AccountEndDate = accountEndDate;
+
+    public void EndProviderStatus(DateOnly day) => ProviderEndedOn = day;
 
     public void SetNationalEndDateCeiling(DateOnly? ceiling) => NationalEndDateCeiling = ceiling;
 

@@ -561,6 +561,185 @@ Contrôle de l'orchestrateur sur l'état final (2026-12-28), code relu : build 0
 | Plafond : contrôle, puis pose à la modification et à la création | `RG018_A_national_end_date_is_a_ceiling_for_institution_admins` |
 | Plafond : reprise des lignes | `RG018_Existing_end_dates_become_ceilings` |
 
+### Groupe 4 (tâches 12 et 13) — préparation du contrat (2026-12-28)
+
+Référence de base : `0cd31f0` (groupe 3), CI verte (déclaré par l'utilisateur le 2026-12-28). Ajouts de l'orchestrateur avant le code, à valider par l'utilisateur au point d'arrêt :
+
+| Sujet | Choix |
+|---|---|
+| Préavis d'échéance | Nouvel événement `access.affiliation-expiring.v1` : le plan fait envoyer ce courriel par une tâche du module Access, qui ne publie pas les commandes de Notification |
+| `notification.send.v1` | `variables` limitées aux identifiants, codes et dates ; adresse, noms et motif relus à l'envoi |
+| `access.affiliation-changed.v1` | Non consommé en V1 : la matrice RG-250 n'a pas de gabarit |
+| Tables | `notification.notification` et `<module>.scheduled_job` décrites au DAT §8.8 |
+| Comptes ordinaires échus | Statut inchangé (seul le prestataire est désactivé, RG-023), mais recopie vers Keycloak à l'échéance, pour y fermer aussi la connexion |
+
+Décisions de l'utilisateur (2026-12-28) : préavis au prestataire 30 jours avant la fin de son compte (nouvel événement `access.provider-account-expiring.v1`) et purge de l'historique d'envoi après 6 mois, dans le traitement quotidien. Origine de ces questions : RG-252 rend obligatoire une notification d'« expiration de compte prestataire » que la matrice RG-250 ne prévoit pas ; la durée de 6 mois de l'historique d'envoi (DAT §7) n'a pas de tâche de purge au plan.
+
+Décision de l'utilisateur (2026-12-28) : WSL ne sert plus qu'aux tests d'intégration ciblés, le poste étant saturé ; la campagne complète passe par la CI (plan, Q5). Le groupe 5 ne démarre pas avant une CI verte sur le groupe 4.
+
+### Groupe 4 — corrections de la revue 1 (`realisation/docs/revues/iteration-01-g4-revue-1.md`)
+
+Corrections du 2026-12-28, rédigées avec l'aide de l'IA, à relire. Décisions de l'utilisateur transmises par l'orchestrateur : REV-01-038 option A, REV-01-042 option B. Contrat, règles, DAT, guide et recette mis à jour par l'orchestrateur.
+
+| Point | Correction | Preuve |
+|---|---|---|
+| 038 | Préavis selon le critère de la désactivation. Un `national-admin` retire la date de fin d'un prestataire sans rôle en cours ; colonne `user_profile.provider_ended_on` (migration `AddProviderEndedOn`), audit avant et après ; une affectation terminée avant ce jour ne compte plus, pour la protection, le préavis, la désactivation et l'annuaire | `US014_Removing_the_end_date_ends_the_provider_status`, `A_provider_whose_role_has_expired_is_still_warned_before_being_disabled` ; mutations M38a, M38b |
+| 039 | Abandon sur les seuls codes étendus du Guide A11. MailKit 5.2.0 n'expose pas le code étendu : il est lu en tête de `ResponseText`, avec ou sans annonce d'`ENHANCEDSTATUSCODES` (vérifié par test dans les deux cas) | `SmtpRefusalTests` (sans conteneur), `Unavailable_smtp_is_retried_then_dead_lettered` (`550 5.7.1`, `550`) ; M39 |
+| 040 | Test des traitements jusqu'aux courriels reçus | `Expired_role_email_gives_the_end_date` ; M40 |
+| 041 | Envoi non `sent` et aucun courriel vérifiés avant le dernier worker ; assertion de journal sans effet retirée | M41 (API en consommation) |
+| 042 | `RoleRevokedV1.EndDate` facultatif, rempli pour `expired` ; le courriel indique « Dernier jour de validité », sans limite d'ancienneté, compte désactivé compris | `Expired_role_email_gives_the_end_date`, `A_revocation_without_end_date_is_still_read` ; M42 |
+| 043 | Reprises 15 min, 1 h, 4 h ; remise à zéro au succès et à chaque échéance ; `Busy` à 15 min sans compter ; jamais au-delà de 01:00 suivante | `Retries_of_a_failing_job_are_spaced_and_never_pass_the_next_deadline` (horloge factice) ; M43 |
+| 044 | Hors `Development` et `Test`, seuls `StartTls` et `SslOnConnect` ; identifiant avec `None` refusé partout | `Background_worker_does_not_start_without_encryption`, `Background_worker_starts_with_an_accepted_connection_security` ; M44 |
+
+Tests ajustés parce que la règle ou le support a changé :
+
+- `A_provider_stays_protected_once_its_expired_role_is_revoked` n'attend plus `422` au retrait de la date par le `national-admin` (RG-023 modifiée) ; le retrait est couvert par le test US014 ci-dessus.
+- `No_provider_notice_for_…` ne porte plus le rôle échu, qui reçoit désormais le préavis.
+- `Unavailable_smtp_is_retried_then_dead_lettered` lit la file de rejet au lieu de la compter : le compte du courtier retarde sur la file, que les cas partagent.
+
+**Vérifications** : Windows, build Release 0 avertissement, format conforme, 618 tests hors intégration. WSL, copie neuve, tests ciblés (`Notification`, `Access`, `ExpiredProviderTests`, `HostTopologyTests`, `MigrationTests`) : 164/164, et contrat 33/33. Mutations : 8 sur 8 détectées (M38a, M38b, M39 à M44), chacune sur la copie WSL seule. **La campagne `Integration` complète et la CI restent à passer.** Non rejoués : web, `schema.d.ts`, lint du contrat, licences (aucun paquet ajouté), serveur SMTP réel.
+
+Complément de l'orchestrateur : un prestataire **suspendu** reçoit aussi le préavis, puisqu'il est désactivé à sa date de fin (RG-023 précisée) ; test `A_suspended_provider_is_noticed_like_an_active_one`. Seul un compte déjà désactivé n'en reçoit pas.
+
+### Groupe 4 — clôture (revue 2, `realisation/docs/revues/iteration-01-g4-revue-2.md`, 2026-12-28)
+
+Verdict **Conforme** : REV-01-038 à 045 corrigés, aucune régression. Deux points mineurs corrigés ensuite par l'orchestrateur, sans troisième tour : REV-01-046 (trois textes décrivaient l'ancienne règle) et REV-01-047 (courriel de préavis : « Dernier jour de validité du compte », exact aussi pour un compte suspendu).
+
+Contrôles sur l'état final : build Release 0 avertissement, format conforme, 618 tests hors intégration, licences conformes, aucun paquet vulnérable, gitleaks sans fuite ; WSL ciblé `Notification` et `Access.JobsTests` 79/79. Avant les deux corrections de texte, le relecteur a obtenu 151/151 sur la sélection ciblée plus large. **La campagne `Integration` complète reste à prouver en CI**, avec la limite de connexions PostgreSQL portée à 300 dans les tests.
+
+À prévoir : à la première exécution sur une base déjà remplie, chaque rôle échu, même ancien, déclenche un courriel la même nuit (décision RG-250).
+
+## Avancement Task 12
+
+Livré le 2026-12-28 (rédigé avec l'aide de l'IA, à relire) : files `pnmt.notification.*` avec `.dlq`, commande `notification.send.v1` par destinataire, table `notification.notification`, envoi SMTP, gabarits français en texte brut (dont `access.provider-account-expiring`), commande de purge à 6 mois. Paquet ajouté : MailKit 5.2.0 (MIT ; aucune vulnérabilité signalée par `dotnet list package --vulnerable`, licences conformes).
+
+**Preuves (2026-12-28). La campagne d'intégration complète n'a pas tourné : elle reste à passer en CI** (décision de l'utilisateur : WSL réservé aux tests ciblés).
+
+- Windows : build Release 0 avertissement, format conforme, 604 tests hors intégration verts.
+- WSL2, ciblé (`Notification`, `Access`, `Platform`, `Messaging`, `Security.ScopeTests`) : 133/134. L'échec venait d'un test qui laissait une reprise planifiée au suivant (10 essais comptés au lieu de 6) ; test corrigé sans assertion affaiblie, puis `Notification` 22/22. Les autres tests d'intégration n'ont pas été exécutés.
+- Mutations détectées (11) : rejeu d'un envoi réglé, préférence ignorée, demandeur prévenu, filtre des administrateurs utilisables, texte du prestataire, borne et lots de la purge, refus définitif retenté, contrôle de démarrage retiré, file non quorum, adresse journalisée. Les deux premières sur `US011` ont été refaites sur une copie reconstruite (la copie de test gardait des binaires d'une mutation précédente).
+- Défaut trouvé par les tests et corrigé : les `.dlq` étaient créées en `classic`.
+
+**Choix et hypothèses**
+
+- Une file par sujet : `role-changed`, `affiliation-requested`, `affiliation-decided`, `affiliation-expiring`, `provider-account-expiring`, `send`. Les `.dlq` sont aussi en quorum (Wolverine les crée en `classic` par défaut).
+- Variables de la commande : identifiants, codes et dates. Adresse, noms d'unité et motif du refus relus à l'envoi. `IAccessModule` étendu de `GetContactAsync`, `GetInstitutionAdminIdsAsync`, `GetAffiliationDecisionAsync`. Seul `recipientUserId` est porté (pas de `recipientEmail`).
+- Gabarits obligatoires : tous sauf `access.affiliation-requested`. Compte inconnu : envoi `skipped`.
+- Destinataires institution-admin : rôle non révoqué ni échu sur l'établissement, compte actif dont la fin n'est pas atteinte ; le demandeur est exclu.
+- Aucun courriel pour `reader` et `depositor` à l'inscription : la première connexion n'émet aucun événement, donc aucun filtrage.
+- Liens : portail `/mon-compte` (y compris le prestataire) ; back-office `/demandes-affiliation`. Ces écrans n'existent pas encore : les tâches 15 et 16 doivent reprendre ces chemins.
+- Aucun nom de personne dans les courriels.
+- Refus définitif de l'adresse (code étendu désignant la boîte, Guide A11 ; corrigé en revue 1, REV-01-039) ou adresse illisible : `failed`, journal d'erreur sans adresse, pas de reprise ni de `.dlq`. Toute autre erreur, dont un `550` sans code étendu ou en `5.7.x` : politique de reprise puis `.dlq`, exception sans cause jointe (elle pourrait porter l'adresse).
+- Écart au Guide A11 : `AddStandardResilienceHandler` ne couvre que HTTP ; pour SMTP, délai maximal (15 s, 30 au plus) et reprises Wolverine.
+- Doublon résiduel : arrêt entre l'acceptation par le serveur et la validation en base, ou réponse « 250 » perdue (délai, coupure). Le renvoi porte le même `Message-ID`.
+- Purge : toutes les lignes créées depuis plus de 6 mois (borne stricte), par lots de 1000, index `ix_notification_created_at`. Un second envoi supposerait la relivraison du même `eventId` plus de 6 mois après : les reprises durent environ 11 minutes, un message traité est acquitté, et un message en `.dlq` n'a pas été envoyé. Seul le rejeu manuel d'une copie déjà traitée (restauration du broker ou de la base) le permettrait.
+
+**Reste à faire et effets sur la suite**
+
+- Purge planifiée à la fusion avec la tâche 13 (`NotificationHistoryPurgeJob`, voir « Groupe 4 — fusion »).
+- Tâche 13 : publie `AffiliationExpiringV1`, `ProviderAccountExpiringV1` ; pour `RoleRevokedV1`, passer `scopeUnitId` à `PublishAsync` pour que le nom d'unité figure dans le courriel.
+- Tâche 17 : fournir au worker `background` la configuration `Pnmt:Smtp` et `Pnmt:Notification` (secrets par variables d'environnement).
+- Non vérifié : serveur SMTP réel (TLS, authentification), images Docker, deux workers traitant le même message, CI.
+
+## Avancement Task 13
+
+Livré le 2026-12-28 : traitements d'échéance quotidiens du profil `background`, préavis de fin d'un compte prestataire compris (ajout du 2026-12-28). Rédigé avec l'aide de l'IA, à relire.
+
+### Ce qui est livré
+
+- `BB/Scheduling/DailyJob` : 01:00 (Abidjan = UTC), et au démarrage si la dernière échéance manque ; verrou consultatif PostgreSQL ; marque dans `<schéma>.scheduled_job` ; `TimeProvider` partout. Traitement par lots de 100, curseur sur l'identifiant.
+- Quatre tâches : `access/expired-accounts`, `access/affiliation-deadlines`, `access/student-number-erasure`, `audit/audit-partitions`.
+- Six traitements d'élément, chacun une commande avec sa transaction, son audit (acteur système) et ses messages par l'Outbox : `access.expire-provider-account`, `access.expire-account`, `access.expire-role-assignment`, `access.expire-affiliation`, `access.notify-affiliation-expiry`, `access.erase-student-number`, plus `access.notify-provider-expiry`.
+- Migrations ajoutées `AddExpiryTracking` (Access : colonnes `affiliation.expiry_published_for` et `expiry_notice_end_dates`, tables `account_expiry_mark` et `scheduled_job` ; Audit : table `scheduled_job`). Aucune migration existante modifiée, aucun paquet ajouté.
+- `Pnmt.Workers/Program.cs` : inscription des tâches pour le seul profil `background`.
+
+### Comportements et choix, faute de précision
+
+| Sujet | Choix |
+|---|---|
+| « Exécution du jour manquante » | La dernière échéance de 01:00 passée : avant 01:00, c'est celle de la veille |
+| Échec | Élément journalisé (identifiant et type d'erreur seuls), les autres continuent ; le jour n'est pas marqué ; reprises après 15 min, 1 h puis 4 h, sans dépasser l'échéance suivante (REV-01-043). Chaque reprise d'un élément qui échoue ajoute une entrée d'audit `failed` |
+| Prestataire réactivé par un `national-admin` sans nouvelle date | Désactivé de nouveau à l'exécution suivante |
+| Destinataire du préavis prestataire | Même critère que la désactivation (`MakingProvider`), compte actif ou suspendu (REV-01-038) |
+| Fenêtre du préavis prestataire | Date de fin après aujourd'hui et à 30 jours au plus |
+| Fenêtre du préavis d'affiliation | D'aujourd'hui (dernier jour valide) à 30 jours ; envoyé aussi pour le compte suspendu ou désactivé, les règles n'en disant rien ; une affiliation créée à moins de 30 jours de sa fin est annoncée la nuit suivante |
+| Une date, un préavis | Les dates annoncées sont conservées : revenir à une date déjà annoncée n'envoie rien |
+| Marques des comptes | Table `access.account_expiry_mark` : marquer ne change pas l'ETag du compte |
+| Numéro d'étudiant | En jours calendaires : effacé à l'exécution du 30e jour après celui de la décision ; approbations et refus |
+| Affiliations | Toutes sources ; la première exécution sur une base existante publie toutes les échéances passées |
+| Partitions | Trois mois suivants ; ni commande ni entrée d'audit (maintenance technique). Mois déjà présent dans la partition par défaut : erreur journalisée, les autres mois sont créés, la tâche reste à faire et se répète (15 min, 1 h, puis toutes les 4 h) jusqu'à intervention |
+
+### Protection d'un prestataire après révocation de son affectation échue
+
+La protection (`IsProviderAsync`, `statusReservedToNational`) reposait sur une affectation non révoquée, échue comprise. Elle compte désormais aussi l'affectation révoquée dont la date de fin est antérieure au jour de la révocation (`ProviderAssignments.MakingProvider`). Une révocation manuelle ne porte que sur une affectation non échue : elle continue de lever la protection. Depuis la revue 1 (REV-01-038), le retrait de la date de fin par un `national-admin`, une fois le rôle terminé, met fin à la qualité de prestataire. Tests : `A_provider_stays_protected_once_its_expired_role_is_revoked`, `A_provider_role_revoked_by_hand_protects_nothing`.
+
+### Brancher une tâche d'un autre module
+
+1. `modelBuilder.MapScheduledJobs()` dans le `DbContext` du module, puis une migration (`<schéma>.scheduled_job`).
+2. Une classe dérivée de `DailyJob` : `Schema`, `Name`, et `RunAsync(today, ct)` qui renvoie le nombre d'échecs (0 : le jour est marqué) ; `ForEachAsync` si le travail porte sur des éléments.
+3. `services.AddHostedService<...>()` dans une méthode `Add<Module>DailyJobs`, chaînée dans `Pnmt.Workers/Program.cs`.
+
+### Vérifications
+
+Ce qui a réellement tourné le 2026-12-28, sur l'état final du code.
+
+Sous Windows (complet) :
+
+- `dotnet build -c Release --no-incremental` : 0 avertissement, 0 erreur.
+- `dotnet format --verify-no-changes` : conforme.
+- Tests hors intégration : 604 réussis, 0 échec (5 + 235 + 55 + 33 + 56 + 220).
+
+Sous WSL (tests ciblés seulement, décision de l'utilisateur) :
+
+- `Access.*`, `Audit.*`, `ExpiredProviderTests`, `BootstrapAdminTests`, `HostTopologyTests`, `RollbackOnFailureTests`, `ScopeTests` : 150/150 au premier essai.
+- Après renforcement de `A_failed_run_is_retried_by_the_host_which_keeps_running` : `JobsTests` 26/26.
+
+**La campagne d'intégration complète n'a pas été passée sur l'état final : elle reste à passer en CI.** Une campagne complète antérieure avait échoué (`53300: too many clients already`, plus un test de tâche) ; les corrections des fixtures n'ont pas été revérifiées sur l'ensemble. À surveiller après fusion avec la Task 12, qui ajoute des connexions.
+
+Preuves par mutation (règle cassée, le test désigné échoue) : 20 sur 20 détectées.
+
+| Mutation | Test en échec |
+|---|---|
+| M01 échéance stricte | `US014_Expired_provider_account_is_disabled` |
+| M02 arrêt levable par l'établissement | `A_suspended_provider_is_disabled_and_only_a_national_admin_lifts_it` |
+| M03 protection perdue à la révocation d'échéance | `A_provider_stays_protected_once_its_expired_role_is_revoked` |
+| M04 toute révocation protège | `A_provider_role_revoked_by_hand_protects_nothing` |
+| M05 affectation du dernier jour révoquée | `An_expired_assignment_is_revoked_once_and_can_be_granted_again` |
+| M06 recopie sans marque | `Another_expired_account_is_copied_to_the_identity_provider_once_per_end_date` |
+| M07 préavis prestataire sans marque | `US014_Provider_expiry_notice_is_sent_once` |
+| M08 préavis à 31 jours | `US012_Expiry_notice_is_sent_once`, `US014_Provider_expiry_notice_is_sent_once` |
+| M09 préavis d'affiliation sans marque | `US012_Expiry_notice_is_sent_once` |
+| M10 échéance d'affiliation sans marque | `US012_Expiry_notice_is_sent_once` |
+| M11 sans verrou des affiliations | `A_renewal_in_progress_is_waited_for_before_the_expiry_is_read` |
+| M12 numéro effacé un jour trop tôt | `The_student_number_is_erased_thirty_days_after_the_decision` |
+| M13 un seul lot | `Items_beyond_one_batch_are_all_processed` |
+| M14 sans verrou de tâche | `Two_workers_run_a_job_only_once` |
+| M15 jour marqué malgré un échec | `A_failed_run_is_retried_…`, `A_failing_item_is_isolated_…` |
+| M16 élément en échec bloquant | `A_failing_item_is_isolated_and_retried_without_marking_the_day` |
+| M17 pas de rattrapage au démarrage | `A_missed_run_is_caught_up_at_startup` |
+| M18 pas de reprise | `A_failed_run_is_retried_by_the_host_which_keeps_running` |
+| M19 deux mois de partitions | `Partitions_of_the_next_three_months_are_created` |
+| M20 mois bloqué arrêtant les autres | `A_month_already_in_the_default_partition_is_reported_without_blocking_the_others` |
+
+M18 avait d'abord survécu : le test réparait la ligne avant que l'échec ait eu lieu. Il attend désormais l'entrée d'audit `failed`.
+
+Non vérifié : campagne d'intégration complète, CI, licences et vulnérabilités (aucun paquet ajouté), web, lint du contrat, images Docker, charge et plusieurs instances réelles.
+
+### Effets sur les autres tâches
+
+- Task 12 : nouveaux émis `access.role-revoked.v1` (`reason = expired`), `access.affiliation-expiring.v1`, `access.provider-account-expiring.v1` ; gabarits à brancher. Purge de l'historique d'envoi : voir « Brancher une tâche ».
+- DAT §8.2 complété à la fusion : les deux colonnes d'`affiliation` et la table `account_expiry_mark`.
+- Une affectation `national-admin` à date de fin, échue puis révoquée, ne compte plus dans `AnyNationalAdminAsync` : s'il n'en reste aucune, `--bootstrap-admin` redevient possible.
+- Tests : `AccessApiFixture` n'est plus `sealed`.
+
+### Groupe 4 — fusion (2026-12-28, orchestrateur)
+
+Tâches réalisées en parallèle puis réunies (un seul conflit, `Pnmt.Workers/Program.cs`). Ajouts à la fusion : `NotificationHistoryPurgeJob` (purge quotidienne de l'historique d'envoi, DAT §7), migration `AddScheduledJob` du module Notification, test `Background_worker_purges_the_history_every_day`. Guide A11 corrigé pour SMTP ; DAT §8.2 complété.
+
+Contrôles sur l'état fusionné : build Release 0 avertissement, format conforme, 604 tests hors intégration, contrat valide, licences NuGet conformes, aucun paquet vulnérable, gitleaks sans fuite. WSL, copie neuve, tests ciblés : 95/95 (`Notification`, `JobsTests`, `AffiliationTests`, `IdentitySyncRecovery`, `Audit`, `ExpiredProviderTests`, `HostTopologyTests`, `MigrationTests`, `Messaging`). Conteneur PostgreSQL des tests passé à `max_connections=300`, une campagne complète ayant échoué par manque de connexions. **La campagne `Integration` complète reste à passer en CI.**
+
+Limite levée en revue 1 (REV-01-038) : voir « Groupe 4 — corrections de la revue 1 ».
+
 ## Etat constate
 
 ## Limites restantes

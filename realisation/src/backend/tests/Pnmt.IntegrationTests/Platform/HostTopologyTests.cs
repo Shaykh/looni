@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Pnmt.IntegrationTests.Fixtures;
+using Pnmt.Notification.Contracts.Commands;
+using Pnmt.Notification.Infrastructure;
 using Shouldly;
 
 namespace Pnmt.IntegrationTests.Platform;
@@ -43,7 +45,17 @@ public sealed class HostTopologyTests(LedgerApiFixture api) : IClassFixture<Ledg
         // Le consommateur écoute aussi sa file de réponse Wolverine, absente des hôtes qui ne consomment pas.
         (await ConsumersAsync())
             .Where(queue => !queue.StartsWith("wolverine.response.", StringComparison.Ordinal))
-            .ShouldBe([LedgerApiFixture.Queue]);
+            .ShouldBe(
+                [
+                    LedgerApiFixture.Queue,
+                    NotificationTopology.RoleQueue,
+                    NotificationTopology.AffiliationRequestedQueue,
+                    NotificationTopology.AffiliationDecidedQueue,
+                    NotificationTopology.AffiliationExpiringQueue,
+                    NotificationTopology.ProviderExpiringQueue,
+                    SendNotificationV1.QueueName,
+                ],
+                ignoreOrder: true);
     }
 
     [Fact]

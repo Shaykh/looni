@@ -323,7 +323,8 @@ public static class AuthorizationSetup
 
 ## A11. Résilience
 
-- Appels HTTP sortants (Keycloak admin, SMTP relais) : `AddStandardResilienceHandler()` (retry exponentiel, circuit breaker, timeout).
+- Appels HTTP sortants (Keycloak admin) : `AddStandardResilienceHandler()` (retry exponentiel, circuit breaker, timeout).
+- Relais SMTP : délai maximal par envoi (15 s), reprises par la messagerie puis DLQ ; seul un refus définitif de l'**adresse**, attesté par un code étendu désignant la boîte (`5.1.1`, `5.1.2`, `5.1.3`, `5.1.6`, `5.1.10`, `5.2.1`), n'est pas retenté. Tout autre refus, dont un `550` sans code étendu ou en `5.7.x` (relais, politique), est retenté puis placé en DLQ. Hors `Development` et `Test`, seuls `StartTls` et `SslOnConnect` sont acceptés au démarrage ; un identifiant SMTP avec `None` est refusé partout.
 - Messagerie : politique de reprise Wolverine (§6 DAT) ; DLQ supervisée.
 - Recherche indisponible : le portail affiche un message dégradé et la navigation par référentiel reste servie par PostgreSQL.
 - Démarrage : sondes `/health/live` (processus) et `/health/ready` (PG, RabbitMQ, OpenSearch, S3 accessibles).

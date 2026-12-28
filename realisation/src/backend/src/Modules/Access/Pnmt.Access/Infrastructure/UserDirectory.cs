@@ -101,11 +101,14 @@ public sealed class UserDirectory(
     {
         var today = Today;
         var holders = await db.RoleAssignments.AsNoTracking()
-            .Where(a => ids.Contains(a.UserId) && a.RevokedAt == null
-                && (a.Role == Role.DigitizationProvider
-                    || ((a.Role == Role.InstitutionAdmin || a.Role == Role.NationalAdmin)
-                        && (a.EndDate == null || a.EndDate >= today))))
+            .MakingProvider(db.Users)
+            .Where(a => ids.Contains(a.UserId))
             .Select(a => a.UserId)
+            .Union(db.RoleAssignments
+                .Where(a => ids.Contains(a.UserId) && a.RevokedAt == null
+                    && (a.Role == Role.InstitutionAdmin || a.Role == Role.NationalAdmin)
+                    && (a.EndDate == null || a.EndDate >= today))
+                .Select(a => a.UserId))
             .ToListAsync(ct)
             .ConfigureAwait(false);
         return [.. holders];

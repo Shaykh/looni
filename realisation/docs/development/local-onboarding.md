@@ -113,6 +113,21 @@ Aucun secret n'est dans les `appsettings*.json`. Les valeurs suivantes sont à f
 | `Pnmt:Identity:AdminClientSecret` | `PNMT_KC_ADMIN_CLIENT_SECRET` du `.env`. Obligatoire au démarrage de l'API, des workers et de `--bootstrap-admin` (pas de `--migrate`) |
 | `Pnmt:StudentNumber:Keys:1` | Clé de 32 octets en base64. Obligatoire au démarrage de l'API seulement (voir `.env.example`) |
 
+### Courriels (worker `background` seulement)
+
+Un worker de profil `background` refuse de démarrer sans serveur SMTP ni adresses des interfaces ; les autres profils et l'API n'en ont pas besoin. En `Development`, `appsettings.Development.json` vise MailHog (`127.0.0.1:1025`, console <http://127.0.0.1:8025>) : rien à saisir.
+
+| Clé | Contenu |
+|---|---|
+| `Pnmt:Smtp:Host`, `Port` | Serveur SMTP (port 587 par défaut) |
+| `Pnmt:Smtp:Security` | `StartTls` (défaut), `SslOnConnect`, ou `None` (refusé hors `Development` et `Test`, et avec un identifiant) |
+| `Pnmt:Smtp:UserName`, `Password` | Secrets, facultatifs ensemble (variables d'environnement ou user-secrets) |
+| `Pnmt:Smtp:From` | Adresse d'expédition de la plateforme |
+| `Pnmt:Smtp:TimeoutSeconds` | Délai maximal d'un envoi : 15 par défaut, 30 au plus |
+| `Pnmt:Notification:PortalBaseUrl`, `BackofficeBaseUrl` | Adresses publiques des interfaces, pour les liens |
+
+Un envoi en échec est repris cinq fois (1 s, 10 s, 1 min, 5 min, 5 min) puis placé dans `pnmt.notification.send.dlq` (console RabbitMQ). Une adresse refusée définitivement par le serveur n'est pas reprise : la ligne de `notification.notification` reste `failed`.
+
 ```bash
 API=realisation/src/backend/src/Pnmt.Api
 dotnet user-secrets set "ConnectionStrings:Pnmt" "Host=localhost;Port=5432;Database=pnmt;Username=postgres;Password=<mot-de-passe>" --project $API

@@ -44,7 +44,7 @@ Chaque tâche liste ses fichiers (Create / Modify / Test), ses étapes cochables
 5. **Sécurité, observabilité, CI/CD et qualité** sont intégrées progressivement : chaque itération ajoute ses politiques, ses tests de droits, ses métriques et ses étapes de pipeline.
 6. Une itération n'est **terminée** que si ses validations sont exécutées (CI verte, recette jouée) ou ses écarts documentés et acceptés.
 7. Toute itération livrant des US comporte un **cahier de recette** rédigé avant l'implémentation et une **campagne** jouée en fin d'itération.
-8. Réalisation : Opus orchestre, sous-agent `implementeur` (Sonnet) exécute, sous-agent `relecteur` (Opus, contexte vierge) revoit chaque groupe de tâches (deux tours au maximum).
+8. Réalisation : Opus orchestre, sous-agent `implementeur` (Sonnet) exécute, sous-agent `relecteur` (Opus, contexte vierge) revoit (deux tours au maximum) : par groupe de tâches en itération 01, en fin d'itération et avant la recette à partir de l'itération 02 (décision du 2026-12-28).
 
 ## 4. Découpage
 

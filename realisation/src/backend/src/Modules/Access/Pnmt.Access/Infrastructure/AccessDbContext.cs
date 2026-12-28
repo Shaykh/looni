@@ -3,6 +3,7 @@ using Pnmt.Access.Domain.Affiliations;
 using Pnmt.Access.Domain.Roles;
 using Pnmt.Access.Domain.Users;
 using Pnmt.Infrastructure.Common.Persistence;
+using Pnmt.Infrastructure.Common.Scheduling;
 
 namespace Pnmt.Access.Infrastructure;
 
@@ -14,6 +15,8 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
 
     public DbSet<PendingActivation> PendingActivations => Set<PendingActivation>();
+
+    public DbSet<AccountExpiryMark> AccountExpiryMarks => Set<AccountExpiryMark>();
 
     public DbSet<Affiliation> Affiliations => Set<Affiliation>();
 
@@ -27,5 +30,6 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
         modelBuilder.HasPostgresExtension("citext");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AccessDbContext).Assembly);
         modelBuilder.MapUnitDescendants();
+        modelBuilder.MapScheduledJobs();
     }
 }

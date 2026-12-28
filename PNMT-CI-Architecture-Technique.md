@@ -317,10 +317,11 @@ Types d'unités et parents autorisés (RG-002, fait foi) :
 
 | Table | Colonnes principales | Index / contraintes |
 |---|---|---|
-| `user_profile` | `id`, `external_id` (sub Keycloak, unique), `email` (unique, citext), `display_name`, `status`, `provider_company`, `account_end_date`, `last_login_at`, `notification_prefs` (JSONB), `created_at` | — |
+| `user_profile` | `id`, `external_id` (sub Keycloak, unique), `email` (unique, citext), `display_name`, `status`, `provider_company`, `account_end_date`, `provider_ended_on` (date du retrait qui met fin à la qualité de prestataire, RG-023), `last_login_at`, `notification_prefs` (JSONB), `created_at` | — |
 | `role_assignment` | `id`, `user_id`, `role`, `scope_unit_id` (null admis pour `national-admin`, `reader`, et pour `depositor` et `supervisor` non attribués par un `institution-admin` : Sécurité §3.1), `granted_by`, `granted_at`, `end_date`, `confirmed_at`, `revoked_at` | `ix_ra_user`, `ix_ra_scope`, unicité (`user_id`, `role`, `scope_unit_id`) parmi non révoqués |
-| `affiliation` | `id`, `user_id`, `institution_id`, `status`, `source`, `start_date`, `end_date`, `revoked_at` | `ix_aff_user` |
+| `affiliation` | `id`, `user_id`, `institution_id`, `status`, `source`, `start_date`, `end_date`, `revoked_at`, `expiry_published_for`, `expiry_notice_end_dates` (échéance et préavis déjà émis) | `ix_aff_user` |
 | `affiliation_request` | `id`, `user_id`, `institution_id`, `affiliation_status`, `student_number` (personnel, chiffré), `comment`, `status`, `requested_at`, `decided_by`, `decided_at`, `end_date`, `reason` | `ix_afr_institution_status`, unicité (`user_id`, `institution_id`) parmi les demandes en attente |
+| `account_expiry_mark` | `user_id`, `kind`, `end_date` : préavis ou recopie déjà faits pour une date de fin de compte | — |
 | `batch_assignment` | `batch_id`, `user_id` | PK composite |
 
 ### 8.3 `catalog`
@@ -380,6 +381,8 @@ Types d'unités et parents autorisés (RG-002, fait foi) :
 - `discovery.index_state` : `document_id`, `indexed_version_id`, `indexed_at`, `index_hash`.
 - `preservation.fixity_check`, `preservation.integrity_alert`, `preservation.preservation_event` (PREMIS simplifié : `event_type` ∈ `ingestion`, `pdfa_conversion`, `format_validation`, `sealing`, `fixity_check`, `replication`, `format_migration`, `restore` (RG-265)).
 - `audit.audit_entry` : voir `PNMT-CI-Securite.md` §10.
+- `notification.notification` : `id`, `source_event_id`, `template_code`, `recipient_user_id`, `status` (`pending`, `sent`, `failed`, `skipped`), `created_at`, `sent_at` ; unicité (`source_event_id`, `template_code`, `recipient_user_id`). Ni adresse, ni objet, ni corps. Purgée après 6 mois (§7) par une tâche quotidienne.
+- `<module>.scheduled_job` (modules `access`, `audit` et `notification` en itération 01) : `name` (PK), `last_run_on` ; dernière exécution complète de chaque tâche quotidienne.
 
 **Chiffrement** : volumes chiffrés (LUKS ou chiffrement du stockage de l'hébergeur) ; pas de chiffrement applicatif de colonnes en V1, sauf `affiliation_request.student_number` (AES-GCM par l'application, clé en configuration secrète : elle n'apparaît ni dans les requêtes SQL ni dans leurs journaux) et `diffusion_authorization.signed_by` (mécanisme à fixer à l'itération 03, même principe proposé) — à confirmer avec l'AIPD.
 

@@ -59,6 +59,7 @@ public static class MessagingSetup
             applicationName = context.HostingEnvironment.ApplicationName;
             services.TryAddSingleton(TimeProvider.System);
             services.TryAddScoped<IIntegrationEventPublisher, WolverineIntegrationEventPublisher>();
+            services.TryAddScoped<IIntegrationCommandPublisher, WolverineIntegrationCommandPublisher>();
         });
 
         return host.UseWolverine(options =>
@@ -124,6 +125,7 @@ public static class MessagingSetup
         });
 
         options.PublishMessagesToRabbitMqExchange<IIntegrationEventEnvelope>(EventsExchange, envelope => envelope.EventName);
+        options.PublishMessagesToRabbitMqExchange<IIntegrationCommandEnvelope>(CommandsExchange, envelope => envelope.Queue);
     }
 
     // 5 reprises (DAT §6) puis file de rejet.

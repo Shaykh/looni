@@ -28,6 +28,12 @@ public sealed class Affiliation : Entity<Guid>
     /// <summary>Un administrateur a avancé la date de fin : la connexion ne la repousse plus (RG-035).</summary>
     public bool EndDateBroughtForward { get; private set; }
 
+    /// <summary>Date de fin dont l'échéance a déjà été publiée.</summary>
+    public DateOnly? ExpiryPublishedFor { get; private set; }
+
+    /// <summary>Dates de fin pour lesquelles le préavis a été publié : un par date (RG-038).</summary>
+    public IList<DateOnly> ExpiryNoticeEndDates { get; private set; } = [];
+
     public static Affiliation Create(
         Guid userId,
         Guid institutionId,
@@ -73,4 +79,8 @@ public sealed class Affiliation : Entity<Guid>
     }
 
     public void Revoke(DateTimeOffset now) => RevokedAt = now;
+
+    public void MarkExpiryPublished(DateOnly endDate) => ExpiryPublishedFor = endDate;
+
+    public void MarkExpiryNotified(DateOnly endDate) => ExpiryNoticeEndDates.Add(endDate);
 }

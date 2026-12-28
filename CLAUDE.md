@@ -55,6 +55,6 @@ Poste Windows (PowerShell + Git Bash). Fins de ligne LF (voir `.gitattributes`) 
 - Message de commit : `Iteration NN : <sujet> (taches x a y)`.
 - S'arrêter aux points d'arrêt des plans d'itération.
 - Toute décision ou tout écart au plan est consigné dans `realisation/docs/implementation-notes/iteration-NN.md`, dans la même tâche.
-- Réalisation : Opus orchestre et arbitre, sous-agent `implementeur` (Sonnet) exécute, sous-agent `relecteur` (Opus, contexte vierge) revoit ; deux tours de revue au maximum.
+- Réalisation : Opus orchestre et arbitre, sous-agent `implementeur` (Sonnet) exécute, sous-agent `relecteur` (Opus, contexte vierge) revoit ; deux tours de revue au maximum. À partir de l'itération 02, revue unique en fin d'itération, avant la recette (itération 01 : par groupe de tâches).
 - Toute hypothèse est écrite et signalée ; ne rien inventer silencieusement.
 - Contenus produits avec l'aide de l'IA : le signaler au client selon les modalités convenues (charte IA ASI).

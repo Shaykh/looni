@@ -78,6 +78,8 @@ public class MessagingContainersFixture : IAsyncLifetime
     {
         _postgres = new PostgreSqlBuilder("postgres:17.12")
             .WithDatabase("pnmt")
+            // Un serveur pour toutes les classes : chaque hôte de test garde ses propres connexions.
+            .WithCommand("-c", "max_connections=300")
             .Build();
         _rabbitMq = new RabbitMqBuilder("rabbitmq:4.4.2-management")
             .WithEnvironment("RABBITMQ_DEFAULT_VHOST", VirtualHost)

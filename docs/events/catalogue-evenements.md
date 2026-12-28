@@ -1,6 +1,6 @@
 # PNMT-CI — Catalogue des événements
 
-> Version 0.3 · 2026-12-25 · Statut : **à valider (Gate 3)** — aligné sur les spécifications fonctionnelles v0.1, corrigé en itération 01
+> Version 0.4 · 2026-12-28 · Statut : **à valider (Gate 3)** — aligné sur les spécifications fonctionnelles v0.1, corrigé en itération 01
 > Contrat asynchrone de référence : aucun événement n'est publié sans entrée dans ce catalogue (règle de réalisation n° 2). Les tests de contrat vérifient les payloads.
 
 ## 1. Portée
@@ -22,7 +22,9 @@
 | `access.role-revoked.v1` | Access | Notification |
 | `access.affiliation-requested.v1` | Access | Notification |
 | `access.affiliation-request-decided.v1` | Access | Notification |
-| `access.affiliation-changed.v1` | Access | Notification |
+| `access.affiliation-changed.v1` | Access | Notification (aucun gabarit en V1 : événement non consommé) |
+| `access.affiliation-expiring.v1` | Access | Notification |
+| `access.provider-account-expiring.v1` | Access | Notification |
 | `catalog.document-created.v1` | Catalog | Reporting |
 | `catalog.document-updated.v1` | Catalog | Discovery (si publié), Reporting |
 | `catalog.version-added.v1` | Catalog | Reporting |
@@ -122,7 +124,7 @@ Notation : *champ* (type, classification). Tous les UUID sont des identifiants i
 - `assignmentId` (uuid, internal), `userId` (uuid, internal), `role` (string, internal), `scopeUnitId` (uuid|null, internal), `endDate` (date|null, internal)
 
 **`access.role-revoked.v1`**
-- `assignmentId` (uuid, internal), `userId` (uuid, internal), `role` (string, internal), `reason` (string, internal : `manual`, `expired`, `periodic_review`, `account_disabled`)
+- `assignmentId` (uuid, internal), `userId` (uuid, internal), `role` (string, internal), `reason` (string, internal : `manual`, `expired`, `periodic_review`, `account_disabled`), `endDate` (date, internal, facultatif : dernier jour de l'affectation si `reason` = `expired`, sinon `null` ou absent)
 
 **`access.affiliation-requested.v1`** — demande d'affiliation déposée (US-011).
 - `requestId` (uuid, internal), `userId` (uuid, internal), `institutionId` (uuid, internal), `affiliationStatus` (string, internal)
@@ -132,6 +134,12 @@ Notation : *champ* (type, classification). Tous les UUID sont des identifiants i
 
 **`access.affiliation-changed.v1`**
 - `userId` (uuid, internal), `institutionId` (uuid, internal), `change` (string, internal : `granted`, `updated`, `revoked`, `expired` ; `granted` = créée ou renouvelée automatiquement (RG-035), ou demande approuvée ; `updated` = statut ou date de fin modifiés par `updateAffiliation`), `source` (string, internal)
+
+**`access.affiliation-expiring.v1`** — préavis d'échéance, émis une seule fois par affiliation et par date de fin par la tâche planifiée quotidienne (RG-038).
+- `affiliationId` (uuid, internal), `userId` (uuid, internal), `institutionId` (uuid, internal), `endDate` (date, internal)
+
+**`access.provider-account-expiring.v1`** — préavis de fin d'un compte prestataire, émis une seule fois par compte et par date de fin par la tâche planifiée quotidienne (RG-023).
+- `userId` (uuid, internal), `endDate` (date, internal : premier jour où le compte n'ouvre plus de droits)
 
 ### 4.3 Catalog
 
@@ -231,7 +239,7 @@ Notation : *champ* (type, classification). Tous les UUID sont des identifiants i
 | `discovery.index-document.v1` | `pnmt.discovery.index` | Discovery | Worker indexation | `documentId`, `versionId`, `reason` |
 | `discovery.reindex-all.v1` | `pnmt.discovery.reindex` | Administration | Worker indexation | `fromDocumentId?`, `batchSize` |
 | `preservation.check-fixity.v1` | `pnmt.preservation.fixity` | Preservation (planificateur, API) | Worker préservation | `runId`, `storedFileIds[]` |
-| `notification.send.v1` | `pnmt.notification.send` | Notification | Worker notifications | `templateCode`, `recipientUserId` ou `recipientEmail` (classification `personal`), `variables` |
+| `notification.send.v1` | `pnmt.notification.send` | Notification | Worker notifications | `templateCode`, `recipientUserId` ou `recipientEmail` (classification `personal`), `variables` (identifiants, codes et dates seulement : adresse, noms et motif se lisent à l'envoi, via l'interface du module) |
 | `reporting.export.v1` | `pnmt.reporting.export` | Reporting | Worker exports | `exportId`, `format`, `filters`, `requestedBy` |
 
 Gabarits de notification et destinataires : matrice RG-250 (`PNMT-CI-Specifications-Fonctionnelles-Pilotage-Preservation.md` §1.4).

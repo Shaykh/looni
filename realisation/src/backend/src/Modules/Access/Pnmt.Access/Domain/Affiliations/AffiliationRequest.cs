@@ -55,6 +55,9 @@ public sealed class AffiliationRequest : AggregateRoot<Guid>
             RequestedAt = now,
         };
 
+    /// <summary>Efface le numéro d'étudiant ; la demande reste (RG-039).</summary>
+    public void EraseStudentNumber() => StudentNumber = null;
+
     public void Approve(Guid decidedBy, DateOnly endDate, string? reason, DateTimeOffset now)
     {
         Decide(AffiliationRequestStatus.Approved, decidedBy, reason, now);

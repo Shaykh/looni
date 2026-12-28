@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Polly;
 using Pnmt.Access.Application.Affiliations;
 using Pnmt.Access.Application.Identity;
+using Pnmt.Access.Application.Jobs;
 using Pnmt.Access.Application.Profile;
 using Pnmt.Access.Application.Users;
 using Pnmt.Access.Endpoints;
@@ -53,6 +54,17 @@ public static class AccessModule
         services.AddSingleton<IAccessModule, AccessModuleFacade>();
         AddAccountManagement(services, configuration);
         AddAffiliations(services, configuration);
+        services.AddScoped<IExpiryStore, ExpiryStore>();
+        services.AddScoped<IAccountCommandRunner, AccountCommandRunner>();
+        return services;
+    }
+
+    /// <summary>Traitements d'échéance quotidiens (D10), pour le seul profil <c>background</c> des workers.</summary>
+    public static IServiceCollection AddAccessDailyJobs(this IServiceCollection services)
+    {
+        services.AddHostedService<ExpiredAccountsJob>();
+        services.AddHostedService<AffiliationDeadlinesJob>();
+        services.AddHostedService<StudentNumberErasureJob>();
         return services;
     }
 

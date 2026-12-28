@@ -47,6 +47,7 @@
 | US-014.1 | Il est refusé (`422`) | Must | CT-01-032, CT-01-035 | Complet | À jouer |
 | US-014.2 | La connexion est refusée et l'accès SFTP est désactivé | Must | CT-01-033 | Partiel — prouvé : connexion refusée à échéance ; reste : accès SFTP désactivé (itération 05) | À jouer |
 | US-014.3 | L'accès est refusé : il ne voit que ses lots (POL-043) | Must | CT-01-034 | Partiel — prouvé : refus des opérations de gestion ; reste : liste des documents, puis lots visibles (itération 02, 05) | À jouer |
+| US-014.4 | Le compte n'est plus prestataire et n'est plus désactivé à cette date | Must | CT-01-077 | Complet | À jouer |
 | US-015.1 | Chaque administrateur d'établissement reçoit la liste de ses affectations à confirmer | Should | CT-01-036 | Partiel — prouvé : confirmation manuelle ; reste : lancement automatique de la revue (itération 06) | À jouer |
 | US-015.2 | Elle est suspendue et son titulaire est notifié | Should | — | Reporté — suspension des affectations non confirmées (itération 06) | Sans objet en 01 |
 | US-015.3 | Il est suspendu (RG-024) | Should | — | Reporté — suspension après 90 jours (itération 06) | Sans objet en 01 |
@@ -80,6 +81,9 @@ Refus par rôle, par portée ou sans MFA, règles de gestion complémentaires et
 | CT-01-072 | Protéger le compte d'un administrateur d'établissement | RG-018 |
 | CT-01-073 | Encadrer la gestion d'un prestataire et des dates de fin de compte | RG-018, RG-023 |
 | CT-01-074 | Encadrer sa propre affiliation et la date de fin avancée | RG-035 |
+| CT-01-075 | Prévenir un prestataire avant la fin de son compte | RG-023, RG-252 |
+| CT-01-076 | Purger l'historique d'envoi | DAT §7 |
+| CT-01-078 | Annoncer un rôle échu avec sa date de fin | RG-250, RG-252 |
 
 ### Scénarios de recette du cahier des besoins
 

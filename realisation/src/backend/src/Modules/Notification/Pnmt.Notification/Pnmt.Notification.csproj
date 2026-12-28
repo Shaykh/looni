@@ -3,8 +3,13 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../../BuildingBlocks/Pnmt.SharedKernel/Pnmt.SharedKernel.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Pnmt.Infrastructure.Common/Pnmt.Infrastructure.Common.csproj" />
     <ProjectReference Include="../Pnmt.Notification.Contracts/Pnmt.Notification.Contracts.csproj" />
+    <ProjectReference Include="../../Access/Pnmt.Access.Contracts/Pnmt.Access.Contracts.csproj" />
+    <ProjectReference Include="../../Organization/Pnmt.Organization.Contracts/Pnmt.Organization.Contracts.csproj" />
   </ItemGroup>
 </Project>

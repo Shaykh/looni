@@ -450,22 +450,23 @@ Expected: un test par critère de US-008, US-011, US-012 et US-013 ; numéro d'�
 - Modify: `BB/Messaging/MessagingSetup.cs`, `Pnmt.Workers/Program.cs`
 - Test: `T/Pnmt.IntegrationTests/Notification/`
 
-- [ ] **Step 1: Consommation et envoi**
+- [x] **Step 1: Consommation et envoi**
 
 Files quorum `pnmt.notification.<sujet>` avec `<file>.dlq` (profil `background`). Chaque événement produit une commande `notification.send.v1` **par destinataire** (catalogue §6), pour qu'une reprise ne renvoie pas les courriels déjà partis. Envoi SMTP par MailKit (MIT). `notification.notification` conserve destinataire (identifiant), gabarit, état et date, sans corps de message.
 
-- [ ] **Step 2: Gabarits (RG-250, RG-251)**
+- [x] **Step 2: Gabarits (RG-250, RG-251)**
 
 | Gabarit | Déclencheur | Destinataires | Obligatoire |
 |---|---|---|---|
 | `access.role-changed` | `access.role-assigned.v1`, `access.role-revoked.v1` | Titulaire | Oui |
 | `access.affiliation-requested` | `access.affiliation-requested.v1` | `institution-admin` de l'établissement | Non (préférence) |
 | `access.affiliation-decided` | `access.affiliation-request-decided.v1` | Demandeur, avec motif en cas de refus | Oui |
-| `access.affiliation-expiring` | Tâche planifiée (Task 13) | Titulaire | Oui |
+| `access.affiliation-expiring` | `access.affiliation-expiring.v1` (Task 13) | Titulaire | Oui |
+| `access.provider-account-expiring` | `access.provider-account-expiring.v1` (Task 13, ajout du 2026-12-28) | Titulaire | Oui |
 
 Pas de courriel pour les rôles `reader` et `depositor` créés à l'inscription.
 
-- [ ] **Step 3: Vérifier**
+- [x] **Step 3: Vérifier**
 
 Run: `[V-INT]` filtré sur `~IntegrationTests.Notification`
 Expected: courriels reçus dans MailHog (destinataires, motif, lien) ; message rejoué → un seul courriel ; SMTP indisponible → reprises puis `.dlq` ; aucune adresse dans les journaux.
@@ -476,7 +477,7 @@ Expected: courriels reçus dans MailHog (destinataires, motif, lien) ; message r
 - Create: `BB/Scheduling/DailyJob.cs`, `M/Access/Pnmt.Access/Application/Jobs/`, `M/Audit/Pnmt.Audit/Application/Jobs/EnsureAuditPartitions.cs`
 - Test: `T/Pnmt.IntegrationTests/Access/JobsTests.cs`
 
-- [ ] **Step 1: Traitements**
+- [x] **Step 1: Traitements**
 
 Profil `background`, chaque nuit à 01:00 (heure d'Abidjan) et au démarrage si l'exécution du jour manque, verrou consultatif (D10), rejouables sans effet :
 1. comptes prestataires échus désactivés, Keycloak compris (RG-023) ; affectations échues révoquées (`reason = expired`) ;
@@ -484,9 +485,11 @@ Profil `background`, chaque nuit à 01:00 (heure d'Abidjan) et au démarrage si 
 3. numéros d'étudiant effacés 30 jours après la décision (RG-039) ;
 4. partitions d'audit des trois mois suivants.
 
+Ajouts du 2026-12-28, décidés par l'utilisateur : (5) préavis au prestataire 30 jours avant la fin de son compte, une seule fois par date (RG-023) ; (6) historique d'envoi des notifications effacé après 6 mois (DAT §7) ; (7) un `national-admin` met fin à la qualité de prestataire en retirant la date de fin du compte une fois le rôle terminé (RG-023) ; (8) le courriel de révocation pour échéance indique la date de fin, sans limite d'ancienneté (RG-250).
+
 Ajout du 2026-12-28 : une désactivation automatique laisse `status_liftable_by_institution` à faux ; seul un `national-admin` peut la lever (RG-018).
 
-- [ ] **Step 2: Vérifier**
+- [x] **Step 2: Vérifier**
 
 Run: `[V-INT]` filtré sur `~JobsTests`
 Expected: avec une horloge de test, chaque échéance produit son effet une seule fois ; deux workers simultanés → une seule exécution.

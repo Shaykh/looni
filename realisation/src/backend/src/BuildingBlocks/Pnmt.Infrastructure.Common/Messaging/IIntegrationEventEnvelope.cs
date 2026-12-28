@@ -6,4 +6,10 @@ public interface IIntegrationEventEnvelope
     Guid EventId { get; }
 
     string EventName { get; }
+
+    string CorrelationId { get; }
+
+    Guid? ActorUserId { get; }
+
+    Guid? ScopeUnitId { get; }
 }

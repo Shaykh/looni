@@ -54,7 +54,11 @@ public static class UpdateUserHandler
             return allowed.Error;
         }
 
-        Apply(command, target, change, national, audit, now);
+        // RG-023 : retirer la date d'un prestataire dont le rôle est terminé met fin à cette qualité.
+        var endsProvider = change.RemovesEndDate
+            && await accounts.IsProviderAsync(target.Id, ct).ConfigureAwait(false);
+
+        Apply(command, target, change, national, endsProvider, audit, now);
 
         if (change.StatusChanged || change.EndDateChanged)
         {
@@ -101,7 +105,7 @@ public static class UpdateUserHandler
             return AccessErrors.Stale;
         }
 
-        var endDate = await CheckEndDateAsync(command, target, change, accounts, today, ct).ConfigureAwait(false);
+        var endDate = CheckEndDate(command, assignments, change, today);
         if (endDate.IsFailure)
         {
             return endDate;
@@ -167,18 +171,16 @@ public static class UpdateUserHandler
             : Result.Success();
     }
 
-    private static async Task<Result> CheckEndDateAsync(
+    private static Result CheckEndDate(
         UpdateUserCommand command,
-        UserProfile target,
+        IReadOnlyList<RoleAssignment> assignments,
         RequestedChange change,
-        IUserAccounts accounts,
-        DateOnly today,
-        CancellationToken ct)
+        DateOnly today)
     {
         if (change.RemovesEndDate)
         {
-            // RG-023 : la date d'un prestataire se modifie, elle ne se retire pas.
-            return await accounts.IsProviderAsync(target.Id, ct).ConfigureAwait(false)
+            // RG-023 : la date d'un prestataire ne se retire pas tant que son rôle est en cours.
+            return assignments.Any(a => string.Equals(a.Role, Role.DigitizationProvider, StringComparison.Ordinal))
                 ? AccessErrors.Invalid("accountEndDate", "Date de fin de compte obligatoire pour un prestataire.")
                 : Result.Success();
         }
@@ -194,6 +196,7 @@ public static class UpdateUserHandler
         UserProfile target,
         RequestedChange change,
         bool national,
+        bool endsProvider,
         IAuditContext audit,
         DateTimeOffset now)
     {
@@ -204,7 +207,13 @@ public static class UpdateUserHandler
             target.AccountEndDate,
             target.NationalEndDateCeiling,
             target.ProviderCompany,
+            target.ProviderEndedOn,
         });
+        if (endsProvider)
+        {
+            target.EndProviderStatus(DateOnly.FromDateTime(now.UtcDateTime));
+        }
+
         if (change.Renamed)
         {
             target.Rename(command.DisplayName!);
@@ -240,6 +249,7 @@ public static class UpdateUserHandler
             target.AccountEndDate,
             target.NationalEndDateCeiling,
             target.ProviderCompany,
+            target.ProviderEndedOn,
             displayNameChanged = change.Renamed,
         });
     }

@@ -3069,7 +3069,7 @@ export interface operations {
                     providerCompany?: string;
                     /**
                      * Format: date
-                     * @description Absent : inchangee ; null : retiree (national-admin seulement, refuse pour un prestataire)
+                     * @description Absent : inchangee ; null : retiree (national-admin seulement ; 422 tant qu'un role prestataire est en cours ; sinon met fin a la qualite de prestataire)
                      */
                     accountEndDate?: string | null;
                 };

@@ -91,6 +91,23 @@ namespace Pnmt.Audit.Infrastructure.Migrations
 
                     b.ToTable("audit_entry", "audit");
                 });
+
+            modelBuilder.Entity("Pnmt.Infrastructure.Common.Scheduling.ScheduledJob", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateOnly>("LastRunOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_run_on");
+
+                    b.HasKey("Name")
+                        .HasName("pk_scheduled_job");
+
+                    b.ToTable("scheduled_job", "audit");
+                });
 #pragma warning restore 612, 618
         }
     }

@@ -27,8 +27,8 @@ public interface IUserAccounts
     Task<bool> IsAssignedAsync(Guid userId, string role, Guid? scopeUnitId, CancellationToken ct);
 
     /// <summary>
-    /// Vrai si le compte porte une affectation <c>digitization-provider</c> non révoquée, échue comprise : tant
-    /// qu'elle n'est pas révoquée, c'est un compte prestataire (RG-023).
+    /// Vrai si le compte est prestataire (RG-023) : affectation <c>digitization-provider</c> en cours, ou échue
+    /// (révoquée ou non pour échéance) sans que la date de fin du compte ait été retirée depuis.
     /// </summary>
     Task<bool> IsProviderAsync(Guid userId, CancellationToken ct);
 

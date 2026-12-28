@@ -952,7 +952,7 @@ Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe vienn
 |---|---|---|
 | 1 | Avec P-ADM-A, suspendre le prestataire, puis le réactiver, puis le désactiver | Suspension acceptée ; réactivation et désactivation refusées (`403`) |
 | 2 | Retirer la date de fin du compte de A avec P-ADM-A, puis avec P-NAT | `403`, puis acceptée |
-| 3 | Avec P-NAT, retirer la date de fin du prestataire | `422` |
+| 3 | Avec P-NAT, retirer la date de fin du prestataire, dont le rôle est en cours | `422` |
 | 4 | Avec P-NAT, fixer une date sur un compte ordinaire de A ; avec P-ADM-A, l'avancer, revenir à la date initiale, puis la dépasser d'un jour | Deux premières actions acceptées, dernière refusée (`403 access.denied`) |
 
 **Statut** : À jouer · **Joué par / le** :
@@ -968,6 +968,58 @@ Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe vienn
 | 1 | Avec P-ADM-A, approuver sa propre demande, puis modifier sa propre affiliation | `403 user.self-change-forbidden` dans les deux cas, refus au journal d'audit |
 | 2 | Avancer la date de fin de l'affiliation de P-ETU, puis se connecter avec P-ETU | La date avancée est conservée |
 | 3 | Fixer une date plus tardive, puis se reconnecter avec P-ETU | Le renouvellement automatique reprend |
+
+**Statut** : À jouer · **Joué par / le** :
+
+#### CT-01-075 — Prévenir un prestataire avant la fin de son compte
+
+**Couvre** : US-014 (complément) · RG-023, RG-250, RG-252  
+**Type** : Auto (`US014_Provider_expiry_notice_is_sent_once`, `A_suspended_provider_is_noticed_like_an_active_one`, `Access/JobsTests` ; `Provider_is_told_that_the_account_expires`, `Notification`)  
+**Profil** : système · **Préconditions** : compte prestataire à 30 jours de sa date de fin (horloge de test)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 1 | Exécuter deux fois le traitement quotidien | Un seul courriel au titulaire, avec la date de fin |
+| 2 | Repousser la date de fin, puis atteindre les 30 jours précédant la nouvelle date | Un nouveau courriel |
+
+**Statut** : À jouer · **Joué par / le** :
+
+#### CT-01-076 — Purger l'historique d'envoi
+
+**Couvre** : transverse · DAT §7  
+**Type** : Auto (`Sending_history_is_purged_after_six_months`, `Notification`)  
+**Profil** : système · **Préconditions** : envois de plus et de moins de 6 mois (horloge de test)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 1 | Exécuter le traitement quotidien | Seuls les envois de plus de 6 mois sont effacés |
+
+**Statut** : À jouer · **Joué par / le** :
+
+#### CT-01-077 — Mettre fin à la qualité de prestataire
+
+**Couvre** : US-014.4 · RG-023, RG-018 · POL-004  
+**Type** : Auto (`US014_Removing_the_end_date_ends_the_provider_status`, `Access`)  
+**Profil** : administrateur de l'établissement A (P-ADM-A), puis administrateur national (P-NAT) · **Préconditions** : compte affilié à l'établissement A, dont le rôle prestataire est échu, avec une date de fin de compte à venir (horloge de test)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 1 | Avec P-ADM-A, retirer la date de fin du compte | `403` |
+| 2 | Avec P-NAT, retirer la date de fin du compte | Acceptée, tracée au journal d'audit |
+| 3 | Exécuter le traitement quotidien au-delà de l'ancienne date de fin | Ni préavis, ni désactivation |
+| 4 | Réattribuer le rôle prestataire sans date de fin de compte | Refusée : le compte redevient soumis à RG-023 |
+
+**Statut** : À jouer · **Joué par / le** :
+
+#### CT-01-078 — Annoncer un rôle échu avec sa date de fin
+
+**Couvre** : US-007 (complément) · RG-250, RG-252  
+**Type** : Auto (`Expired_role_email_gives_the_end_date`, `Notification`)  
+**Profil** : système · **Préconditions** : une affectation échue la veille ; une autre échue depuis longtemps sur un compte désactivé
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 1 | Exécuter deux fois le traitement quotidien | Un seul courriel par affectation ; chacun indique le rôle, l'unité et la date de fin |
 
 **Statut** : À jouer · **Joué par / le** :
 

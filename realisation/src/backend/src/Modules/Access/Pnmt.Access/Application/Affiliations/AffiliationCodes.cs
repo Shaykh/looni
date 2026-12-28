@@ -9,6 +9,7 @@ public static class AffiliationCodes
     public const string Granted = "granted";
     public const string Updated = "updated";
     public const string Revoked = "revoked";
+    public const string Expired = "expired";
 
     public const string EmailDomain = "email_domain";
     public const string Manual = "manual";

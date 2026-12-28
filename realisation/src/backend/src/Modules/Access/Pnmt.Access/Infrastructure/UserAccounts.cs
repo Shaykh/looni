@@ -39,8 +39,7 @@ public sealed class UserAccounts(AccessDbContext db) : IUserAccounts
             a => a.UserId == userId && a.Role == role && a.ScopeUnitId == scopeUnitId && a.RevokedAt == null, ct);
 
     public Task<bool> IsProviderAsync(Guid userId, CancellationToken ct) =>
-        db.RoleAssignments.AnyAsync(
-            a => a.UserId == userId && a.Role == Role.DigitizationProvider && a.RevokedAt == null, ct);
+        db.RoleAssignments.MakingProvider(db.Users).AnyAsync(a => a.UserId == userId, ct);
 
     public Task<int> CountPermanentNationalAdminsAsync(Guid exceptUserId, CancellationToken ct) =>
         db.Users

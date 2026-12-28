@@ -66,6 +66,15 @@ public class ApiFixture(PlatformContainersFixture containers) : IAsyncLifetime
         return client;
     }
 
+    /// <summary>Worker <c>background</c> que le test arrête lui-même.</summary>
+    public IDisposable StartDisposableWorker(IReadOnlyDictionary<string, string?> overrides)
+    {
+        StartWorker("background", overrides);
+        var worker = _hosts[^1];
+        _hosts.Remove(worker);
+        return (IDisposable)worker;
+    }
+
     /// <summary>Démarre un worker sur la même base et le même virtual host ; arrêté avec la fixture.</summary>
     /// <param name="overrides">Configuration propre à cette instance.</param>
     public IServiceProvider StartWorker(string profile, IReadOnlyDictionary<string, string?>? overrides = null)
@@ -75,6 +84,7 @@ public class ApiFixture(PlatformContainersFixture containers) : IAsyncLifetime
             Apply(builder);
             builder.UseSetting(WorkerProfiles.EnvironmentVariable, profile);
             UseIdentitySettings(builder);
+            UseNotificationSettings(builder);
             foreach (var (key, value) in overrides ?? new Dictionary<string, string?>(StringComparer.Ordinal))
             {
                 builder.UseSetting(key, value);
@@ -84,6 +94,14 @@ public class ApiFixture(PlatformContainersFixture containers) : IAsyncLifetime
         });
         _hosts.Add(worker);
         return worker.Services;
+    }
+
+    /// <summary>Arrête un worker démarré par <see cref="StartWorker"/>, sans attendre la fin de la classe.</summary>
+    public async Task StopWorkerAsync(IServiceProvider services)
+    {
+        var worker = _hosts.OfType<WebApplicationFactory<workers::Program>>().Single(host => host.Services == services);
+        _hosts.Remove(worker);
+        await worker.DisposeAsync();
     }
 
     /// <summary>Arrête l'API de la classe, comme à l'arrêt d'une instance ; ses clients deviennent inutilisables.</summary>
@@ -169,6 +187,25 @@ public class ApiFixture(PlatformContainersFixture containers) : IAsyncLifetime
             ("Pnmt:Identity:AdminClientId", "pnmt-api-admin"),
             ("Pnmt:Identity:AdminClientSecret", Guid.NewGuid().ToString("N")),
             ("Pnmt:Identity:ApiClientUuid", Guid.NewGuid().ToString()),
+        })
+        {
+            if (!Settings.ContainsKey(key))
+            {
+                builder.UseSetting(key, value);
+            }
+        }
+    }
+
+    // Exigée des workers background ; valeurs factices quand la classe n'en donne pas (aucun courriel réel).
+    private void UseNotificationSettings(IWebHostBuilder builder)
+    {
+        foreach (var (key, value) in new (string, string)[]
+        {
+            ("Pnmt:Smtp:Host", "smtp.test.invalid"),
+            ("Pnmt:Smtp:Security", "None"),
+            ("Pnmt:Smtp:From", "plateforme@pnmt.test.invalid"),
+            ("Pnmt:Notification:PortalBaseUrl", "http://portail.test.invalid"),
+            ("Pnmt:Notification:BackofficeBaseUrl", "http://backoffice.test.invalid"),
         })
         {
             if (!Settings.ContainsKey(key))

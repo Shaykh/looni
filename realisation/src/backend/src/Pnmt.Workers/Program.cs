@@ -59,6 +59,11 @@ builder.Services.AddPreservationModule(builder.Configuration);
 builder.Services.AddNotificationModule(builder.Configuration);
 builder.Services.AddAuditModule(builder.Configuration);
 builder.Services.RequireIdentityProvider();
+if (profiles.Contains(MessagingSetup.ConsumerProfile, StringComparer.Ordinal))
+{
+    builder.Services.RequireNotificationDelivery();
+    builder.Services.AddAccessDailyJobs().AddAuditDailyJobs().AddNotificationDailyJobs();
+}
 
 var app = builder.Build();
 
