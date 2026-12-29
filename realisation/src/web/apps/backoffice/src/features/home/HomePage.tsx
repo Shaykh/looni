@@ -1,6 +1,12 @@
-import { Title } from '@mantine/core';
+import { Text } from '@mantine/core';
 import { messages } from '../../messages/fr';
+import { PageTitle } from '../../shared/PageTitle';
 
 export function HomePage() {
-  return <Title order={1}>{messages.title}</Title>;
+  return (
+    <>
+      <PageTitle>{messages.title}</PageTitle>
+      <Text>{messages.homeText}</Text>
+    </>
+  );
 }

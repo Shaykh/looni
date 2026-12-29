@@ -249,7 +249,7 @@ Jeton d'accès émis par Keycloak (realm `pnmt`) :
 
 Les **portées** et **affiliations** ne sont **pas** dans le jeton (elles changent souvent et peuvent être nombreuses) : elles sont chargées par l'API depuis PostgreSQL (`Access`) et mises en cache 60 s au plus par utilisateur (10 s en mémoire locale, 50 s dans Valkey ; DAT §12). Un rôle présent dans le jeton mais sans affectation active en base est ignoré (la base fait foi pour la portée ; Keycloak fait foi pour l'authentification).
 
-Durées : jeton d'accès 5 min, refresh 30 min glissant (8 h max) pour le back-office ; sessions portail 30 jours avec « rester connecté ».
+Durées : jeton d'accès 5 min, refresh 30 min glissant (8 h max), pour le back-office comme pour le portail. L'option « rester connecté » du portail (30 jours) est reportée à l'itération 04 ; elle ne devra pas allonger les sessions du back-office (décision du 2026-12-29).
 
 ## 9. Implémentation
 

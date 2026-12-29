@@ -11,7 +11,7 @@ export interface AppShellLayoutProps {
 
 export function AppShellLayout({ header, footer, children }: AppShellLayoutProps) {
   return (
-    <AppShell header={{ height: 60 }} footer={{ height: 60 }} padding="md">
+    <AppShell header={{ height: 60 }} footer={footer ? { height: 60 } : undefined} padding="md">
       <AppShell.Header>
         <Group h="100%" px="md">
           <Text component="div" fw={700}>
@@ -22,11 +22,13 @@ export function AppShellLayout({ header, footer, children }: AppShellLayoutProps
       <AppShell.Main>
         <Container size="md">{children}</Container>
       </AppShell.Main>
-      <AppShell.Footer>
-        <Group h="100%" px="md" gap="lg">
-          {footer}
-        </Group>
-      </AppShell.Footer>
+      {footer ? (
+        <AppShell.Footer>
+          <Group h="100%" px="md" gap="lg">
+            {footer}
+          </Group>
+        </AppShell.Footer>
+      ) : null}
     </AppShell>
   );
 }

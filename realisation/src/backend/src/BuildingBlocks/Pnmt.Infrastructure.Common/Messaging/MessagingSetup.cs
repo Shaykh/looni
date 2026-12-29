@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+using FluentValidation;
+using FluentValidation.Resources;
 using JasperFx.Resources;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,7 +90,24 @@ public static class MessagingSetup
             // Après l'ajout des assemblies : les validateurs sont enregistrés par balayage de celles-ci.
             options.Services.AddSingleton(typeof(IFailureAction<>), typeof(RedactedFailureAction<>));
             options.UseFluentValidation();
+            UseFrenchValidationMessages();
         });
+    }
+
+    /// <summary>
+    /// Les interfaces affichent ces messages sous le champ : en français quelle que soit la culture de l'hôte, et sans
+    /// nom de propriété (les messages par défaut de la bibliothèque le citent, en anglais). Un validateur par défaut
+    /// nouvellement utilisé demande sa traduction ici (ValidationLanguageTests).
+    /// </summary>
+    private static void UseFrenchValidationMessages()
+    {
+        const string culture = "fr";
+        var messages = (LanguageManager)ValidatorOptions.Global.LanguageManager;
+        messages.Culture = CultureInfo.GetCultureInfo(culture);
+        messages.AddTranslation(culture, "NotEmptyValidator", "Valeur obligatoire.");
+        messages.AddTranslation(culture, "NotNullValidator", "Valeur obligatoire.");
+        messages.AddTranslation(culture, "MaximumLengthValidator", "{MaxLength} caractères au plus.");
+        messages.AddTranslation(culture, "EmailValidator", "Adresse de courriel invalide.");
     }
 
     private static void UsePostgresqlOutbox(WolverineOptions options, string connectionString)

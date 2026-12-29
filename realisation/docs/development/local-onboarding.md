@@ -195,9 +195,29 @@ pnpm -C realisation/src/web build
 ```
 
 - `schema.d.ts` est généré et versionné : ne le modifiez pas à la main.
-- Les frontaux n'ont pas d'authentification et n'appellent pas encore l'API ; aucune variable d'environnement n'est nécessaire.
 - Portail : l'indexation par les moteurs n'est autorisée que si `PNMT_INDEXING_ENABLED=true`.
 - La télémétrie Next.js n'est pas désactivée par le dépôt : définissez `NEXT_TELEMETRY_DISABLED=1`.
+
+### Back-office : connexion
+
+Le back-office demande Keycloak (realm `pnmt`, client public `pnmt-backoffice`) et l'API. Il lit au démarrage `/config.json` (`apiBaseUrl`, `oidcAuthority`, `oidcClientId`) ; `apps/backoffice/public/config.json` porte les valeurs locales ci-dessus. Utilisez <http://localhost:5173> (et non `127.0.0.1`) : c'est l'adresse de retour déclarée dans le realm et l'origine CORS que l'API admet en `Development` (`Pnmt:Cors:Origins`). Un compte à rôle de gestion doit enrôler un second facteur à la première connexion.
+
+Image de déploiement : montez le `config.json` de l'environnement sur `/usr/share/nginx/html/config.json` et donnez à la CSP les origines de l'API et de Keycloak par `PNMT_CSP_CONNECT_SRC="https://api.exemple.ci https://id.exemple.ci"`.
+
+### Portail : connexion et « Mon compte »
+
+Les pages publiques s'affichent sans configuration. La connexion et « Mon compte » demandent Keycloak (realm `pnmt`), l'API et les variables ci-dessous, lues à l'exécution (le build n'en a pas besoin). Copiez `apps/portal/.env.example` en `apps/portal/.env` (ignoré par Git ; `.env.local` ne l'est pas, ne l'utilisez pas).
+
+| Variable | Contenu |
+|---|---|
+| `NEXTAUTH_URL` | Adresse publique du portail (`http://localhost:3000`) ; en `https://`, les cookies sont `Secure` |
+| `NEXTAUTH_SECRET` | Secret de chiffrement de la session (`openssl rand -base64 32`) |
+| `PNMT_KEYCLOAK_ISSUER` | Adresse publique du realm (`http://localhost:8081/realms/pnmt`) |
+| `PNMT_KEYCLOAK_INTERNAL_URL` | Facultative : adresse du realm vue du serveur du portail |
+| `PNMT_PORTAL_CLIENT_SECRET` | Secret du client `pnmt-portal`, généré à l'import : console Keycloak, `Clients` > `pnmt-portal` > `Credentials` |
+| `PNMT_API_BASE_URL` | Adresse de l'API vue du serveur du portail (`http://localhost:8080`) |
+
+Le portail doit être servi sur une adresse déclarée dans le client `pnmt-portal` (`http://localhost:3000` dans le realm de développement).
 
 Contrat OpenAPI : `npx @redocly/cli lint docs/api-reference/openapi.yaml`.
 

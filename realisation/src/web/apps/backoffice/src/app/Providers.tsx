@@ -1,16 +1,11 @@
 import { MantineProvider } from '@mantine/core';
-import { theme } from '@pnmt/ui';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cssVariablesResolver, theme } from '@pnmt/ui';
 import type { ReactNode } from 'react';
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000 } },
-});
-
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({ children, env }: { children: ReactNode; env?: 'test' }) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <MantineProvider theme={theme}>{children}</MantineProvider>
-    </QueryClientProvider>
+    <MantineProvider theme={theme} env={env} cssVariablesResolver={cssVariablesResolver}>
+      {children}
+    </MantineProvider>
   );
 }

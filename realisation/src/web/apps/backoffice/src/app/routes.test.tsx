@@ -1,20 +1,14 @@
-import { render, screen } from '@testing-library/react';
-import { createMemoryRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Providers } from './Providers';
-import { routes } from './routes';
+import { expectNoAxeViolation, fakeApi, nationalMe, renderApp } from '../test/harness';
 
 describe('routes', () => {
-  it('shows the 404 page for an unknown route', async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/inconnue'] });
+  it('shows the 404 page for an unknown route, with the focus on its title', async () => {
+    renderApp('/inconnue', fakeApi({ 'GET /me': { body: nationalMe } }));
 
-    render(
-      <Providers>
-        <RouterProvider router={router} />
-      </Providers>,
-    );
+    const title = await screen.findByRole('heading', { name: 'Page introuvable' });
 
-    expect(await screen.findByRole('heading', { name: 'Page introuvable' })).toBeDefined();
+    expect(document.activeElement).toBe(title);
+    await expectNoAxeViolation();
   });
 });

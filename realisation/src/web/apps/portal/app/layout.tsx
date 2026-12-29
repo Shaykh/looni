@@ -1,10 +1,10 @@
 import '@mantine/core/styles.css';
 
-import { ColorSchemeScript, MantineProvider, mantineHtmlProps } from '@mantine/core';
-import { theme } from '@pnmt/ui';
+import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { messages } from '../messages/fr';
+import { PortalProvider } from './PortalProvider';
 import { PortalShell } from './PortalShell';
 
 export const metadata: Metadata = {
@@ -19,9 +19,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ColorSchemeScript />
       </head>
       <body>
-        <MantineProvider theme={theme}>
+        <PortalProvider>
           <PortalShell>{children}</PortalShell>
-        </MantineProvider>
+        </PortalProvider>
       </body>
     </html>
   );

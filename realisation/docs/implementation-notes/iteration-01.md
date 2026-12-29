@@ -740,6 +740,202 @@ Contrôles sur l'état fusionné : build Release 0 avertissement, format conform
 
 Limite levée en revue 1 (REV-01-038) : voir « Groupe 4 — corrections de la revue 1 ».
 
+### Groupe 5 (tâches 14 à 16) — préparation (2026-12-29, orchestrateur)
+
+| Sujet | Décision |
+|---|---|
+| Auth.js (condition d'arrêt de la Task 16) | Non atteinte : `next-auth` 4.24.15, version stable, accepte Next.js 16 et React 19. La version 5 est en bêta, écartée |
+| Jetons du portail | Dans le cookie de session chiffré (JWE, `HttpOnly`), illisible par le navigateur ; pas de magasin de sessions côté serveur. Limite : une session ne se révoque pas avant l'échec du rafraîchissement par Keycloak (jeton d'accès de 5 min) |
+| Paquets | `oidc-client-ts` 3.5.0, `react-hook-form` 7.94.0, `zod` 4.6.7, `@hookform/resolvers` 7.0.40, `next-auth` 4.24.15, `axe-core` 4.14.1 (tests) ; licences conformes, aucune vulnérabilité connue |
+| Textes | Fichiers `messages/fr.ts` conservés (itération 00), sans `i18next` ni `next-intl` |
+| CI du groupe 4 | Verte sur `fe54530` (déclaré par l'utilisateur le 2026-12-29) : campagne `Integration` complète prouvée, avec `max_connections=300` |
+| Déconnexion | Aucun jeton dans une URL (Guide B3) : l'`id_token` porte nom et courriel. Fermeture par le jeton de rafraîchissement, puis au besoin confirmation par Keycloak |
+| Durée de session du portail (REV-01-058) | 8 h au plus, 30 min sans activité, comme le back-office. Décision de l'utilisateur (2026-12-29) : « rester connecté » 30 jours reporté ; rattaché à l'itération 04 (portail public) par l'orchestrateur |
+| Messages de validation | Messages par défaut de FluentValidation forcés en français (`MessagingSetup`), sinon anglais dans un conteneur ; le back-office affiche les messages d'un 422, le portail un texte français par champ. Sans nom de propriété : traductions propres au projet des validateurs par défaut utilisés (REV-01-057). Tests `ValidationLanguageTests` |
+
+## Avancement Task 16
+
+Portail : session Keycloak et « Mon compte » (2026-12-29, sous-agent `implementeur`). Aucun paquet ajouté, `pnpm-lock.yaml`, `packages/**` et Dockerfile non modifiés.
+
+### Livré (`realisation/src/web/apps/portal`)
+
+- `auth.ts` (configuration, options `next-auth` 4, rafraîchissement, cookie), `proxy.ts` (rafraîchissement avant rendu), `app/api/auth/[...nextauth]/route.ts`.
+- `app/connexion/` (page de connexion et d'erreur, à la place des pages anglaises de `next-auth`), `app/mon-compte/`, `features/{auth,account}/`, en-tête (`PortalShell`), textes (`messages/fr.ts`), `.env.example`.
+- `next.config.ts` : `@pnmt/api-client` transpilé ; `logging.serverFunctions: false` (en développement, Next journalise les arguments des Server Actions, donc le numéro d'étudiant).
+
+### Choix
+
+| Sujet | Choix |
+|---|---|
+| Lecture de la session | `getToken` de `next-auth/jwt` côté serveur (pas `getServerSession`, qui n'expose les jetons que si le rappel `session` les recopie, ce qui les publierait dans `/api/auth/session`) |
+| Rafraîchissement | Dans `proxy.ts`, limité à `/mon-compte`, 60 s avant expiration ; une seule demande en cours par jeton (mémoire du processus) |
+| Échec du rafraîchissement | Refus de Keycloak (400, 401) : cookies effacés, page rendue déconnectée, sans redirection. Panne (réseau, 5xx) : session conservée, « service indisponible » une fois le jeton échu |
+| Durée de session | 8 h (durée SSO maximale du realm) |
+| En-tête des pages publiques | État lu par le navigateur (`/api/auth/session`, nom affiché seulement) : les pages publiques restent statiques |
+| Déconnexion | Server Action (POST, origine contrôlée par Next) : cookies effacés dans tous les cas, puis fermeture de serveur à serveur (`POST <realm interne>/protocol/openid-connect/logout`, `client_id`, `client_secret`, `refresh_token`, 5 s) et chargement de `/`. 400 (session déjà close) vaut déconnexion. Autre échec : fin de session publique avec `client_id` et `post_logout_redirect_uri` seuls (Keycloak demande confirmation) |
+| Inscription, double authentification | Paramètres `prompt=create` et `kc_action=CONFIGURE_TOTP` ajoutés à la demande d'autorisation (mêmes `state` et PKCE) |
+| Préférences | Seul `notificationPreferences.email` est proposé (V1 : courriel) |
+
+### Décision : déconnexion (2026-12-29, Guide B3 précisé)
+
+La première version passait `id_token_hint` dans l'URL ; l'`id_token` porte le nom et le courriel. Il n'est plus utilisé : retiré du cookie, du type `JWT` et du rafraîchissement (le cookie raccourcit d'autant). Aucun jeton ne passe dans une URL ni dans une réponse. La Server Action renvoie l'adresse de destination et le navigateur la charge entièrement : l'en-tête relit la session et le cache du routeur (données de `/me`) est vidé. Un refus autre que 400 (401 : secret du client erroné) suit le même repli qu'une panne.
+
+### Vérifications
+
+- `vitest` : 69 tests verts ; `typecheck`, `build` (sans aucune variable), `eslint` et `prettier` sur `apps/portal` verts ; axe sans violation (contraste exclu, D11).
+- Serveur construit (`standalone`) avec faux Keycloak et fausse API en Node : connexion PKCE et `state`, adresses publique et interne distinctes, cookie découpé, `/api/auth/session`, HTML, flux RSC et journaux sans jeton, rafraîchissement, panne puis refus sans boucle, déconnexion (fermeture réussie, 400, 503 ; aucun jeton dans une URL ; origine étrangère refusée), `callbackUrl` externe refusée.
+- Mutations (annulées) : jetons recopiés dans la session, jeton passé en prop, `callbackUrl` non filtrée, cookie conservé après refus, jeton ajouté à l'URL de déconnexion, 400 non accepté, valeur « //[ » non gérée : tests en échec à chaque fois.
+
+### Limites et manques
+
+- Non vérifié : Keycloak et API réels (formulaire d'inscription, enrôlement TOTP et abandon, fin de session), rendu à 360, 768 et 1920 px, contrastes, parcours au clavier dans un navigateur.
+- Le contrat ne dit pas si un second facteur est déjà enrôlé : le lien d'activation est toujours proposé.
+- Une session ne se révoque qu'au rafraîchissement suivant (jeton d'accès de 5 min). Avec plusieurs instances, ou si la révocation des jetons de rafraîchissement est activée dans le realm (désactivée aujourd'hui), des requêtes simultanées peuvent déconnecter l'utilisateur.
+- Les messages `errors` d'un 422 ne sont pas affichés tels quels (langue non garantie) : texte français par champ.
+
+### À fournir en Task 17
+
+Service `portal` : `NEXTAUTH_URL` (URL publique en HTTPS), `NEXTAUTH_SECRET`, `PNMT_KEYCLOAK_ISSUER`, `PNMT_KEYCLOAK_INTERNAL_URL` (si réseau interne), `PNMT_PORTAL_CLIENT_SECRET`, `PNMT_API_BASE_URL`. Dans le client `pnmt-portal` du realm de recette : redirection `<portail>/api/auth/callback/keycloak`, retour de déconnexion `<portail>/*` (repli avec confirmation), secret connu du déploiement. `PNMT_KEYCLOAK_INTERNAL_URL` suppose un Keycloak qui annonce son adresse publique comme émetteur. Le proxy inverse doit transmettre l'hôte d'origine (`X-Forwarded-Host`), sinon les Server Actions sont refusées. Autoriser des en-têtes de requête d'au moins 16 Ko (session en plusieurs cookies).
+
+## Avancement Task 14
+
+### Livré
+
+- **Connexion** (`features/auth`) : `oidc-client-ts`, code + PKCE, renouvellement silencieux par jeton de rafraîchissement, retour à la page demandée (adresses externes refusées), élévation D1 avant tout écran, écran explicite « accès non autorisé » ou « connexion impossible ».
+- **Déconnexion** (Guide B3) : fermeture par `POST` (`client_id`, `refresh_token`), jetons effacés même en échec, puis redirection avec `client_id` et `post_logout_redirect_uri` seulement. `oidc-client-ts` ajoute `id_token_hint` tant qu'un utilisateur est en mémoire : `removeUser()` précède donc `signoutRedirect()`.
+- **Configuration** : `/config.json` lu sans cache et validé ; gabarit nginx (`PNMT_CSP_CONNECT_SRC`, seules les variables `PNMT_*` substituées), `Cache-Control: no-store` sur `config.json`, utilisateur 101 conservé.
+- **Référentiel** : arbre chargé par niveau (`rootsOnly`, `parentId`), recherche, inactives, création, modification, déplacement, (dés)activation avec motif, historique, paramétrage, disciplines. `If-Match` envoyé ; 412 : rechargement proposé, saisie conservée tant qu'il n'est pas demandé.
+- **CORS** : origine `http://localhost:5173` dans `appsettings.Development.json` de `Pnmt.Api` ; section back-office dans `local-onboarding.md`.
+
+### Choix et hypothèses
+
+- Jetons en mémoire ; état et vérificateur PKCE dans `sessionStorage` (ils doivent survivre à la redirection). Rechargement de page : retour par la session Keycloak.
+- Pas de boucle : une élévation sans `acr=mfa`, un refus au retour ou un échec de `/me` s'arrêtent sur un écran d'erreur ; en cours de session, un 401 ou `auth.mfa-required` ne relance la connexion qu'une fois par minute (horodatage dans `sessionStorage`).
+- **Accès au back-office** : les cinq rôles à second facteur. `library-manager`, `validator` et `digitization-provider` n'ont en itération 01 que la lecture du référentiel. Confirmé par l'utilisateur le 2026-12-29.
+- Historique et paramétrage affichés seulement pour les unités de la portée ; un établissement n'est modifié que par un `national-admin` (POL-001).
+- Listes de choix d'unités : un appel `listOrganizationUnits` sans filtre de niveau (contrat non paginé).
+- Textes dans `messages/fr.ts`, sans `i18next` (décision de préparation du groupe 5).
+
+### Écarts
+
+- `packages/api-client` inchangé : l'`ETag` se lit sur la réponse d'`openapi-fetch` et `If-Match` est un paramètre typé.
+- `packages/ui` (`AppShellLayout`) : plus de pied de page vide quand aucun `footer` n'est fourni (le portail en fournit un).
+- `Providers` : texte secondaire et erreurs assombris pour atteindre 4,5:1 (constat d'axe en navigateur).
+
+## Avancement Task 15
+
+### Livré
+
+- Liste filtrée et paginée (la recherche reste en mémoire, jamais dans l'adresse du navigateur), détail, création (champs prestataire conditionnels), attribution limitée à la portée, révocation, suspension et désactivation confirmées, confirmation d'affectations par sélection (écran de détail), affiliations (modification, révocation motivée), demandes d'affiliation sur `/demandes-affiliation`.
+- Aucune action sur son propre compte ni sa propre demande ; actions réservées au `national-admin` non proposées ; `accountEndDate` n'est envoyé que s'il change (`null` pour le retrait) ; 403 d'un report expliqué.
+
+### Hypothèses et limites
+
+- `User` n'indique pas la qualité de prestataire : déduite du rôle en cours, ou de l'entreprise avec une date de fin.
+- `User` n'indique pas le plafond de date national : le report n'est refusé qu'à l'enregistrement.
+- Les rôles d'un compte hors de la portée ne sont pas visibles : un refus 403 reste possible sur une action proposée (H2).
+- Les messages 422 de l'API sont affichés tels quels : ils sont en français et sans nom de propriété (REV-01-057).
+
+### Preuves (Tasks 14 et 15, 2026-12-29)
+
+- `eslint --max-warnings 0` et `prettier --check` (back-office, `ui`, `api-client`) sans remarque ; `typecheck` et `build` verts ; tests : back-office 56, `ui` 2, `api-client` 2 ; `dotnet build` Release de `Pnmt.Api` : 0 avertissement.
+- Mutations (annulées) : élévation supprimée, boucle d'élévation, `If-Match` faux, 412 sans rechargement, 422 non placé, `accountEndDate` envoyé à tort, action réservée proposée, `removeUser` retiré, unité d'un niveau affichée avant sa liste : chaque fois au moins un test échoue.
+- Essai dans Edge sans interface, avec la CSP du gabarit nginx et des API et Keycloak **simulés** : connexion, élévation, rechargement, déconnexion ; à 360, 768 et 1920 px, aucun défilement horizontal de page et axe sans violation (contrastes compris) sur les écrans et les dialogues attribution, désactivation et suspension ; focus après navigation, erreur de formulaire, piège et retour de focus des dialogues.
+- **Non vérifié** : Keycloak et API réels, image Docker et rendu du gabarit nginx par son point d'entrée, lecteur d'écran, autres navigateurs. À 360 px, les tableaux de rôles et d'affiliations défilent dans leur cadre.
+- Tests utiles à la recette : `auth.test.tsx`, `logout.test.ts`, `organizations.test.tsx`, `users.test.tsx`, `revue.test.tsx`, `authService.test.ts` (CT-01-010, 017, 018, 031, 043, 057, 071 restent manuels).
+
+### Groupe 5 — corrections de la revue 1 (portail)
+
+Revue `realisation/docs/revues/iteration-01-g5-revue-1.md`, points du portail (2026-12-29, sous-agent `implementeur`). Aucun paquet ajouté.
+
+| Point | Correction |
+|---|---|
+| REV-01-051 | Résolveur de couleurs déplacé dans `packages/ui` (`cssVariables.ts`), utilisé par le back-office (`Providers.tsx`) et le portail (`app/PortalProvider.tsx`, composant client). Lien du message d'expiration en couleur du texte, souligné (4,43:1 en vert sur l'alerte rouge) |
+| REV-01-054 | `proxy.ts` laisse passer un envoi (`Next-Action`) après un refus, sans toucher aux cookies : la page n'est pas re-rendue et la déconnexion les efface toujours. L'action retente le rafraîchissement d'un jeton échu : refus → `auth.required`, panne → `identity.unavailable`. Message « Votre session a expiré » et lien « Se reconnecter (nouvel onglet) » : la saisie reste en mémoire de la page, sans URL ni stockage ; les cookies sont effacés au prochain affichage |
+
+Preuves : `ui` 9 tests, portail 73 ; `typecheck`, `eslint`, `prettier`, `build` verts. Serveur construit dans Edge sans interface (faux Keycloak, fausse API) : 38 contrôles sur 38, dont axe avec contrastes à 360, 768 et 1920 px sans violation ni débordement, saisie conservée après refus puis envoyée après reconnexion, premier affichage déconnecté, en-tête à jour après déconnexion. Scénario HTTP précédent rejoué sans échec. Mutations annulées (gris par défaut, garde du proxy retirée) : tests en échec.
+
+Limites : survol et focus non mesurés par axe ; contrastes du back-office non rejoués dans un navigateur ; Keycloak réel non essayé. La reconnexion demande à l'utilisateur de revenir sur le premier onglet.
+
+### Groupe 5 — corrections de la revue 1 (back-office)
+
+Revue `realisation/docs/revues/iteration-01-g5-revue-1.md`, points du back-office et REV-01-057 (2026-12-29, sous-agent `implementeur`). Aucun paquet ajouté, contrat inchangé.
+
+| Point | Correction |
+|---|---|
+| REV-01-048 | Règle commune `Loaded` (`shared/Feedback.tsx`) : une erreur ne remplace l'écran qu'en l'absence de données, sinon avertissement non bloquant. Un rechargement en échec garde la saisie et le dit (arbre, unité, paramétrage, historique, disciplines, comptes, demandes) |
+| REV-01-049 | L'entreprise est saisissable sur tout autre compte par un `national-admin` (`UpdateUserHandler` l'accepte déjà). Le dialogue d'attribution dit ce qui manque (entreprise, date de fin) et ouvre le dialogue du compte, sans enchaîner deux écritures |
+| REV-01-050 | Page devenue vide : retour à la dernière page existante ; état vide réservé à `totalItems = 0` |
+| REV-01-052 | `authService.test.ts` et `revue.test.tsx` ; le test au nom trompeur est renommé `sends the access token to the API` |
+| REV-01-053 | Parents proposés limités à la portée de l'acteur ; l'exclusion redondante de l'unité et de ses descendants est retirée, le filtre de types (RG-002) la garantit |
+| REV-01-055 | `URL.canParse` avant `new URL` ; toute exception du démarrage mène à un écran d'erreur |
+| REV-01-056 | Fermeture de session abandonnée après 5 s, jetons effacés et redirection |
+| REV-01-057 | Traductions du projet pour les quatre validateurs par défaut utilisés (`MessagingSetup`) ; le test échoue si un validateur du projet cite un nom de propriété |
+
+Mutations rejouées une à une (annulées) ; chacune fait échouer au moins un test :
+
+| Mutation | Test |
+|---|---|
+| jetons écrits dans `localStorage` | `uses PKCE and keeps the tokens in memory, in neither web storage` (`authService.test.ts`, `UserManager` réel) |
+| PKCE désactivé | même test |
+| renouvellement d’un jeton expiré supprimé | `renews an expired token with the refresh token` |
+| `auth.mfa-required` ignoré en cours de session | `elevates when the API asks for the second factor and the token has lost it` |
+| actions sur un autre `institution-admin` | `offers nothing to an institution-admin on another one` |
+| écrans d’administration ouverts par adresse directe | `closes %s to a role without administration, even by direct address` |
+| cache des comptes non invalidé | `refreshes the account and the list after a change` |
+| cache des unités non invalidé | `refreshes the unit, its history and the tree after a change` |
+| page conservée au changement de filtre (comptes) | `does the same for accounts, and goes back to page 1 when filtering` |
+| page conservée au changement de filtre (demandes) | `resets the page on filter, and comes back to the last page once its request is decided` |
+| bouton « Suivant » inerte | les deux tests précédents |
+| paramétrage non remplacé après rechargement | `replaces the settings form with the current values after a reload` |
+| `organization.email-domain-taken` non placé | `puts a taken email domain on its field` |
+| clés `roleAssignments[0].…` non converties | `places an indexed 422 key on its field` |
+| limite de 5 ans portée à 50 (approbation, affiliation) | `refuses an affiliation end date beyond five years` |
+| parents non filtrés par type (unité, descendants, RG-002) | `proposes as parents only the units of the scope` |
+| parents non filtrés par portée (053) | même test |
+| erreur de relecture remplaçant l’écran (048) | les cinq tests « relecture en échec : la saisie reste » |
+| pas de retour à la dernière page (050) | les deux tests de pagination |
+| entreprise saisissable sur les seuls prestataires (049) | `leads from an account without company to the assigned role` |
+| `URL.canParse` retiré (055) | `refuses //[` |
+| rattrapage du démarrage retiré (055) | `shows an error, not an endless loading, when the sign-in fails unexpectedly` |
+| délai de fermeture retiré (056) | `gives up after 5 s when Keycloak never answers` |
+
+Preuves : back-office 86 tests (trois passages), `eslint`, `prettier`, `typecheck`, `build` verts ; build Release 0 avertissement, `dotnet format --verify-no-changes` conforme, 620 tests hors intégration verts (5 + 55 + 235 + 220 + 70 + 35) ; une traduction retirée fait échouer `ValidationLanguageTests`.
+
+Limites : tests dans jsdom avec API et Keycloak simulés, pas de nouvel essai en navigateur ; tests d'intégration non exécutés ici (aucun n'attend l'ancien texte, par recherche).
+
+### Groupe 5 — corrections de la revue 2 (portail)
+
+REV-01-062, partie portail (2026-12-29) : tests seulement, aucun code modifié. Sept mutations couvertes, chacune en échec puis annulée : envoi avec rafraîchissement réussi (`proxy.test.ts`) ; matcher du proxy, résolveur de couleurs retiré, durée de 30 jours, journal des Server Actions (`guards.test.tsx`) ; revalidation après envoi et délai des appels à l'API (`account-server.test.tsx`). Portail : 79 tests verts ; `typecheck`, `eslint`, `prettier`, `build` verts. Navigateur et scénario HTTP non rejoués (code inchangé).
+
+### Groupe 5 — corrections de la revue 2 (back-office)
+
+Revue `realisation/docs/revues/iteration-01-g5-revue-2.md` (2026-12-29, sous-agent `implementeur`). Contrat et code de l'API inchangés ; aucun paquet ajouté.
+
+| Point | Correction |
+|---|---|
+| REV-01-059 | Un 403 ou un 404 à la relecture retire les données (`Loaded`, paramétrage compris) ; les pannes gardent l'écran. Après la révocation de la seule affiliation, message et retour à la liste |
+| REV-01-060 | La réponse (données et `ETag`) est reprise après enregistrement : paramétrage, unité, compte. Les disciplines n'ont pas d'`ETag` |
+| REV-01-061 | Entreprise effaçable (valeur vide, admise par le contrat et `UpdateUserHandler`) sauf rôle prestataire en cours |
+| REV-01-062 | Test de l'application du résolveur de couleurs au back-office (part du portail traitée à part) |
+| REV-01-063 | `ValidationLanguageTests` parcourt tous les assemblies `Pnmt.*`, comme les tests d'architecture |
+
+Preuves : `features/revue2.test.tsx` (10 tests) ; neuf mutations annulées, toutes détectées ; validateur sans traduction ajouté au module `Catalog` puis retiré : test en échec. Back-office 96 tests, `api-client` 2, `eslint`, `prettier`, `typecheck`, `build` verts ; build Release 0 avertissement, format conforme, 620 tests hors intégration. Ni Docker ni WSL.
+
+Limites : les écritures sur les rôles et les affiliations ne renvoient ni compte ni `ETag` ; si la relecture qui les suit échoue, la modification suivante peut recevoir un 412. L'écran tient toujours pour prestataire un compte qui a une entreprise et une date de fin, faute d'information dans `User`.
+
+### Groupe 5 — clôture (revue 2, 2026-12-29, orchestrateur)
+
+Verdict **Conforme** (`realisation/docs/revues/iteration-01-g5-revue-2.md`). Cinq points mineurs (REV-01-059 à 063) corrigés ensuite, sans troisième tour : ces dernières corrections n'ont pas été revues par le relecteur.
+
+Contrôles sur l'état final (Windows, sans WSL ni Docker à la demande de l'utilisateur) : web 186 tests (back-office 96, portail 79, `ui` 9, `api-client` 2), `lint`, `format:check`, `typecheck`, `build`, licences et audit conformes, `schema.d.ts` sans écart ; backend 0 avertissement, format conforme, 620 tests hors intégration ; contrat valide.
+
+À prouver en CI : campagne `Integration`, gitleaks. À prouver en Task 17 : images Docker (construites par `images.yml`, hors `ci.yml`), Keycloak et API réels (inscription, TOTP, déconnexion), rendu du gabarit nginx, lecteur d'écran.
+
+Informations absentes du contrat, sans blocage : compte prestataire et plafond de date dans `User` ; second facteur déjà enrôlé dans `/me` ; `ETag` après une écriture sur un rôle ou une affiliation.
+
+Clôture validée par l'utilisateur le 2026-12-29, y compris l'accès des cinq rôles à second facteur au back-office.
+
 ## Etat constate
 
 ## Limites restantes

@@ -58,6 +58,7 @@ Rendre réels le référentiel organisationnel, les comptes, les rôles avec por
 | Résumé quotidien des notifications (RG-253) et gabarits du circuit | 03 |
 | Fermeture de l'accès SFTP d'un prestataire échu (US-014) | 05 |
 | Playwright (D11) ; limitation de débit du portail | 02 ; 04 |
+| Option « rester connecté » du portail (décision du 2026-12-29) | 04 |
 
 ### Choix de cadrage
 
@@ -502,15 +503,15 @@ Expected: avec une horloge de test, chaque échéance produit son effet une seul
 - Create: `W/apps/backoffice/src/features/{auth,organizations,disciplines}/`, `W/apps/backoffice/public/config.json`
 - Modify: `W/apps/backoffice/src/{main.tsx,app/Providers.tsx,app/routes.tsx,messages/fr.ts}`, `package.json`, `W/packages/api-client/src/client.ts` (en-tête `ETag`), `realisation/deploy/docker/backoffice.{Dockerfile,nginx.conf}`
 
-- [ ] **Step 1: Authentification**
+- [x] **Step 1: Authentification**
 
 `oidc-client-ts`, jetons en mémoire (Guide B3), renouvellement silencieux, déconnexion Keycloak. Élévation D1 avant l'affichage de tout écran si un rôle sensible est présent. Adresses de l'API et de Keycloak lues au démarrage dans `/config.json`, car la même image sert tous les environnements ; CSP nginx adaptée. Le menu dépend des rôles de `/me`, sans valeur de contrôle.
 
-- [ ] **Step 2: Écrans « Référentiel »**
+- [x] **Step 2: Écrans « Référentiel »**
 
 Arbre des établissements et unités (chargement par niveau, recherche, unités inactives), création, modification, déplacement et désactivation avec motif, historique, paramétrage (niveaux, diffusion par défaut, domaines), disciplines. Types proposés limités aux enfants autorisés. 412 → proposition de recharger ; 422 → message sur le champ ; états vides et erreurs explicites. Domaines de courriel en lecture seule pour un `institution-admin` (RG-006, ajout du 2026-12-28).
 
-- [ ] **Step 3: Vérifier**
+- [x] **Step 3: Vérifier**
 
 Run: `[V-WEB]`
 Expected: tests des formulaires, de l'élévation MFA (client OIDC simulé), du mapping d'erreurs, et axe sans violation sur chaque écran.
@@ -521,13 +522,13 @@ Expected: tests des formulaires, de l'élévation MFA (client OIDC simulé), du 
 - Create: `W/apps/backoffice/src/features/{users,affiliation-requests}/`
 - Modify: `W/apps/backoffice/src/{app/routes.tsx,messages/fr.ts}`
 
-- [ ] **Step 1: Écrans**
+- [x] **Step 1: Écrans**
 
 Liste paginée et filtrée (recherche, rôle, unité, statut), détail, création (champs prestataire conditionnels), attribution avec choix de portée limité à celle de l'acteur, révocation et suspension avec confirmation, confirmation d'affectations par sélection, demandes d'affiliation (approuver avec date de fin, refuser avec motif), modification et révocation d'affiliation. Aucune action proposée sur son propre compte.
 
 Ajout du 2026-12-28 : ne pas proposer les actions réservées au `national-admin` (RG-018, RG-023 ; pour un compte arrêté, `User.statusReservedToNational` l'indique) ; `accountEndDate` à `null` retire la date, absent la laisse inchangée ; expliquer le 403 d'un report au-delà de la date fixée par un `national-admin`.
 
-- [ ] **Step 2: Vérifier**
+- [x] **Step 2: Vérifier**
 
 Run: `[V-WEB]`
 Expected: tests verts, axe sans violation ; écrans utilisables à 360, 768 et 1920 px (contrôle manuel consigné).
@@ -538,15 +539,15 @@ Expected: tests verts, axe sans violation ; écrans utilisables à 360, 768 et 1
 - Create: `W/apps/portal/app/{api/auth/[...nextauth]/route.ts,mon-compte/}`, `W/apps/portal/auth.ts`
 - Modify: `W/apps/portal/app/PortalShell.tsx`, `W/apps/portal/messages/fr.ts`, `package.json`
 
-- [ ] **Step 1: Session**
+- [x] **Step 1: Session**
 
 Auth.js avec Keycloak, session serveur en cookie `HttpOnly`, jeton jamais envoyé au navigateur (Guide B3), rafraîchissement et déconnexion Keycloak. Liens « Se connecter » et « Créer un compte ». S'il n'existe pas de version stable d'Auth.js compatible avec Next.js 16, **s'arrêter** et remonter les options.
 
-- [ ] **Step 2: Mon compte**
+- [x] **Step 2: Mon compte**
 
 Rôles avec portée, affiliations avec échéance, demandes et motif de refus ; proposition de demander une affiliation si aucune ; formulaire de demande ; nom affiché ; préférence de courriels facultatifs, avec mention des notifications obligatoires non désactivables (RG-252) ; lien « Activer la double authentification » vers l'enrôlement TOTP de Keycloak, facultatif pour un lecteur (US-009, ajout du 2026-12-25). Parcours mobile d'abord.
 
-- [ ] **Step 3: Vérifier**
+- [x] **Step 3: Vérifier**
 
 Run: `[V-WEB]`
 Expected: tests verts, axe sans violation, aucun jeton dans le HTML ni dans les réponses au navigateur.
