@@ -23,12 +23,22 @@
 | P-PRE | `digitization-provider` | Établissement A |
 | P-ETU, P-CHE | `reader`, `depositor` | — ; courriel d'un domaine déclaré par A, ou d'un autre domaine |
 
-Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe viennent de l'environnement et ne figurent pas ici.
+Les comptes sont créés par `--seed-demo` (Task 17) ; leurs mots de passe viennent de l'environnement et ne figurent pas ici. Le second facteur s'enrôle à la première connexion.
+
+| Profil | Compte de démonstration |
+|---|---|
+| P-NAT | `admin.national1@pnmt.example`, `admin.national2@pnmt.example` |
+| P-ADM-A, P-ADM-B | `admin.a@pnmt.example`, `admin.b@pnmt.example` |
+| P-VAL-A | `validateur.a@pnmt.example` |
+| P-PRE | `numerisation.a@pnmt.example` |
+| P-ETU, P-CHE | `etudiant@etu.ufl.example`, `chercheur@chercheurs.example` |
+
+A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif de la Savane » (`IFS-DEMO`). P-LIB-A se crée avec une autre adresse que `bibliotheque.a@pnmt.example`, déjà semée.
 
 ### Prérequis
 
 1. Environnement installé selon `realisation/docs/deployment/recette.md` (Task 17), contrôle `smoke-recette.sh` réussi.
-2. Messagerie de recette (MailHog) accessible au recetteur.
+2. Messagerie de recette (Mailpit) accessible au recetteur.
 3. Deux navigateurs ou profils distincts ; une application TOTP sur téléphone.
 
 ## Cas de test

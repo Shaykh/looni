@@ -14,6 +14,8 @@ public interface IUserAccounts
 
     Task<UserProfile?> FindAsync(Guid userId, CancellationToken ct);
 
+    Task<UserProfile?> FindByEmailAsync(string email, CancellationToken ct);
+
     Task<bool> EmailExistsAsync(string email, CancellationToken ct);
 
     /// <summary>Affectations non révoquées et non échues d'un compte.</summary>

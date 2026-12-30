@@ -27,13 +27,15 @@ realisation/
 ├── infra/
 │   └── local-dev/                   # Docker Compose des dépendances locales + .env.example
 ├── deploy/
-│   └── docker/                      # Dockerfiles api, workers, portal, backoffice
+│   ├── docker/                      # Dockerfiles api, workers, portal, backoffice
+│   ├── recette/                     # composition de recette (Caddy, Keycloak, Mailpit), prepare.sh
+│   └── scripts/                     # smoke-recette.sh
 └── docs/
     ├── implementation-notes/        # iteration-NN.md, corrections-transverses.md
     ├── recette/                     # cahiers de recette, matrice de traçabilité
     ├── revues/                      # iteration-NN-gG-revue-R.md
     ├── development/                 # local-onboarding.md
-    ├── deployment/
+    ├── deployment/                  # recette.md
     ├── operations/
     ├── observability/
     └── conception-technique-solution.md   # « tel que réalisé »
@@ -85,7 +87,7 @@ Plan : `planning/iteration-01-referentiel-identite.md` · Note : `docs/implement
 
 Contrats auxquels l'implémentation reste alignée :
 - `docs/api-reference/openapi.yaml` v0.3 (91 opérations, dont 25 dues en 01) ;
-- `docs/events/catalogue-evenements.md` v0.3 (30 événements) ;
+- `docs/events/catalogue-evenements.md` v0.5 (32 événements) ;
 - `docs/keycloak/realm-pnmt-dev.json` (MFA par élévation) ;
 - `PNMT-CI-Securite.md` §2, §3, §5 à §11, §13 ;
 - `PNMT-CI-Specifications-Fonctionnelles-Referentiel-Habilitations.md` (RG-001 à RG-039, US-001 à US-016) et `-Pilotage-Preservation.md` (RG-250 à RG-252) ;
@@ -96,4 +98,4 @@ Contrats auxquels l'implémentation reste alignée :
 | Itération | Sujet | État |
 |---|---|---|
 | 00 | Socle technique | Close avec réserves (2026-12-24) : CI verte ; validations Docker locales différées (D8) |
-| 01 | Référentiel et identité | En cours (démarrée le 2026-12-25) |
+| 01 | Référentiel et identité | Tâches 1 à 18 réalisées ; campagne de recette (tâche 19) à jouer |

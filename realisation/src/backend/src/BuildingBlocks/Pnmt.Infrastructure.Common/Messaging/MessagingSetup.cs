@@ -138,14 +138,16 @@ public static class MessagingSetup
             exchange.ExchangeType = ExchangeType.Topic;
             exchange.IsDurable = true;
         });
+
+        options.PublishMessagesToRabbitMqExchange<IIntegrationEventEnvelope>(EventsExchange, envelope => envelope.EventName);
+        options.PublishMessagesToRabbitMqExchange<IIntegrationCommandEnvelope>(CommandsExchange, envelope => envelope.Queue);
+
+        // Après la publication ci-dessus, qui impose le type topic à l'exchange.
         transport.DeclareExchange(CommandsExchange, exchange =>
         {
             exchange.ExchangeType = ExchangeType.Direct;
             exchange.IsDurable = true;
         });
-
-        options.PublishMessagesToRabbitMqExchange<IIntegrationEventEnvelope>(EventsExchange, envelope => envelope.EventName);
-        options.PublishMessagesToRabbitMqExchange<IIntegrationCommandEnvelope>(CommandsExchange, envelope => envelope.Queue);
     }
 
     // 5 reprises (DAT §6) puis file de rejet.

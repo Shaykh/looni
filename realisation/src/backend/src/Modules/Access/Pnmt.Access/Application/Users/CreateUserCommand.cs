@@ -24,5 +24,11 @@ public sealed record CreateUserCommand(
 {
     public IdentityProvisioning Provisioning { get; } = new();
 
+    /// <summary>
+    /// Courriel d'activation à envoyer. Faux pour les seuls comptes de démonstration (<c>--seed-demo</c>), dont le mot
+    /// de passe est posé par la commande ; l'API ne l'expose pas.
+    /// </summary>
+    public bool SendActivation { get; init; } = true;
+
     public override string ToString() => nameof(CreateUserCommand);
 }

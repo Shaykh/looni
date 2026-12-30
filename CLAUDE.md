@@ -23,16 +23,24 @@ Plateforme Nationale des Mémoires et Thèses de Côte d'Ivoire. Méthode : skil
 - Erreurs `problem+json` avec codes stables (catalogue : Guide A7).
 - Aucune donnée personnelle dans les logs ; aucun secret commité (`.env.example` seulement).
 
-## Commandes (vérifiées à l'itération 00)
+## Commandes (vérifiées à l'itération 01)
 
 ```
-# dépendances locales (Docker ; sur ce poste, Docker est dans WSL2 — non encore validé, D8)
+# dépendances locales (Docker ; sur ce poste, dans WSL2)
 docker compose -f realisation/infra/local-dev/docker-compose.yml up -d
 # backend
 dotnet build  realisation/src/backend/Pnmt.sln -c Release          # 0 avertissement exigé
 dotnet format realisation/src/backend/Pnmt.sln --verify-no-changes
 dotnet test   realisation/src/backend/Pnmt.sln --filter "Category!=Integration"
-dotnet test   realisation/src/backend/Pnmt.sln --filter "Category=Integration"   # vert en CI ; non exécuté localement (D8) : Docker ; S3 = RustFS (ADR-002), aucune variable requise
+dotnet test   realisation/src/backend/Pnmt.sln --filter "Category=Integration"   # Docker requis ; campagne complète en CI, tests ciblés dans WSL ; aucune variable requise
+# commandes d'installation de l'API (éprouvées en conteneur, pas par `dotnet run` ; ASPNETCORE_ENVIRONMENT=Development requis ; variables : local-onboarding.md)
+dotnet run --project realisation/src/backend/src/Pnmt.Api -- --migrate           # migrations de tous les modules
+dotnet run --project realisation/src/backend/src/Pnmt.Api -- --bootstrap-admin   # premier national-admin, avant --seed-demo
+dotnet run --project realisation/src/backend/src/Pnmt.Api -- --seed-demo         # jeu fictif, si Pnmt:Seed:Enabled=true
+# migration EF (depuis realisation/src/backend ; repasser les fichiers en LF sans BOM ; jamais réécrire une migration commitée)
+dotnet ef migrations add <Nom> -p src/Modules/<M>/Pnmt.<M> -s src/Pnmt.Api -c <M>DbContext -o Infrastructure/Migrations
+# recette (dans WSL, depuis realisation/deploy/recette ; procédure : realisation/docs/deployment/recette.md)
+bash prepare.sh && docker compose up -d --wait && bash ../scripts/smoke-recette.sh https://pnmt.test
 # web (pnpm 10 requis : `npm i -g pnpm@10` ; via corepack, pnpm -C depuis la racine prend une autre version)
 pnpm -C realisation/src/web install --frozen-lockfile
 pnpm -C realisation/src/web gen:api        # schema.d.ts versionné, doit rester identique

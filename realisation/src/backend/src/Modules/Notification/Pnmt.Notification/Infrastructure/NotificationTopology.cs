@@ -21,6 +21,9 @@ public static class NotificationTopology
 
     public const string DeadLetterSuffix = ".dlq";
 
+    /// <summary>Relivraisons sans acquittement avant rejet (catalogue §2), sur chaque file quorum.</summary>
+    public const int DeliveryLimit = 20;
+
     public static void UsePnmtNotificationTopology(this WolverineOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -45,7 +48,15 @@ public static class NotificationTopology
             .QueueType(QueueType.quorum)
             .DeadLetterQueueing(new DeadLetterQueue(queue + DeadLetterSuffix));
 
+        var queues = options.Transports.GetOrCreate<RabbitMqTransport>().Queues;
+
         // Wolverine déclare la file de rejet en classic : sans réplication, ses messages se perdraient avec le nœud.
-        options.Transports.GetOrCreate<RabbitMqTransport>().Queues[queue + DeadLetterSuffix].QueueType = QueueType.quorum;
+        var deadLetters = queues[queue + DeadLetterSuffix];
+        deadLetters.QueueType = QueueType.quorum;
+
+        // Au-delà, le courtier publie sur l'exchange de rejet de la file (fanout, posé par Wolverine) : la file .dlq
+        // pour une file de consommation ; wolverine-dead-letter-queue pour une file .dlq relue puis remise trop de fois.
+        queues[queue].Arguments["x-delivery-limit"] = DeliveryLimit;
+        deadLetters.Arguments["x-delivery-limit"] = DeliveryLimit;
     }
 }

@@ -1,0 +1,65 @@
+# Frontal HTTPS de la recette : certificats de l'autorite privee creee par prepare.sh (R3).
+# Pas de HSTS : domaine d'essai et autorite privee, un navigateur resterait bloque apres un changement d'autorite.
+{
+	admin off
+	auto_https off
+	servers {
+		max_header_size 64KB
+		# Pas de HTTP/3 : le port UDP n'est pas publie.
+		protocols h1 h2
+	}
+}
+
+(tls) {
+	tls /certs/server.crt /certs/server.key
+}
+
+https://{$PNMT_DOMAIN} {
+	import tls
+	reverse_proxy portal:3000
+}
+
+https://gestion.{$PNMT_DOMAIN} {
+	import tls
+	reverse_proxy backoffice:8080
+}
+
+https://api.{$PNMT_DOMAIN} {
+	import tls
+	reverse_proxy api:8080
+}
+
+https://auth.{$PNMT_DOMAIN} {
+	import tls
+	# Administration fermee sur l'adresse publique (RG-021 : voir le port d'administration ci-dessous).
+	@admin path /admin /admin/* /realms/master /realms/master/*
+	respond @admin 403
+	reverse_proxy keycloak:8080 {
+		header_down -Strict-Transport-Security
+	}
+}
+
+# Publie sur 127.0.0.1 seulement : console d'administration Keycloak.
+https://auth.{$PNMT_DOMAIN}:{$PNMT_ADMIN_PORT} {
+	import tls
+	reverse_proxy keycloak:8080 {
+		header_down -Strict-Transport-Security
+	}
+}
+
+https://mail.{$PNMT_DOMAIN} {
+	import tls
+	reverse_proxy mailpit:8025
+}
+
+# Liste de revocation de l'autorite, sur le reseau interne seulement (port 80 non publie).
+http://crl.{$PNMT_DOMAIN} {
+	root * /crl
+	file_server
+}
+
+# Sonde interne du conteneur.
+http://127.0.0.1:2000 {
+	bind 127.0.0.1
+	respond 200
+}

@@ -2,13 +2,13 @@
 
 // Composant client : le resolveur de couleurs est une fonction, non transmissible depuis le serveur.
 import { MantineProvider } from '@mantine/core';
-import { cssVariablesResolver, theme } from '@pnmt/ui';
+import { cssVariablesResolver, EnvironmentBannerProvider, theme } from '@pnmt/ui';
 import type { ReactNode } from 'react';
 
-export function PortalProvider({ children }: { children: ReactNode }) {
+export function PortalProvider({ banner, children }: { banner?: string; children: ReactNode }) {
   return (
     <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver}>
-      {children}
+      <EnvironmentBannerProvider text={banner}>{children}</EnvironmentBannerProvider>
     </MantineProvider>
   );
 }

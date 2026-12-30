@@ -11,6 +11,8 @@ import { profile } from './account-data';
 
 vi.mock('../features/auth/session', () => ({ readSession: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+let incoming = new Headers();
+vi.mock('next/headers', () => ({ headers: async () => incoming }));
 
 const requests: Request[] = [];
 let answer: (request: Request) => Response | Promise<Response>;
@@ -18,6 +20,7 @@ let answer: (request: Request) => Response | Promise<Response>;
 beforeEach(() => {
   stubEnv();
   requests.length = 0;
+  incoming = new Headers();
   vi.mocked(readSession).mockResolvedValue(session(300));
   vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -170,5 +173,49 @@ describe('account actions', () => {
       code: 'auth.required',
     });
     expect(requests).toEqual([]);
+  });
+});
+
+describe('client address relayed to the API', () => {
+  const relayed = async (received: Record<string, string>) => {
+    incoming = new Headers(received);
+    answer = (request) =>
+      request.url.includes('organizations') ? Response.json([]) : Response.json(profile);
+    await MyAccountPage();
+    await updateProfile({ displayName: 'Awa Test', email: true });
+    expect(requests).toHaveLength(3);
+    return requests.map((request) => request.headers.get('X-Forwarded-For'));
+  };
+
+  it.each([
+    ['203.0.113.7', '203.0.113.7'],
+    // Les premieres valeurs viennent du client : seule la derniere, ajoutee par le proxy, est retenue.
+    ['198.51.100.66, 203.0.113.7', '203.0.113.7'],
+    ['not-an-address, 2001:db8::7', '2001:db8::7'],
+  ])('keeps only the address added by the proxy (%s)', async (received, expected) => {
+    expect(await relayed({ 'x-forwarded-for': received })).toEqual([expected, expected, expected]);
+  });
+
+  it.each([
+    [{}],
+    [{ 'x-forwarded-for': '' }],
+    [{ 'x-forwarded-for': '203.0.113.7, unknown' }],
+    [{ 'x-forwarded-for': '203.0.113.7:4431' }],
+    [{ 'x-real-ip': '198.51.100.66', forwarded: 'for=198.51.100.66' }],
+  ])('relays nothing without a valid address (%#)', async (received: Record<string, string>) => {
+    expect(await relayed(received)).toEqual([null, null, null]);
+  });
+
+  it('forwards no other header of the browser request', async () => {
+    incoming = new Headers({ 'x-forwarded-for': '203.0.113.7', cookie: 'c=1', 'x-custom': 'v' });
+    answer = () => Response.json(profile);
+
+    await updateProfile({ displayName: 'Awa Test', email: true });
+
+    expect([...requests[0]!.headers.keys()].sort()).toEqual([
+      'authorization',
+      'content-type',
+      'x-forwarded-for',
+    ]);
   });
 });

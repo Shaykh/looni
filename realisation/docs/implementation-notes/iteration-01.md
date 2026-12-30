@@ -936,13 +936,181 @@ Informations absentes du contrat, sans blocage : compte prestataire et plafond d
 
 Clôture validée par l'utilisateur le 2026-12-29, y compris l'accès des cinq rôles à second facteur au back-office.
 
+## Cadrage Task 17 (2026-12-30)
+
+### Compatibilité de `keycloak-config-cli` (condition d'arrêt du plan) : levée
+
+Essai avant tout code, dans WSL : Keycloak 26.8.4 en mode production, PostgreSQL 17.12, `adorsys/keycloak-config-cli:6.6.0-26.8.1` (version stable, même version mineure ; il n'existe pas de variante 26.8.4), realm du dépôt. Deux passages, code de sortie 0. Vérifié : flux `browser-pnmt` et `reset-credentials-pnmt`, politique de mot de passe, actions requises (webauthn et codes de secours désactivés, `UPDATE_PASSWORD` 52 avant `CONFIGURE_TOTP` 54), rôles par défaut, identifiant fixe de `pnmt-api`, portées par défaut. Compte de service `pnmt-api-admin` : `users` 200, `clients` et `roles` 403. Keycloak occupe environ 800 Mo.
+
+### Choix
+
+| # | Sujet | Choix | Motif |
+|---|---|---|---|
+| R1 | Realm de recette | Le realm du dépôt reste la seule source ; un fichier de surcharges (URL des clients, SMTP, client partenaire désactivé) est fusionné avant l'appel à `keycloak-config-cli` | Pas de second realm à tenir à jour ; un import partiel séparé risquerait de supprimer les clients absents |
+| R2 | Messagerie d'essai | **Écart au plan, étendu par l'utilisateur (2026-12-30)** : Mailpit v1.35.1 (MIT) remplace MailHog partout (local, tests, recette) ; STARTTLS en recette | Hors Development et Test, l'application exige un SMTP chiffré, que MailHog ne propose pas. L'exigence n'est pas affaiblie. Plan et note de l'itération 00 et revues passées : inchangés (historique) |
+| R3 | Certificats | Autorité privée propre à la recette, créée à l'installation, qui signe les certificats de Caddy et de Mailpit ; sa clé reste hors du dépôt. **Écart à Q2, validé par l'utilisateur (2026-12-30)**, qui prévoyait l'autorité interne de Caddy | Une seule autorité à faire accepter par l'API, le portail, Keycloak et les navigateurs |
+| R4 | Adresses | Domaine réglable, `pnmt.test` par défaut (`.test` est réservé aux essais) : portail à la racine, `gestion.`, `api.`, `auth.`, `mail.` ; à déclarer dans le fichier `hosts` | `*.localhost` désigne le conteneur lui-même dans les appels de serveur à serveur |
+| R5 | Images | Étiquette réglable ; `images.yml` publie `v0.1.0-rc.1` sous l'étiquette `0.1.0-rc.1`, sans `v` | Aucun tag n'existe encore : l'essai se fait avec des images construites localement |
+| R6 | Jeu de démonstration | Service du profil Compose `seed`, seul à recevoir `Pnmt__Seed__Enabled=true` | L'API en service ne peut pas semer |
+
+## Avancement Task 17 — jeu de démonstration
+
+Step 1 livré (2026-12-30) : `Pnmt.Api --seed-demo`. Produit avec l'aide de l'IA.
+
+**Configuration** : `Pnmt__Seed__Enabled=true`, `PNMT_SEED_NATIONAL_ADMIN_PASSWORD` (les deux `national-admin`), `PNMT_SEED_ACCOUNT_PASSWORD` (tous les autres comptes), 12 caractères au moins. S'ajoutent les réglages de `--bootstrap-admin` (base, RabbitMQ, `Pnmt:Identity`) ; la clé des numéros d'étudiant n'est pas exigée. Base migrée et Keycloak démarré avant l'appel.
+
+**Codes de sortie** : 0, jeu en place (semé, repris ou déjà complet) ; 1, refus sans écriture (semis non activé, mot de passe absent ou trop court) ou échec en cours de route, relançable ; 2, compte non recopié chez Keycloak après 60 s, à relancer.
+
+**Contenu** : « Université fictive des Lagunes » (`UFL-DEMO`, domaine `etu.ufl.example`, UFR Sciences avec un département, UFR Lettres) ; « Institut fictif de la Savane » (`IFS-DEMO`, UFR Gestion avec un département) ; disciplines `DEMO-SCI`, `DEMO-INF`, `DEMO-LET`, `DEMO-GES`. Seize comptes :
+
+| Courriel | Rôle (et `reader`) | Portée |
+|---|---|---|
+| `admin.national1@pnmt.example`, `admin.national2@pnmt.example` | `national-admin` | nationale |
+| `admin.a@`, `admin.b@pnmt.example` | `institution-admin` | établissement |
+| `bibliotheque.a@`, `bibliotheque.b@pnmt.example` | `library-manager` | établissement |
+| `validateur.a@`, `validateur.b@pnmt.example` | `validator` | UFR Sciences, UFR Gestion |
+| `numerisation.a@`, `numerisation.b@pnmt.example` | `digitization-provider` (fin de compte à un an) | établissement |
+| `encadrant.a@`, `encadrant.b@pnmt.example` | `supervisor` | établissement |
+| `deposant.a@`, `deposant.b@pnmt.example` | `depositor` | établissement |
+| `etudiant@etu.ufl.example` (P-ETU), `chercheur@chercheurs.example` (P-CHE) | `depositor` | — |
+
+**Choix**
+
+- Commandes applicatives existantes (`createInstitution`, `createOrganizationUnit`, `createDiscipline`, `createUser`) : validation, audit, événements et recopie Keycloak inchangés. Dans ce seul processus, `ICurrentUser` et `IScopeGuard` sont ceux de l'opérateur d'installation (`SeedActor` : droits `national-admin`, sans profil ; l'audit n'a donc pas d'acteur).
+- Aucun courriel d'activation : `CreateUserCommand.SendActivation` (vrai par défaut, non exposé par l'API). Les courriels de rôle attribué restent envoyés par le worker.
+- Mot de passe et courriel vérifié posés par `ISeedCredentials` (Access), avec le seul droit `manage-users` existant ; la politique du realm s'applique. Le second facteur n'est pas semé.
+- Rejeu : un mot de passe existant n'est jamais remplacé ; quand les seize comptes ont le leur, rien n'est modifié. En reprise, établissements et unités sont reconnus par leur nom ou leur sigle, disciplines par leur code, comptes par leur courriel.
+- P-LIB-A reste à créer pendant la campagne, avec une autre adresse que `bibliotheque.a@`.
+- Lancer `--bootstrap-admin` avant le semis s'il faut un administrateur réel : après le semis, il est refusé (`user.role-already-assigned`).
+
+**Mailpit (décision de l'utilisateur)** : remplace MailHog dans le realm (`smtpServer.host`) et les tests (`axllent/mailpit:v1.35.1`, API v1). La lecture côté test échoue si la page de résultats est tronquée.
+
+**Limites**
+
+- Un mot de passe de 12 caractères refusé par Keycloak (liste du realm) n'est détecté qu'à sa pose : sortie 1 après écritures ; relancer avec un autre reprend.
+- Arrêt brutal entre la création chez Keycloak et la validation en base : le compte orphelin provoque `user.duplicate-email` ; le supprimer dans la console puis relancer.
+- Jeu incomplet dont un établissement ou une unité a changé à la fois de nom et de sigle : il serait recréé.
+
+**Vérifications** : build Release sans avertissement, `dotnet format` propre, tests hors intégration verts. Sous WSL, classes `Identity` et `Notification` : 87 tests sur 87. Semis sur la recette : prouvé dans la section suivante. Non vérifié : campagne d'intégration complète (CI).
+
+## Avancement Task 17 — environnement de recette
+
+Steps 2 et 3 livrés (2026-12-30, sous-agent `implementeur`). Produit avec l'aide de l'IA.
+
+**Livré** : `realisation/deploy/recette/` (`docker-compose.yml`, projet `pnmt-recette`, `.env.example`, `Caddyfile`, `prepare.sh`, `postgres/init.sql`, `realm/{overrides.json,merge.jq}`), `realisation/deploy/scripts/smoke-recette.sh`, `realisation/docs/deployment/recette.md`, `develop` ajoutée à `ci.yml` (Q1), poste local passé à Mailpit (décision de l'utilisateur). `generated/` ignoré par Git. Aucun code applicatif modifié.
+
+### Choix
+
+| Sujet | Choix | Motif |
+|---|---|---|
+| Versions (dernières stables) | Caddy 2.11.9, Mailpit v1.35.1 ; `aws-cli` 2.44.8 conservé ; images tierces épinglées par digest | |
+| Console Keycloak (RG-021) | `/admin` et `/realms/master` refusés (403) sur `auth.` ; port 8443 lié à `127.0.0.1`, `KC_HOSTNAME_ADMIN` et `frontendUrl` du realm `master` | Sans `frontendUrl`, la console se connectait par l'adresse publique, fermée (constaté) |
+| `keycloak-console` | Tâche `kcadm` avant `keycloak-config` | `keycloak-config-cli` répondait 401 au premier changement de l'adresse de son propre realm (constaté) |
+| Liste de révocation | `prepare.sh` publie une liste vide, servie par Caddy (`http://crl.<domaine>/ca.crl`, réseau interne) | MailKit vérifie la révocation : sans liste, tous les courriels de l'application échouaient (`SslHandshakeException`, constaté) |
+| Autorité | `~/.pnmt-recette/ca` (`PNMT_CA_DIR`), hors du dépôt | R3 |
+| Confiance | `SSL_CERT_DIR` (API, workers), `KC_TRUSTSTORE_PATHS` ; le portail appelle Keycloak et l'API par le réseau interne | |
+| Adresse du client | `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, `KC_PROXY_HEADERS=xforwarded` | Sans code applicatif |
+| PostgreSQL | Rôle `pnmt`, propriétaire de la base, sans droit de superutilisateur | Droits DDL sur le schéma `wolverine` |
+| HSTS | Aucun ; l'en-tête de Keycloak est retiré par Caddy | Domaine d'essai, autorité privée |
+| Semis | Mots de passe générés par `prepare.sh`, passés en `${VAR:-}` | `${VAR:?}` les aurait exigés pour toute commande Compose ; le semis refuse lui-même leur absence |
+
+### Preuves (WSL, Docker 28.5.2, images construites localement, secrets jetables)
+
+| Preuve | Résultat |
+|---|---|
+| Installation depuis zéro (`prepare.sh`, `up -d --wait`) | Code 0, 58 s à 59 s images présentes ; tâches ponctuelles en code 0, services « healthy » |
+| `--bootstrap-admin` | Code 0 ; seconde fois : code 1 (`user.role-already-assigned`) |
+| Semis | Sans mot de passe : code 1, rien d'écrit ; premier : 16 comptes, code 0 ; second : « already in place », code 0 |
+| `smoke-recette.sh` | 8 contrôles OK ; API arrêtée ou nom inconnu : code 1 avec diagnostic |
+| Idempotence | Second `up` : code 0 ; second `prepare.sh` : `.env`, autorité et certificats inchangés (empreintes) |
+| Portail (HTTP) | Connexion d'un compte semé (PKCE), cookie `Secure`, profil lu dans l'API, `/api/auth/session` sans jeton, Server Action de déconnexion admise derrière Caddy et refusée d'une origine étrangère, session Keycloak fermée |
+| Back-office (protocole OIDC rejoué en HTTP) | Code + PKCE, CORS de Keycloak et de l'API, 403 `auth.mfa-required` sans second facteur, enrôlement TOTP puis `acr=mfa`, code TOTP redemandé ensuite, déconnexion par POST, jeton de rafraîchissement refusé après |
+| Courriels | Worker et Keycloak vers Mailpit en STARTTLS (exigé par le serveur) : 17 attributions de rôle et 1 activation, aucune erreur SMTP ; interface 401 sans mot de passe |
+| Administration | Chemins refusés sur l'adresse publique, variantes encodées comprises ; connexion à la console par le port 8443 |
+| Adresses | Journal d'audit et événements de connexion : adresse vue par Caddy (passerelle Docker) ; le défaut constaté pour les actions du portail est corrigé (« Constats traités ») ; en-tête de 17 Ko accepté par le portail |
+| Sauvegarde et restauration (§10) | `pg_dump`, archive S3, `pg_restore` : une table créée après la sauvegarde a disparu, connexion et contrôles OK |
+| Mémoire après les parcours | Total 1 557 Mio : Keycloak 605, API 294, worker 265, RabbitMQ 128, PostgreSQL 108, portail 64, RustFS 51, Caddy 15, Mailpit 13, back-office 10, Valkey 4 |
+
+### Constats traités
+
+2026-12-30, sous-agent `implementeur`. Produit avec l'aide de l'IA. Preuves sur une recette réinstallée à neuf dans WSL (images reconstruites, `smoke-recette.sh` : 8 contrôles OK), puis supprimée.
+
+| Constat | Correction | Preuve |
+|---|---|---|
+| Actions par le portail auditées avec l'adresse de son conteneur | Le portail relaie en `X-Forwarded-For` la seule dernière valeur reçue, si c'est une adresse IP (`features/account/api.ts`, tous les appels à l'API) ; rien d'autre | Server Action `updateProfile` à travers Caddy, sans en-tête puis forgé (une et deux valeurs) : audit `172.21.0.1` (client) et non `172.21.0.12` (portail). Depuis un conteneur `172.21.0.13` avec `198.51.100.66` forgé : audit `172.21.0.13`. Tests `account-server.test.tsx` |
+| Files quorum sans `x-delivery-limit` | Limite 20 explicite sur les files de consommation et sur les files `.dlq` (catalogue §2) | Courtier réel : argument posé sur les 12 files. `x-dead-letter-exchange` = `<file>.dlq` (fanout, lié à la file `.dlq`) ; sur les `.dlq`, `wolverine-dead-letter-queue` (fanout, file classic durable). Sans `x-dead-letter-routing-key`, inutile en fanout. Worker arrêté, un message remis 21 fois : passé de `role-changed` à sa `.dlq`, et de `send.dlq` à `wolverine-dead-letter-queue`. `NotificationTopologyTests`, `HostTopologyTests`, `NotificationFailureTests` : 8 sur 8 |
+| `libgssapi_krb5.so.2` hors format JSON | Cause confirmée : tentative de chiffrement GSS d'Npgsql. `GSS Encryption Mode=Disable` dans la chaîne de connexion de la recette ; aucune bibliothèque ajoutée | `migrate` sans le mot-clé : erreur ; avec : aucune. API, worker, migration : 0 occurrence, 0 ligne non JSON |
+| Aucun bandeau « données fictives » | Composant `EnvironmentBanner` (`packages/ui`), absent par défaut : `PNMT_ENVIRONMENT_BANNER` (portail, lu à la requête), `environmentBanner` de `config.json` (back-office), `displayNameHtml` du realm (`overrides.json`, `merge.jq`) | Servi sur les pages du portail (dont connexion et 404), la connexion et l'inscription Keycloak, et dans `config.json`. Rendu à 360 px vérifié sur l'accueil et la connexion du portail. Tests portail, back-office (axe) et contraste |
+
+**Effets et limites**
+
+- Portail : toutes les pages sont désormais rendues à la demande (`connection()` dans la mise en page racine).
+- La valeur relayée n'est fiable que derrière un proxy qui écrit `X-Forwarded-For` (Caddy en recette) : un portail exposé directement relaierait une valeur choisie par le client.
+- Files existantes : les arguments changent, RabbitMQ refuse la redéclaration (`PRECONDITION_FAILED`). Aucun environnement installé à préserver ; sur un poste local dont le volume RabbitMQ porte déjà les files `pnmt.notification.*`, les supprimer avant de relancer (non essayé).
+- Le rejet des files quorum reste « at-most-once » (défaut de RabbitMQ).
+- `wolverine-dead-letter-queue` est classic et n'est pas surveillée.
+- Texte du bandeau d'abord posé dans `displayName`, puis déplacé dans `displayNameHtml` (pages de connexion seulement) : `displayName` sert aussi d'émetteur TOTP, où le deux-points est interdit, et figure dans les courriels ; il vaut « PNMT-CI (recette) ».
+- L'échange `pnmt.commands` était de type `topic` sur le courtier (Wolverine écrasait le type déclaré), le catalogue §2 dit `direct` : corrigé dans `MessagingSetup`, vérifié par `NotificationTopologyTests`.
+- Non vérifié : navigateur interactif (lecteur d'écran, focus), bandeau du back-office à l'écran et à 360 px, Keycloak à 360 px exactement.
+
+### Non prouvé
+
+- Images de `ghcr.io` (aucun tag publié) ; installation suivie sur une machine neuve par une autre personne ; CI après l'ajout de `develop`.
+- Navigateur réel : import de l'autorité sous Windows, fichier `hosts`, exécution du JavaScript des deux interfaces, inscription, réinitialisation du mot de passe.
+- Accès depuis un autre poste (`PNMT_BIND_ADDRESS=0.0.0.0`) et adresse du client dans ce cas ; renouvellement du certificat ; mise à jour et retour arrière entre deux versions.
+
+### Écarts et limites
+
+- Mailpit au lieu de MailHog (R2), autorité propre au lieu de celle de Caddy (R3).
+- Rôle PostgreSQL à `INSERT` seul pour l'audit non créé : aucun modèle de droits n'est défini ; reste en limite.
+- Tous les workers reçoivent le secret d'administration Keycloak (inchangé, à arbitrer).
+
+## Avancement Task 17 — réserves de l'itération 00 (Step 4)
+
+2026-12-30, Docker dans WSL2.
+
+| Réserve | Résultat |
+|---|---|
+| Construction des 4 images | `api`, `workers`, `portal`, `backoffice` construites (233, 301, 247, 61 Mo) |
+| Démarrage des 4 images | « healthy » dans la recette ; gabarit nginx rendu au démarrage (`connect-src` avec les adresses de l'API et de Keycloak), `config.json` monté |
+| `actionlint` 1.7.7 | Code 0 ; `shellcheck` 0.10.0 sur les scripts : code 0 |
+| Compose local | Projet d'essai à volumes neufs : tous les services « healthy », `s3-init` en code 0 (buckets), extensions `pg_trgm`, `citext`, `pgcrypto`, vhost `pnmt`, SFTP connecté |
+| Import du realm | `start-dev --import-realm` : flux `browser-pnmt` et `reset-credentials-pnmt`, SMTP `mailpit:1025`, issuer `http://localhost:8081/realms/pnmt` ; courriel demandé à Keycloak reçu dans Mailpit |
+| Digests | `atmoz/sftp:alpine` et `amazon/aws-cli:2.44.8` épinglés |
+
+Non levé ici : API et workers lancés par `dotnet run` contre le Compose local ; les conteneurs `pnmt` existants du poste (anciens volumes) n'ont pas été touchés.
+
+## Avancement Task 18
+
+Documents mis à jour le 2026-12-30 : `CLAUDE.md` (commandes), `realisation/README.md`, `planning/README.md`, `conception-technique-solution.md` (réécrit, v0.2), `local-onboarding.md`, Guide B3 et catalogue §2 (règles issues des constats de la Task 17).
+
+**Validation (2026-12-30, Windows et WSL)** : contrat valide ; `schema.d.ts` sans écart ; backend 0 avertissement, format conforme, 629 tests hors intégration sur 629 ; web lint, format, types et build conformes, 209 tests sur 209 ; topologie et courriels en intégration ciblée, 14 sur 14 ; licences conformes ; aucun `.env` suivi. Campagne d'intégration complète : à constater sur la CI.
+
+**Revue du groupe 6** : `iteration-01-g6-revue-1.md`, REV-01-064 à 070 (0 bloquant, 2 majeurs, 5 mineurs), tous corrigés par l'orchestrateur le 2026-12-30. Pas de second tour : corrections limitées à deux scripts et à la documentation, prouvées par l'essai ci-dessous.
+
+| Essai après corrections (WSL, images reconstruites, volumes neufs, tout supprimé ensuite) | Résultat |
+|---|---|
+| `prepare.sh` sous `/mnt/c` ; autorité incomplète | Code 1 avec la cause ; aucun secret généré sous `/mnt/c` |
+| `prepare.sh`, puis rejeu | Codes 0 ; `.env` et clé du serveur en `600` ; `nameConstraints` critique (`pnmt.test`, `mailpit`) |
+| Installation, semis | Codes 0 ; 16 comptes ; 16 courriels reçus en STARTTLS, aucune erreur TLS |
+| `smoke-recette.sh` | 9 contrôles OK ; code 1 si Mailpit est arrêté |
+| Restauration après arrêt complet, puis sur installation neuve | Codes 0 ; 16 comptes retrouvés ; contrôles OK |
+
+**Audit npm** : une vulnérabilité modérée, `minimatch` 11 (GHSA-p9q2-3w37-w9wr), par `typescript-eslint` (outil de lint, absent des applications livrées). Sous le seuil bloquant de la CI (`high`) ; correction en 11.0.25, à prendre avec la mise à jour des dépendances.
+
 ## Etat constate
+
+- 25 opérations du contrat sur 25 dues implémentées ; 9 politiques définies ; quatre modules réalisés (Organization, Access, Audit, Notification) ; 10 migrations.
+- Écrans : portail (connexion, « Mon compte »), back-office (référentiel, disciplines, utilisateurs, demandes d'affiliation).
+- Environnement de recette installé depuis zéro à l'essai, jeu de démonstration semé, contrôles de fumée réussis (Task 17).
+- **Taille constatée** avant le groupe 6 : 661 fichiers et environ 37 500 lignes ajoutées sous `realisation/src` (hors verrou pnpm et code généré par EF), du 2026-12-25 au 2026-12-30, par une personne avec des agents IA. L'estimation « L ≈ 4 semaines pour 3 à 4 développeurs » ne se compare pas directement : le recalage du planning reste une décision de l'utilisateur, après la campagne de recette.
 
 ## Limites restantes
 
 - Recette sur le poste de développement (Q2) : pas de conditions réseau réelles.
 - Appel externe (Keycloak, S3) non annulé avec la transaction : la création de compte est compensée (Task 10) ; un compte orphelin reste possible si la compensation échoue (procédure en Task 10).
-- Tous les profils de worker reçoivent le secret d'administration Keycloak, car tout hôte peut reprendre une recopie laissée par un autre : à fournir au déploiement (Task 17).
-- Schéma `wolverine` créé au démarrage des hôtes et non par `--migrate` ; rôle PostgreSQL à `INSERT` seul pour l'audit non créé (Task 17).
+- Tous les profils de worker reçoivent le secret d'administration Keycloak, car tout hôte peut reprendre une recopie laissée par un autre (fourni par la composition de recette).
+- Schéma `wolverine` créé au démarrage des hôtes et non par `--migrate` ; rôle PostgreSQL à `INSERT` seul pour l'audit non créé : aucun modèle de droits n'est défini, à trancher avant la production.
+- Recette jouée sur l'autorité privée et le domaine d'essai ; images GHCR non encore publiées (aucun tag).
 
 ## Decision de sortie

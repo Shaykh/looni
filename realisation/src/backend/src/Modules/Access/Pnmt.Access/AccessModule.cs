@@ -117,6 +117,9 @@ public static class AccessModule
             .RemoveAllLoggers()
             .AddStandardResilienceHandler(options => RetryIdempotentOnly(options.Retry));
         services.AddSingleton<IIdentityProvider, KeycloakIdentityProvider>();
+        // Résolu par la seule commande --seed-demo, hors de tout handler.
+        services.AddSingleton<ISeedCredentials>(
+            provider => (KeycloakIdentityProvider)provider.GetRequiredService<IIdentityProvider>());
 
         services.ConfigureWolverine(options =>
             options.PublishMessage<SyncIdentityAccount>().ToLocalQueue(IdentitySyncQueue).UseDurableInbox());

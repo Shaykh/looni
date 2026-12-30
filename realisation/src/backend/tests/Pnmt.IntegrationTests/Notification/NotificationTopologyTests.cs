@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Pnmt.IntegrationTests.Fixtures;
+using Pnmt.Notification.Infrastructure;
 using Shouldly;
 
 namespace Pnmt.IntegrationTests.Notification;
@@ -34,12 +36,52 @@ public sealed class NotificationTopologyTests(NotificationApiFixture api) : ICla
             ],
             ignoreOrder: true);
 
+        // Limite de relivraison explicite, et un chemin de rejet connu du courtier (catalogue §2) : sans lui, un
+        // message qui atteint la limite serait détruit. L'exchange de rejet est fanout : la clé de routage, que le
+        // message garde faute de x-dead-letter-routing-key, n'y compte pas.
+        var arguments = await ArgumentsAsync();
+        var exchanges = (await LinesAsync("list_exchanges", "name", "type"))
+            .Where(line => line.Length == 2)
+            .ToDictionary(line => line[0], line => line[1], StringComparer.Ordinal);
+        exchanges["pnmt.events"].ShouldBe("topic");
+        exchanges["pnmt.commands"].ShouldBe("direct");
+        var routes = (await LinesAsync("list_bindings", "source_name", "destination_name"))
+            .Where(line => line.Length == 2)
+            .ToList();
+        foreach (var queue in NotificationApiFixture.Queues)
+        {
+            var deadLetters = queue + NotificationTopology.DeadLetterSuffix;
+            foreach (var (source, target) in new[] { (queue, deadLetters), (deadLetters, "wolverine-dead-letter-queue") })
+            {
+                arguments[source]["x-delivery-limit"].GetInt32().ShouldBe(20);
+                var exchange = arguments[source]["x-dead-letter-exchange"].GetString()!;
+                exchanges[exchange].ShouldBe("fanout");
+                routes.Where(line => string.Equals(line[0], exchange, StringComparison.Ordinal))
+                    .Select(line => line[1])
+                    .ShouldBe([target]);
+            }
+        }
+
         api.StartWorker("ocr");
         (await ConsumedAsync()).ShouldBeEmpty();
         api.StartWorker("background");
         await Poll.UntilNotNullAsync(async () =>
             (await ConsumedAsync()).Count >= NotificationApiFixture.Queues.Length ? "consumed" : null);
         (await ConsumedAsync()).ShouldBe(NotificationApiFixture.Queues, ignoreOrder: true);
+    }
+
+    private async Task<Dictionary<string, Dictionary<string, JsonElement>>> ArgumentsAsync()
+    {
+        var output = await api.Containers.RabbitMqCtlAsync(
+            "list_queues", "-p", api.VirtualHost, "--formatter", "json", "name", "arguments");
+        using var queues = JsonDocument.Parse(output);
+        return queues.RootElement.EnumerateArray().ToDictionary(
+            queue => queue.GetProperty("name").GetString()!,
+            // Chaque argument est un triplet [nom, type AMQP, valeur].
+            queue => queue.GetProperty("arguments").EnumerateArray()
+                .ToDictionary(
+                    argument => argument[0].GetString()!, argument => argument[2].Clone(), StringComparer.Ordinal),
+            StringComparer.Ordinal);
     }
 
     private async Task<IReadOnlyList<string>> ConsumedAsync() =>

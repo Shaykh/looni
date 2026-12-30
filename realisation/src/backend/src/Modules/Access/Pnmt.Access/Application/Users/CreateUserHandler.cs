@@ -60,7 +60,11 @@ public static class CreateUserHandler
         profile.SetAccountEndDate(command.AccountEndDate);
         profile.SetNationalEndDateCeiling(ActorRights.IsNational(user) ? command.AccountEndDate : null);
         accounts.Add(profile);
-        accounts.RequireActivation(profile.Id);
+        if (command.SendActivation)
+        {
+            accounts.RequireActivation(profile.Id);
+        }
+
         audit.SetResource("user", profile.Id);
 
         await GrantAsync(command, profile.Id, accounts, events, user.UserId, now, ct).ConfigureAwait(false);

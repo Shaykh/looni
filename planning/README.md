@@ -53,7 +53,7 @@ Taille indicative : S ≈ 2 semaines, M ≈ 3 semaines, L ≈ 4 semaines pour un
 | NN | Sujet | Objectif | US / exigences | Dépendances | Taille | Statut |
 |---|---|---|---|---|---|---|
 | 00 | **Socle technique** | Arborescence `realisation/`, solution .NET compilable avec les 12 modules vides et les building blocks (SharedKernel, Outbox Wolverine, OpenTelemetry, problem+json), monorepo web (portail + back-office + client généré), infra locale Docker Compose, harnais de tests (architecture, intégration Testcontainers, couverture du contrat), CI GitHub Actions minimale, sous-agents, onboarding | — (socle) | Phase 3 validée ; dépôt GitHub créé | M | **Close avec réserves** (2026-12-24, validation de l'utilisateur) : validations Docker locales D8 reportées |
-| 01 | **Référentiel et identité** | Arbre organisationnel, disciplines, Keycloak (realm, MFA conditionnelle), comptes, rôles avec portée, inscription, affiliations, registre des politiques et garde de portée, journal d'audit (écriture), écrans back-office correspondants ; environnement de recette | US-001 à US-014, US-016 ; US-015 (confirmation manuelle) ; POL-001 à 008, POL-034 ; REC-001 | 00 ; environnement de recette (D-1) | L | **En cours** (`iteration-01-referentiel-identite.md`) |
+| 01 | **Référentiel et identité** | Arbre organisationnel, disciplines, Keycloak (realm, MFA conditionnelle), comptes, rôles avec portée, inscription, affiliations, registre des politiques et garde de portée, journal d'audit (écriture), écrans back-office correspondants ; environnement de recette | US-001 à US-014, US-016 ; US-015 (confirmation manuelle) ; POL-001 à 008, POL-034 ; REC-001 | 00 ; environnement de recette (D-1) | L | **En cours** : réalisation terminée, campagne de recette à jouer (`iteration-01-referentiel-identite.md`) |
 | 02 | **Dépôt, catalogage et ingestion** | Assistant de dépôt (8 types, schémas JSON), fichiers et annexes, chaîne d'ingestion (quarantaine, ClamAV, empreintes, OCRmyPDF/Tesseract, PDF/A, veraPDF, miniatures) avec format d'extraction normalisé (ADR-001), complétude, doublons, historique, politique de diffusion par défaut | US-020 à US-027, US-036, US-040, US-041 ; REC-002 | 01 | L | À planifier |
 | 03 | **Circuit de validation et droits de diffusion** | Workflow (soumission, avis encadrant, multi-niveaux, correction, rejet), décision d'accès, politiques de diffusion, autorisations, licences, embargo et levée automatique, invitations, scellement des maîtres, notifications courriel du circuit | US-028 à US-035, US-037, US-045 à US-050, US-101, US-102 ; REC-007 | 02 | L | À planifier |
 | 04 | **Recherche et portail public** | Indexation OpenSearch (métadonnées + texte, filtres d'accès), recherche, facettes, fiche, visionneuse, téléchargement (filigrane), indications d'accès, navigation, citation, partage, référencement, derniers travaux, statistiques publiques, retrait et remise en ligne ; option « rester connecté » du portail (30 jours, sans effet sur le back-office ; reportée de l'itération 01) | US-051, US-052, US-075 à US-084, US-086 à US-088, US-090, US-092, US-093 ; REC-004 à REC-006, REC-008, REC-009 | 03 | L | À planifier |
@@ -105,7 +105,7 @@ Les itérations 04 et 05 peuvent être menées en parallèle par deux binômes a
 - `PNMT-CI-Guide-Conception-Technique.md` — conventions
 - `PNMT-CI-Securite.md` — rôles, POL-001 à POL-071
 - `PNMT-CI-Specifications-Fonctionnelles.md` + 5 fichiers par domaine — RG, US, stratégie de recette
-- `docs/api-reference/openapi.yaml` (v0.3), `docs/events/catalogue-evenements.md` (v0.3), `docs/keycloak/realm-pnmt-dev.json`
+- `docs/api-reference/openapi.yaml` (v0.3), `docs/events/catalogue-evenements.md` (v0.5), `docs/keycloak/realm-pnmt-dev.json`
 
 ## 7. Statut
 
@@ -120,3 +120,4 @@ Les itérations 04 et 05 peuvent être menées en parallèle par deux binômes a
 | 2026-12-24 | Plan de l'itération 01 rédigé (`iteration-01-referentiel-identite.md`), **à valider** ; US-017 (fédération SSO) reste en 08, comme déjà prévu au découpage |
 | 2026-12-25 | Itération 01 **démarrée** à la demande de l'utilisateur (plan validé) |
 | 2026-12-25 | Décisions : `main` branche par défaut ; recette provisoire D-1 sur le poste actuel ; **D-7 levé** (accord du client sur l'usage de l'IA acquis, déclaré par l'utilisateur) |
+| 2026-12-30 | Itération 01 : groupes 1 à 5 commités, CI verte ; environnement de recette et jeu de démonstration réalisés ; Mailpit remplace MailHog (décision de l'utilisateur) ; campagne de recette à jouer |

@@ -1,0 +1,391 @@
+# Environnement de recette PNMT-CI (Task 17). Voir realisation/docs/deployment/recette.md.
+# Preparer .env, l'autorite et les certificats par "bash prepare.sh" avant tout "docker compose up".
+name: pnmt-recette
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-service: &service
+  logging: *logging
+  restart: unless-stopped
+
+x-job: &job
+  logging: *logging
+  restart: "no"
+
+# Configuration commune a l'API (service, migration, commandes d'installation) et aux workers.
+x-backend-env: &backend-env
+  # GSS Encryption Mode : sans Kerberos, la tentative de chiffrement GSS d'Npgsql ne fait qu'ecrire une erreur
+  # (libgssapi_krb5.so.2 absente des images) hors du format JSON.
+  ConnectionStrings__Pnmt: "Host=postgres;Port=5432;Database=pnmt;Username=pnmt;Password=${PNMT_DB_PASSWORD:?};GSS Encryption Mode=Disable"
+  ConnectionStrings__Valkey: "valkey:6379,password=${PNMT_VALKEY_PASSWORD:?}"
+  Pnmt__Messaging__Host: rabbitmq
+  Pnmt__Messaging__UserName: pnmt
+  Pnmt__Messaging__Password: ${PNMT_RABBITMQ_PASSWORD:?}
+  Pnmt__Storage__Endpoint: http://s3:9000
+  Pnmt__Storage__AccessKey: ${PNMT_S3_ACCESS_KEY:?}
+  Pnmt__Storage__SecretKey: ${PNMT_S3_SECRET_KEY:?}
+  Pnmt__Identity__BaseUrl: http://keycloak:8080
+  Pnmt__Identity__AdminClientSecret: ${PNMT_KC_ADMIN_CLIENT_SECRET:?}
+  # Ajoute l'autorite de la recette aux autorites du systeme (.NET lit ce dossier en plus du magasin).
+  SSL_CERT_DIR: /etc/pnmt/ca
+
+x-api-env: &api-env
+  <<: *backend-env
+  Pnmt__Auth__Authority: https://auth.${PNMT_DOMAIN:?}/realms/pnmt
+  Pnmt__Cors__Origins__0: https://gestion.${PNMT_DOMAIN:?}
+  Pnmt__StudentNumber__Keys__1: ${PNMT_STUDENT_NUMBER_KEY:?}
+  # Adresse du client et schema transmis par Caddy (X-Forwarded-For, X-Forwarded-Proto).
+  ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+
+x-api: &api
+  image: ${PNMT_IMAGE_PREFIX:?}/pnmt-api:${PNMT_IMAGE_TAG:?}
+  volumes:
+    - ./generated/ca:/etc/pnmt/ca:ro
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    environment:
+      POSTGRES_PASSWORD: ${PNMT_POSTGRES_PASSWORD:?}
+      PNMT_DB_PASSWORD: ${PNMT_DB_PASSWORD:?}
+      KEYCLOAK_DB_PASSWORD: ${PNMT_KEYCLOAK_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    mem_limit: 512m
+    healthcheck:
+      # -h force TCP : le serveur temporaire d'initialisation n'ecoute que sur le socket Unix.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "pnmt"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  rabbitmq:
+    <<: *service
+    image: rabbitmq:4.4.2-management@sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5
+    # Nom fixe : RabbitMQ range ses donnees sous le nom du noeud.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: pnmt
+      RABBITMQ_DEFAULT_PASS: ${PNMT_RABBITMQ_PASSWORD:?}
+      RABBITMQ_DEFAULT_VHOST: pnmt
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 15s
+      timeout: 15s
+      retries: 16
+      start_period: 30s
+
+  valkey:
+    <<: *service
+    image: valkey/valkey:8.1.13@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+    command: ["sh", "-c", "exec valkey-server --requirepass \"$$VALKEY_PASSWORD\" --save '' --appendonly no --maxmemory 96mb --maxmemory-policy allkeys-lru"]
+    environment:
+      VALKEY_PASSWORD: ${PNMT_VALKEY_PASSWORD:?}
+      REDISCLI_AUTH: ${PNMT_VALKEY_PASSWORD:?}
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  s3:
+    <<: *service
+    image: rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
+    environment:
+      RUSTFS_ACCESS_KEY: ${PNMT_S3_ACCESS_KEY:?}
+      RUSTFS_SECRET_KEY: ${PNMT_S3_SECRET_KEY:?}
+    volumes:
+      - s3-data:/data
+    mem_limit: 512m
+
+  s3-init:
+    <<: *job
+    image: amazon/aws-cli:2.44.8@sha256:907b541299a1205cec6fb80ac7c4aec3c7bff7159b1cf5e2241a03fe253e60a1
+    depends_on:
+      s3:
+        condition: service_started
+    environment:
+      AWS_ACCESS_KEY_ID: ${PNMT_S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${PNMT_S3_SECRET_KEY:?}
+      AWS_DEFAULT_REGION: us-east-1
+    # Meme script que le poste de developpement.
+    volumes:
+      - ../../infra/local-dev/s3/init-buckets.sh:/init-buckets.sh:ro
+    entrypoint: ["/bin/sh", "/init-buckets.sh"]
+    mem_limit: 256m
+
+  mailpit:
+    <<: *service
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    environment:
+      MP_SMTP_TLS_CERT: /certs/server.crt
+      MP_SMTP_TLS_KEY: /certs/server.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      # Interface protegee par mot de passe.
+      MP_UI_AUTH: "${PNMT_MAILPIT_USER:?}:${PNMT_MAILPIT_PASSWORD:?}"
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "500"
+      MP_DISABLE_VERSION_CHECK: "true"
+    volumes:
+      - mailpit-data:/data
+      - ./generated/certs:/certs:ro
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  keycloak:
+    <<: *service
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    command: ["start"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${PNMT_KEYCLOAK_ADMIN:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${PNMT_KEYCLOAK_ADMIN_PASSWORD:?}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${PNMT_KEYCLOAK_DB_PASSWORD:?}
+      KC_HOSTNAME: https://auth.${PNMT_DOMAIN:?}
+      # Console d'administration sur un port lie au seul poste hote (voir Caddyfile).
+      KC_HOSTNAME_ADMIN: https://auth.${PNMT_DOMAIN:?}:${PNMT_ADMIN_PORT:-8443}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      # Un seul noeud : pas de cache distribue.
+      KC_CACHE: local
+      KC_TRUSTSTORE_PATHS: /etc/pnmt/ca/ca.crt
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx512m"
+    volumes:
+      - ./generated/ca:/etc/pnmt/ca:ro
+      - ../../../docs/keycloak/password-blacklist.txt:/opt/keycloak/data/password-blacklists/password-blacklist.txt:ro
+    mem_limit: 1024m
+    healthcheck:
+      # L'image n'a ni curl ni wget : requete HTTP via bash sur le port de management (9000, interne).
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # Adresse du realm master = port d'administration, sans quoi la console se connecterait par l'adresse publique,
+  # fermee. Par kcadm : keycloak-config-cli echoue (401) quand l'adresse de son propre realm change en cours d'import.
+  keycloak-console:
+    <<: *job
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      KC_CLI_PASSWORD: ${PNMT_KEYCLOAK_ADMIN_PASSWORD:?}
+      KC_ADMIN_USER: ${PNMT_KEYCLOAK_ADMIN:?}
+      FRONTEND_URL: https://auth.${PNMT_DOMAIN:?}:${PNMT_ADMIN_PORT:-8443}
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        kcadm=/opt/keycloak/bin/kcadm.sh
+        $$kcadm config credentials --config /tmp/kcadm.config --server http://keycloak:8080 --realm master --user "$$KC_ADMIN_USER"
+        $$kcadm update realms/master --config /tmp/kcadm.config -s "attributes.frontendUrl=$$FRONTEND_URL"
+    mem_limit: 384m
+
+  keycloak-config:
+    <<: *job
+    image: adorsys/keycloak-config-cli:6.6.0-26.8.1@sha256:1fafe0823820981c5d33d0e7682a27a817f4a178ab6933387a5c2fca366f92f2
+    depends_on:
+      keycloak-console:
+        condition: service_completed_successfully
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_USER: ${PNMT_KEYCLOAK_ADMIN:?}
+      KEYCLOAK_PASSWORD: ${PNMT_KEYCLOAK_ADMIN_PASSWORD:?}
+      # Realm du depot fusionne avec les surcharges de recette par prepare.sh (R1).
+      IMPORT_FILES_LOCATIONS: /config/realm-pnmt.json
+      IMPORT_VARSUBSTITUTION_ENABLED: "true"
+      IMPORT_VARSUBSTITUTION_PREFIX: "$${"
+      IMPORT_VARSUBSTITUTION_SUFFIX: "}"
+      IMPORT_VARSUBSTITUTION_UNDEFINEDISERROR: "false"
+      # Valeurs substituees dans le realm.
+      PNMT_DOMAIN: ${PNMT_DOMAIN:?}
+      PNMT_KC_ADMIN_CLIENT_SECRET: ${PNMT_KC_ADMIN_CLIENT_SECRET:?}
+      PNMT_PORTAL_CLIENT_SECRET: ${PNMT_PORTAL_CLIENT_SECRET:?}
+    volumes:
+      - ./generated/realm:/config:ro
+    mem_limit: 512m
+
+  migrate:
+    <<: [*job, *api]
+    command: ["--migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *api-env
+    mem_limit: 384m
+    healthcheck:
+      disable: true
+
+  api:
+    <<: [*service, *api]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      s3-init:
+        condition: service_completed_successfully
+      keycloak-config:
+        condition: service_completed_successfully
+    environment: *api-env
+    mem_limit: 512m
+
+  worker-background:
+    <<: *service
+    image: ${PNMT_IMAGE_PREFIX:?}/pnmt-workers:${PNMT_IMAGE_TAG:?}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+      keycloak-config:
+        condition: service_completed_successfully
+    environment:
+      <<: *backend-env
+      WORKER_PROFILE: background
+      Pnmt__Smtp__Host: mailpit
+      Pnmt__Smtp__Port: "1025"
+      Pnmt__Smtp__Security: StartTls
+      Pnmt__Smtp__From: ne-pas-repondre@pnmt.example
+      Pnmt__Notification__PortalBaseUrl: https://${PNMT_DOMAIN:?}
+      Pnmt__Notification__BackofficeBaseUrl: https://gestion.${PNMT_DOMAIN:?}
+    volumes:
+      - ./generated/ca:/etc/pnmt/ca:ro
+    mem_limit: 512m
+
+  portal:
+    <<: *service
+    image: ${PNMT_IMAGE_PREFIX:?}/pnmt-portal:${PNMT_IMAGE_TAG:?}
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      NEXTAUTH_URL: https://${PNMT_DOMAIN:?}
+      NEXTAUTH_SECRET: ${PNMT_NEXTAUTH_SECRET:?}
+      PNMT_KEYCLOAK_ISSUER: https://auth.${PNMT_DOMAIN:?}/realms/pnmt
+      PNMT_KEYCLOAK_INTERNAL_URL: http://keycloak:8080/realms/pnmt
+      PNMT_PORTAL_CLIENT_SECRET: ${PNMT_PORTAL_CLIENT_SECRET:?}
+      PNMT_API_BASE_URL: http://api:8080
+      PNMT_INDEXING_ENABLED: "false"
+      PNMT_ENVIRONMENT_BANNER: "Environnement de recette : données fictives uniquement"
+      # La session tient en plusieurs cookies : en-tetes de requete jusqu'a 32 Ko.
+      NODE_OPTIONS: --max-http-header-size=32768
+    mem_limit: 384m
+
+  backoffice:
+    <<: *service
+    image: ${PNMT_IMAGE_PREFIX:?}/pnmt-backoffice:${PNMT_IMAGE_TAG:?}
+    environment:
+      PNMT_CSP_CONNECT_SRC: https://api.${PNMT_DOMAIN:?} https://auth.${PNMT_DOMAIN:?}
+    configs:
+      - source: backoffice-config
+        target: /usr/share/nginx/html/config.json
+    mem_limit: 64m
+
+  caddy:
+    <<: *service
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    environment:
+      PNMT_DOMAIN: ${PNMT_DOMAIN:?}
+      PNMT_ADMIN_PORT: ${PNMT_ADMIN_PORT:-8443}
+    # Seuls ports publies de la composition.
+    ports:
+      - "${PNMT_BIND_ADDRESS:-127.0.0.1}:443:443"
+      # Administration Keycloak : poste hote seulement, quelle que soit PNMT_BIND_ADDRESS.
+      - "127.0.0.1:${PNMT_ADMIN_PORT:-8443}:${PNMT_ADMIN_PORT:-8443}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./generated/certs:/certs:ro
+      - ./generated/crl:/crl:ro
+    networks:
+      default:
+        # Les appels de serveur a serveur vers les adresses publiques passent par Caddy.
+        aliases:
+          - ${PNMT_DOMAIN:?}
+          - auth.${PNMT_DOMAIN:?}
+          - api.${PNMT_DOMAIN:?}
+          - crl.${PNMT_DOMAIN:?}
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2000/"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  # Commandes ponctuelles : "docker compose run --rm <service>" ; jamais demarrees par "up".
+  bootstrap-admin:
+    <<: [*job, *api]
+    profiles: [tools]
+    command: ["--bootstrap-admin"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *api-env
+      # Saisi au lancement (-e PNMT_BOOTSTRAP_ADMIN_EMAIL=...), jamais ecrit dans .env.
+      PNMT_BOOTSTRAP_ADMIN_EMAIL: ${PNMT_BOOTSTRAP_ADMIN_EMAIL:-}
+    mem_limit: 384m
+    healthcheck:
+      disable: true
+
+  seed:
+    <<: [*job, *api]
+    profiles: [seed]
+    command: ["--seed-demo"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *api-env
+      # Seul service autorise a semer (R6).
+      Pnmt__Seed__Enabled: "true"
+      # Mots de passe des comptes de demonstration (2 national-admin ; 14 autres). Exiges par le seul semis, qui
+      # refuse (code 1) s'ils manquent : pas de ":?", qui bloquerait toutes les commandes Compose.
+      PNMT_SEED_NATIONAL_ADMIN_PASSWORD: ${PNMT_SEED_NATIONAL_ADMIN_PASSWORD:-}
+      PNMT_SEED_ACCOUNT_PASSWORD: ${PNMT_SEED_ACCOUNT_PASSWORD:-}
+    mem_limit: 512m
+    healthcheck:
+      disable: true
+
+configs:
+  backoffice-config:
+    content: |
+      {
+        "apiBaseUrl": "https://api.${PNMT_DOMAIN:?}",
+        "oidcAuthority": "https://auth.${PNMT_DOMAIN:?}/realms/pnmt",
+        "oidcClientId": "pnmt-backoffice",
+        "environmentBanner": "Environnement de recette : données fictives uniquement"
+      }
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  s3-data:
+  mailpit-data:

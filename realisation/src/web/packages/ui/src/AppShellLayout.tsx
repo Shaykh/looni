@@ -2,6 +2,7 @@
 
 import { AppShell, Container, Group, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { EnvironmentBanner } from './EnvironmentBanner';
 
 export interface AppShellLayoutProps {
   header: ReactNode;
@@ -20,7 +21,10 @@ export function AppShellLayout({ header, footer, children }: AppShellLayoutProps
         </Group>
       </AppShell.Header>
       <AppShell.Main>
-        <Container size="md">{children}</Container>
+        <Container size="md">
+          <EnvironmentBanner />
+          {children}
+        </Container>
       </AppShell.Main>
       {footer ? (
         <AppShell.Footer>

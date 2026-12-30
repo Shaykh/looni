@@ -412,6 +412,7 @@ export function useRequestCorrection(documentId: string) {
 - OIDC **Authorization Code + PKCE** sur Keycloak ; back-office : `oidc-client-ts` (jetons en mémoire, refresh silencieux, pas de `localStorage`) ; portail : session serveur (`next-auth`/Auth.js avec fournisseur Keycloak, cookie `HttpOnly`, `Secure`, `SameSite=Lax`), le jeton n'est jamais exposé au navigateur : ni dans le HTML, ni dans `/api/auth/session`, ni dans une réponse ; il n'existe côté navigateur que dans le cookie de session chiffré par le serveur. Version retenue : `next-auth` 4 (stable) ; la version 5 est en bêta.
 - L'interface s'appuie sur `GET /me` (rôles, portées) et sur `allowedActions` des ressources pour afficher les actions ; elle ne décide jamais seule.
 - Déconnexion : fin de session Keycloak, sans jeton dans une URL (l'`id_token` porte le nom et le courriel). Portail : fermeture de serveur à serveur avec le jeton de rafraîchissement. Back-office : RP-initiated logout avec `client_id` et `post_logout_redirect_uri`, précédé de la même fermeture par le jeton de rafraîchissement ; si elle échoue, Keycloak demande confirmation à l'utilisateur.
+- Appels du serveur du portail à l'API pour un utilisateur : relayer en `X-Forwarded-For` la seule adresse ajoutée par le proxy de confiance (dernière valeur reçue), pour que l'audit porte l'adresse du navigateur et non celle du portail.
 
 ## B4. Composants et formulaires
 

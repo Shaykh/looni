@@ -17,6 +17,9 @@ public sealed class UserAccounts(AccessDbContext db) : IUserAccounts
     public Task<UserProfile?> FindAsync(Guid userId, CancellationToken ct) =>
         db.Users.SingleOrDefaultAsync(u => u.Id == userId, ct);
 
+    public Task<UserProfile?> FindByEmailAsync(string email, CancellationToken ct) =>
+        db.Users.SingleOrDefaultAsync(u => u.Email == email, ct);
+
     public Task<bool> EmailExistsAsync(string email, CancellationToken ct) =>
         db.Users.AnyAsync(u => u.Email == email, ct);
 

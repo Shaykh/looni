@@ -6,6 +6,8 @@ const schema = z.object({
   apiBaseUrl: httpUrl,
   oidcAuthority: httpUrl,
   oidcClientId: z.string().trim().min(1),
+  // Bandeau d'environnement (recette) : absent en production.
+  environmentBanner: z.string().trim().min(1).max(200).optional(),
 });
 
 export type AppConfig = z.infer<typeof schema>;

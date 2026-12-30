@@ -126,13 +126,14 @@ export function renderApp(
   path: string,
   api: ReturnType<typeof fakeApi>,
   manager: ReturnType<typeof fakeManager> = fakeManager(),
+  banner?: string,
 ) {
   // Repris de index.html.
   document.documentElement.lang = 'fr';
   document.title = 'Back-office PNMT-CI';
   window.history.pushState(null, '', path);
   render(
-    <Providers env="test">
+    <Providers env="test" banner={banner}>
       <App auth={createAuthService(manager)} apiBaseUrl="http://api.test" fetch={api.fetch} />
     </Providers>,
   );

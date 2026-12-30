@@ -615,7 +615,7 @@ Pipeline d'une requête back-office :
 
 ### 15.3 Local
 
-`realisation/infra/local-dev/docker-compose.yml` : PostgreSQL, RabbitMQ (management), stockage S3 de développement (ADR-002, + init des buckets), OpenSearch (1 nœud) + Dashboards, Redis, Keycloak (import de `docs/keycloak/realm-pnmt-dev.json`), ClamAV, MailHog (SMTP de test), SFTP. L'API et les workers tournent depuis l'IDE ou en conteneur.
+`realisation/infra/local-dev/docker-compose.yml` : PostgreSQL, RabbitMQ (management), stockage S3 de développement (ADR-002, + init des buckets), OpenSearch (1 nœud) + Dashboards, Redis, Keycloak (import de `docs/keycloak/realm-pnmt-dev.json`), ClamAV, Mailpit (SMTP de test), SFTP. L'API et les workers tournent depuis l'IDE ou en conteneur.
 
 ## 16. Pipeline CI/CD
 

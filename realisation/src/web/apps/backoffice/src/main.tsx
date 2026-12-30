@@ -16,7 +16,7 @@ loadConfig().then(
     const auth = createAuthService(createUserManager(config));
     root.render(
       <StrictMode>
-        <Providers>
+        <Providers banner={config.environmentBanner}>
           <App auth={auth} apiBaseUrl={config.apiBaseUrl} />
         </Providers>
       </StrictMode>,

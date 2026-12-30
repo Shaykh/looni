@@ -1,6 +1,7 @@
 import { DEFAULT_THEME, mergeThemeOverrides } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import { cssVariablesResolver } from './cssVariables';
+import { bannerColors } from './EnvironmentBanner';
 import { theme } from './theme';
 
 // jsdom ne calcule pas les contrastes : les couleurs de texte sont vérifiées ici (WCAG 2.1, 1.4.3).
@@ -36,6 +37,7 @@ describe('text contrast', () => {
     ['primary text on its light background', primary, merged.colors[merged.primaryColor]![0]],
     ['body text on a red alert', black, merged.colors.red[0]],
     ['body text on a green alert', black, merged.colors[merged.primaryColor]![0]],
+    ['environment banner', bannerColors.text, bannerColors.background],
   ])('US013_%s reaches 4.5:1', (_, text, background) => {
     expect(ratio(text, background)).toBeGreaterThanOrEqual(4.5);
   });

@@ -1,6 +1,6 @@
 # PNMT-CI — Catalogue des événements
 
-> Version 0.4 · 2026-12-28 · Statut : **à valider (Gate 3)** — aligné sur les spécifications fonctionnelles v0.1, corrigé en itération 01
+> Version 0.5 · 2026-12-30 · Statut : **à valider (Gate 3)** — aligné sur les spécifications fonctionnelles v0.1, corrigé en itération 01
 > Contrat asynchrone de référence : aucun événement n'est publié sans entrée dans ce catalogue (règle de réalisation n° 2). Les tests de contrat vérifient les payloads.
 
 ## 1. Portée
@@ -12,6 +12,7 @@
 - Exchange `pnmt.events` (type `topic`, durable) : tous les événements d'intégration ; clé de routage = `eventName` (ex. `workflow.document-published.v1`).
 - Exchange `pnmt.commands` (type `direct`, durable) : commandes de traitement ; clé de routage = nom de la file.
 - Chaque consommateur a sa propre file quorum `pnmt.<consommateur>.<sujet>` liée aux clés qui l'intéressent, avec une DLQ `…​.dlq`.
+- Limite de relivraison explicite sur chaque file quorum (`x-delivery-limit` = 20) : un message rendu 20 fois au courtier sans acquittement (arrêts répétés du consommateur) va dans la DLQ au lieu d'être détruit. Ce transfert par le courtier est « au plus une fois » (défaut de RabbitMQ).
 - Priorité : les commandes issues des dépôts natifs ont la priorité 5, celles des lots de numérisation de masse 1.
 
 | Événement | Producteur | Consommateurs |

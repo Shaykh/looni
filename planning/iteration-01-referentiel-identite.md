@@ -231,7 +231,7 @@ Expected: chaque US du périmètre a au moins un CT ; aucun critère d'acceptati
 
 - [x] **Step 2: Fixture et tests d'intégration (joués en CI)**
 
-Conteneurs Keycloak 26.8.4 (même image que le Compose, realm du dépôt importé) et MailHog ; navigation par `HttpClient` avec cookies (formulaires HTML), calcul TOTP dans le test.
+Conteneurs Keycloak 26.8.4 (même image que le Compose, realm du dépôt importé) et Mailpit ; navigation par `HttpClient` avec cookies (formulaires HTML), calcul TOTP dans le test.
 - `RealmTests` : jeton d'un compte vérifié contenant `sub`, `email`, `email_verified`, `resource_access.pnmt-api.roles`, `acr`, audience `pnmt-api` ; les substitutions natives `${client_id}` ne sont pas altérées par l'import.
 - `StepUpTests` : sans `acr_values`, `acr` ≠ `mfa` et aucun OTP demandé ; avec `acr_values=mfa`, enrôlement TOTP imposé puis `acr=mfa` ; `acr` conservé après rafraîchissement du jeton ; session déjà ouverte : seul l'OTP est demandé.
 - `AccountSecurityTests` : mot de passe de 8 caractères ou de la liste refusé ; blocage après 5 échecs et événement enregistré ; message de réinitialisation identique pour un courriel connu et inconnu ; lien déjà utilisé refusé.
@@ -417,7 +417,7 @@ Appels REST typés écrits à la main (création, activation et désactivation, 
 - [x] **Step 4: Vérifier**
 
 Run: `[V-INT]` filtré sur `~IntegrationTests.Access|~IdentityProviderTests`
-Expected: un test par critère de US-006, US-007 et US-014 prouvable en 01 ; panne de base simulée → aucun compte orphelin dans Keycloak ; deux révocations simultanées de `national-admin` → une seule passe au plus et il en reste deux ; contre un Keycloak réel : création, courriel reçu dans MailHog, suspension → connexion refusée.
+Expected: un test par critère de US-006, US-007 et US-014 prouvable en 01 ; panne de base simulée → aucun compte orphelin dans Keycloak ; deux révocations simultanées de `national-admin` → une seule passe au plus et il en reste deux ; contre un Keycloak réel : création, courriel reçu dans Mailpit, suspension → connexion refusée.
 
 ### Task 11: Exposer les affiliations et le profil
 
@@ -470,7 +470,7 @@ Pas de courriel pour les rôles `reader` et `depositor` créés à l'inscription
 - [x] **Step 3: Vérifier**
 
 Run: `[V-INT]` filtré sur `~IntegrationTests.Notification`
-Expected: courriels reçus dans MailHog (destinataires, motif, lien) ; message rejoué → un seul courriel ; SMTP indisponible → reprises puis `.dlq` ; aucune adresse dans les journaux.
+Expected: courriels reçus dans Mailpit (destinataires, motif, lien) ; message rejoué → un seul courriel ; SMTP indisponible → reprises puis `.dlq` ; aucune adresse dans les journaux.
 
 ### Task 13: Planifier les traitements d'echeance
 
@@ -560,19 +560,19 @@ Expected: tests verts, axe sans violation, aucun jeton dans le HTML ni dans les 
 - Create: `realisation/deploy/recette/{docker-compose.yml,.env.example,Caddyfile}`, `realisation/deploy/scripts/smoke-recette.sh`, `realisation/docs/deployment/recette.md`, `Pnmt.Api/Commands/SeedDemoCommand.cs`
 - Modify: `realisation/infra/local-dev/README.md`, `realisation/docs/development/local-onboarding.md`, `docs/keycloak/README.md`, `.github/workflows/{ci,images}.yml` (selon Q1), `.gitignore`
 
-- [ ] **Step 1: Jeu de démonstration**
+- [x] **Step 1: Jeu de démonstration**
 
 `Pnmt.Api --seed-demo`, refusé si `Pnmt:Seed:Enabled` est faux, rejouable : deux établissements fictifs avec leurs unités, une liste courte de disciplines **d'exemple** (pas la nomenclature CAMES, attendue de la MOA), un compte par rôle et par établissement en domaine `.example`, mots de passe lus dans l'environnement. Il remplace le script `seed-users` annoncé par le README Keycloak.
 
-- [ ] **Step 2: Composition**
+- [x] **Step 2: Composition**
 
-Images `ghcr.io/.../pnmt-*` d'un tag `v0.1.0-rc.N` ; tâche `migrate` avant l'API ; worker `background` ; portail, back-office ; PostgreSQL, RabbitMQ, RustFS, Valkey ; Keycloak en mode production, configuré par `keycloak-config-cli` à partir du realm du dépôt (README Keycloak : pas d'import manuel hors du poste de développement) ; MailHog en accès restreint. Seul Caddy est exposé, en HTTPS. Tous les secrets sont dans un `.env` non suivi, dont celui de l'administration Keycloak, exigé au démarrage par l'API et par les workers. OpenSearch, ClamAV et SFTP viennent avec les itérations qui les utilisent.
+Images `ghcr.io/.../pnmt-*` d'un tag `v0.1.0-rc.N` ; tâche `migrate` avant l'API ; worker `background` ; portail, back-office ; PostgreSQL, RabbitMQ, RustFS, Valkey ; Keycloak en mode production, configuré par `keycloak-config-cli` à partir du realm du dépôt (README Keycloak : pas d'import manuel hors du poste de développement) ; Mailpit en accès restreint. Seul Caddy est exposé, en HTTPS. Tous les secrets sont dans un `.env` non suivi, dont celui de l'administration Keycloak, exigé au démarrage par l'API et par les workers. OpenSearch, ClamAV et SFTP viennent avec les itérations qui les utilisent.
 
-- [ ] **Step 3: Documentation et contrôle**
+- [x] **Step 3: Documentation et contrôle**
 
 `recette.md` : prérequis, installation, premier administrateur, mise à jour, retour arrière, sauvegarde simple, perte du second facteur (retrait dans la console Keycloak après vérification d'identité, RG-021). `smoke-recette.sh` : santé de l'API, issuer Keycloak, pages d'accueil, 401 problem+json sur `/me`, liste publique des établissements.
 
-- [ ] **Step 4: Lever les réserves de l'itération 00**
+- [x] **Step 4: Lever les réserves de l'itération 00**
 
 Construction et démarrage des 4 images, `actionlint`, Compose local, import du realm, épinglage par digest de `atmoz/sftp` et `amazon/aws-cli`. Consigner chaque résultat dans la note.
 
@@ -586,7 +586,7 @@ Expected: tous les contrôles OK sur un environnement installé depuis zéro en 
 **Files:**
 - Modify: `CLAUDE.md`, `realisation/README.md`, `planning/README.md`, `realisation/docs/conception-technique-solution.md`, `realisation/docs/development/local-onboarding.md`, `realisation/docs/implementation-notes/iteration-01.md`
 
-- [ ] **Step 1: Documents**
+- [x] **Step 1: Documents**
 
 Commandes nouvelles (`--migrate`, `--bootstrap-admin`, `--seed-demo`, `dotnet ef`), modules réalisés, données, sécurité effective, limites ; note complétée (Etat constate, Limites restantes) ; taille constatée, pour recaler les estimations du planning.
 
@@ -673,7 +673,7 @@ Un test d'intégration non exécuté localement n'est réputé passé qu'après 
 | Wolverine enregistre des changements malgré un `Result` en échec | Données incohérentes | Règle du Guide (Task 2), test d'échec sans écriture dans chaque module |
 | Routage local et RabbitMQ en double pour un même événement | Courriels en double | Test « une seule fois, par le worker » dès la Task 5 |
 | Keycloak et PostgreSQL divergent | Compte orphelin ou rôle obsolète dans le jeton | Compensation, messages durables idempotents ; la base décide des droits |
-| Tests d'intégration trop longs (Keycloak, MailHog, Valkey) | Dépassement des 30 min du job | Keycloak réservé aux tests `Identity` ; conteneurs partagés par collection ; durée consignée |
+| Tests d'intégration trop longs (Keycloak, Mailpit, Valkey) | Dépassement des 30 min du job | Keycloak réservé aux tests `Identity` ; conteneurs partagés par collection ; durée consignée |
 | Référence croisée `Organization` ↔ `Access` | Couplage | Uniquement par `Contracts` ; façades sans dépendance l'une envers l'autre |
 | Auth.js ou `keycloak-config-cli` incompatibles avec les versions retenues | Retard Task 16 ou 17 | Vérification avant tout code, arrêt et options |
 | Recette sur le poste de développement (Q2) | REC-001 non jouée en conditions réseau réelles ; 8 Go de mémoire dans WSL2 | Installation depuis zéro en suivant `recette.md` ; services limités à ceux de l'itération ; réserve explicite à la clôture |

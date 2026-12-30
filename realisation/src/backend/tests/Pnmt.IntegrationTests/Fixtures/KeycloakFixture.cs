@@ -10,7 +10,7 @@ using DotNet.Testcontainers.Networks;
 namespace Pnmt.IntegrationTests.Fixtures;
 
 /// <summary>
-/// Keycloak (realm et liste de mots de passe du dépôt) et MailHog jetables. Demande Docker.
+/// Keycloak (realm et liste de mots de passe du dépôt) et Mailpit jetables. Demande Docker.
 /// Les comptes et clients propres aux tests sont créés par l'API d'administration, jamais dans le realm.
 /// </summary>
 public sealed partial class KeycloakFixture : IAsyncLifetime
@@ -18,16 +18,16 @@ public sealed partial class KeycloakFixture : IAsyncLifetime
     public const string Realm = "pnmt";
 
     private const string KeycloakImage = "quay.io/keycloak/keycloak:26.8.4";
-    private const string MailHogImage = "mailhog/mailhog:v1.0.1";
+    private const string MailpitImage = "axllent/mailpit:v1.35.1";
     private const int KeycloakPort = 8080;
-    private const int MailHogPort = 8025;
+    private const int MailpitPort = 8025;
     private const string AdminUserName = "admin";
 
     private readonly string _adminPassword = RandomNumberGenerator.GetHexString(32);
     private readonly HttpClient _http = new();
 
     private INetwork? _network;
-    private IContainer? _mailHog;
+    private IContainer? _mailpit;
     private IContainer? _keycloak;
 
     /// <summary>Secret du client <c>pnmt-api-admin</c>, injecté à l'import du realm.</summary>
@@ -35,7 +35,7 @@ public sealed partial class KeycloakFixture : IAsyncLifetime
 
     public Uri BaseAddress => Address(_keycloak, KeycloakPort);
 
-    private Uri MailHogAddress => Address(_mailHog, MailHogPort);
+    private Uri MailpitAddress => Address(_mailpit, MailpitPort);
 
     public async ValueTask InitializeAsync()
     {
@@ -44,12 +44,12 @@ public sealed partial class KeycloakFixture : IAsyncLifetime
         _network = new NetworkBuilder().Build();
         await _network.CreateAsync();
 
-        _mailHog = new ContainerBuilder(MailHogImage)
+        _mailpit = new ContainerBuilder(MailpitImage)
             .WithNetwork(_network)
-            .WithNetworkAliases("mailhog")
-            .WithPortBinding(MailHogPort, assignRandomHostPort: true)
+            .WithNetworkAliases("mailpit")
+            .WithPortBinding(MailpitPort, assignRandomHostPort: true)
             .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(
-                request => request.ForPort(MailHogPort).ForPath("/api/v2/messages")))
+                request => request.ForPort(MailpitPort).ForPath("/readyz")))
             .Build();
 
         _keycloak = new ContainerBuilder(KeycloakImage)
@@ -69,7 +69,7 @@ public sealed partial class KeycloakFixture : IAsyncLifetime
                 request => request.ForPort(KeycloakPort).ForPath("/realms/" + Realm)))
             .Build();
 
-        await Task.WhenAll(_mailHog.StartAsync(), _keycloak.StartAsync());
+        await Task.WhenAll(_mailpit.StartAsync(), _keycloak.StartAsync());
     }
 
     public async ValueTask DisposeAsync()
@@ -81,9 +81,9 @@ public sealed partial class KeycloakFixture : IAsyncLifetime
             await _keycloak.DisposeAsync();
         }
 
-        if (_mailHog is not null)
+        if (_mailpit is not null)
         {
-            await _mailHog.DisposeAsync();
+            await _mailpit.DisposeAsync();
         }
 
         if (_network is not null)
@@ -180,19 +180,18 @@ public sealed partial class KeycloakFixture : IAsyncLifetime
     {
         var link = await Poll.UntilNotNullAsync(async () =>
         {
-            var found = await _http.GetFromJsonAsync<JsonElement>(
-                new Uri(MailHogAddress, "/api/v2/search?kind=to&query=" + Uri.EscapeDataString(email)));
-            if (found.GetProperty("count").GetInt32() == 0)
+            var found = await _http.GetFromJsonAsync<JsonElement>(new Uri(
+                MailpitAddress, "/api/v1/search?limit=1&query=" + Uri.EscapeDataString($"to:\"{email}\"")));
+            var newest = found.GetProperty("messages").EnumerateArray().FirstOrDefault();
+            if (newest.ValueKind == JsonValueKind.Undefined)
             {
                 return null;
             }
 
-            // Corps MIME en quoted-printable : coupures de ligne « = » et octets « =XX ».
-            var raw = found.GetProperty("items")[0].GetProperty("Content").GetProperty("Body").GetString()!;
-            var text = QuotedByteRegex().Replace(
-                SoftBreakRegex().Replace(raw, string.Empty),
-                match => ((char)Convert.ToByte(match.Groups["hex"].Value, 16)).ToString());
-            var url = ActionLinkRegex().Match(text);
+            // Mailpit rend le corps texte déjà décodé.
+            var message = await _http.GetFromJsonAsync<JsonElement>(
+                new Uri(MailpitAddress, "/api/v1/message/" + newest.GetProperty("ID").GetString()));
+            var url = ActionLinkRegex().Match(message.GetProperty("Text").GetString()!);
             return url.Success ? new Uri(url.Value) : null;
         });
 
@@ -217,12 +216,6 @@ public sealed partial class KeycloakFixture : IAsyncLifetime
 
         throw new InvalidOperationException("docs/keycloak/realm-pnmt-dev.json not found above the test directory.");
     }
-
-    [GeneratedRegex("=\r?\n", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex SoftBreakRegex();
-
-    [GeneratedRegex("=(?<hex>[0-9A-F]{2})", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex QuotedByteRegex();
 
     [GeneratedRegex("""https?://[^\s"<>]+/login-actions/action-token\?[^\s"<>]+""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ActionLinkRegex();

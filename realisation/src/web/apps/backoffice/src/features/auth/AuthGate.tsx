@@ -1,5 +1,6 @@
 import { ApiError, createPnmtClient } from '@pnmt/api-client';
 import { Button, Container, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { EnvironmentBanner } from '@pnmt/ui';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiContext, unwrap } from '../../api/api';
@@ -158,6 +159,7 @@ export function AuthGate({ auth, apiBaseUrl, fetch, children }: AuthGateProps) {
 
   return (
     <Container component="main" size="sm" py="xl">
+      <EnvironmentBanner />
       {state.kind === 'loading' ? (
         <Group role="status">
           <Loader size="sm" aria-hidden />

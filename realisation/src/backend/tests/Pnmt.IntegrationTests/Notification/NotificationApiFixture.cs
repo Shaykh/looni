@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
@@ -19,7 +18,7 @@ using Wolverine;
 
 namespace Pnmt.IntegrationTests.Notification;
 
-/// <summary>API et MailHog ; un par classe de test.</summary>
+/// <summary>API et Mailpit ; un par classe de test.</summary>
 public class NotificationApiFixture(PlatformContainersFixture containers) : AccessApiFixture(containers)
 {
     public const string Portal = "http://portail.test.invalid";
@@ -28,9 +27,10 @@ public class NotificationApiFixture(PlatformContainersFixture containers) : Acce
 
     private const int SmtpPort = 1025;
     private const int HttpPort = 8025;
+    private const int PageSize = 1000;
 
     private readonly HttpClient _http = new();
-    private IContainer? _mailHog;
+    private IContainer? _mailpit;
     private bool _workerStarted;
 
     public CapturedLogs Logs { get; } = new();
@@ -47,7 +47,7 @@ public class NotificationApiFixture(PlatformContainersFixture containers) : Acce
         SendNotificationV1.QueueName,
     ];
 
-    private IContainer MailHog => _mailHog ?? throw new InvalidOperationException("MailHog is not started.");
+    private IContainer Mailpit => _mailpit ?? throw new InvalidOperationException("Mailpit is not started.");
 
     /// <summary>Un seul worker <c>background</c> par classe.</summary>
     public void EnsureWorker()
@@ -63,9 +63,9 @@ public class NotificationApiFixture(PlatformContainersFixture containers) : Acce
     {
         await base.DisposeAsync();
         _http.Dispose();
-        if (_mailHog is not null)
+        if (_mailpit is not null)
         {
-            await _mailHog.DisposeAsync();
+            await _mailpit.DisposeAsync();
         }
 
         GC.SuppressFinalize(this);
@@ -80,15 +80,20 @@ public class NotificationApiFixture(PlatformContainersFixture containers) : Acce
 
     public async Task<IReadOnlyList<SentMail>> MailsToAsync(string address)
     {
-        var uri = new Uri(
-            $"http://{MailHog.Hostname}:{MailHog.GetMappedPublicPort(HttpPort)}/api/v2/search?kind=to&query="
-            + Uri.EscapeDataString(address));
-        var found = await _http.GetFromJsonAsync<JsonElement>(uri, TestContext.Current.CancellationToken);
+        var server = new Uri($"http://{Mailpit.Hostname}:{Mailpit.GetMappedPublicPort(HttpPort)}");
+        var found = await _http.GetFromJsonAsync<JsonElement>(
+            new Uri(server, $"/api/v1/search?limit={PageSize}&query=" + Uri.EscapeDataString($"to:\"{address}\"")),
+            TestContext.Current.CancellationToken);
+        var messages = found.GetProperty("messages").EnumerateArray().ToArray();
+        // Une page tronquée fausserait les comptes exacts.
+        messages.Length.ShouldBe(found.GetProperty("messages_count").GetInt32());
+
         var mails = new List<SentMail>();
-        foreach (var item in found.GetProperty("items").EnumerateArray())
+        foreach (var item in messages)
         {
-            using var stream = new MemoryStream(
-                Encoding.UTF8.GetBytes(item.GetProperty("Raw").GetProperty("Data").GetString()!));
+            using var stream = new MemoryStream(await _http.GetByteArrayAsync(
+                new Uri(server, $"/api/v1/message/{item.GetProperty("ID").GetString()}/raw"),
+                TestContext.Current.CancellationToken));
             using var message = await MimeMessage.LoadAsync(stream, TestContext.Current.CancellationToken);
             mails.Add(new SentMail(
                 message.From.Mailboxes.Single().Address,
@@ -154,18 +159,18 @@ public class NotificationApiFixture(PlatformContainersFixture containers) : Acce
 
     protected override async Task<IReadOnlyDictionary<string, string?>> CreateSettingsAsync()
     {
-        _mailHog = new ContainerBuilder("mailhog/mailhog:v1.0.1")
+        _mailpit = new ContainerBuilder("axllent/mailpit:v1.35.1")
             .WithPortBinding(SmtpPort, assignRandomHostPort: true)
             .WithPortBinding(HttpPort, assignRandomHostPort: true)
             .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(
-                request => request.ForPort(HttpPort).ForPath("/api/v2/messages")))
+                request => request.ForPort(HttpPort).ForPath("/readyz")))
             .Build();
-        await _mailHog.StartAsync();
+        await _mailpit.StartAsync();
 
         return new Dictionary<string, string?>(await base.CreateSettingsAsync(), StringComparer.Ordinal)
         {
-            ["Pnmt:Smtp:Host"] = _mailHog.Hostname,
-            ["Pnmt:Smtp:Port"] = _mailHog.GetMappedPublicPort(SmtpPort).ToString(CultureInfo.InvariantCulture),
+            ["Pnmt:Smtp:Host"] = _mailpit.Hostname,
+            ["Pnmt:Smtp:Port"] = _mailpit.GetMappedPublicPort(SmtpPort).ToString(CultureInfo.InvariantCulture),
             ["Pnmt:Smtp:Security"] = "None",
             ["Pnmt:Smtp:From"] = Sender,
             ["Pnmt:Notification:PortalBaseUrl"] = Portal,

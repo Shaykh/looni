@@ -17,10 +17,23 @@ describe('loadConfig', () => {
     expect(config.apiBaseUrl).toBe('https://api.test');
   });
 
-  it.each([{ ...valid, apiBaseUrl: 'javascript:alert(1)' }, { ...valid, oidcClientId: '' }, {}])(
-    'rejects an invalid configuration',
-    async (value) => {
-      await expect(loadConfig(async () => Response.json(value))).rejects.toThrow();
-    },
-  );
+  it('has no environment banner unless the environment provides one', async () => {
+    const load = (value: object) => loadConfig(async () => Response.json(value));
+
+    expect((await load(valid)).environmentBanner).toBeUndefined();
+    expect((await load({ ...valid, environmentBanner: ' Recette ' })).environmentBanner).toBe(
+      'Recette',
+    );
+  });
+
+  it.each([
+    { ...valid, apiBaseUrl: 'javascript:alert(1)' },
+    { ...valid, oidcClientId: '' },
+    {},
+    { ...valid, environmentBanner: '  ' },
+    { ...valid, environmentBanner: 'x'.repeat(201) },
+    { ...valid, environmentBanner: true },
+  ])('rejects an invalid configuration', async (value) => {
+    await expect(loadConfig(async () => Response.json(value))).rejects.toThrow();
+  });
 });

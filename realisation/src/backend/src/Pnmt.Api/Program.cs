@@ -19,6 +19,7 @@ using Pnmt.Infrastructure.Common.Security;
 using Pnmt.Infrastructure.Common.Storage;
 using Pnmt.Api.Commands;
 using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Net.Http.Headers;
 
 const string ReadyTag = "ready";
@@ -27,7 +28,8 @@ const string CorsOriginsKey = "Pnmt:Cors:Origins";
 // Les commandes sont retirées avant la configuration : sans valeur, elles absorberaient l'argument suivant.
 var migrate = args.Contains(MigrationRunner.Argument, StringComparer.Ordinal);
 var bootstrap = args.Contains(BootstrapAdminCommand.Argument, StringComparer.Ordinal);
-string[] commands = [MigrationRunner.Argument, BootstrapAdminCommand.Argument];
+var seed = args.Contains(SeedDemoCommand.Argument, StringComparer.Ordinal);
+string[] commands = [MigrationRunner.Argument, BootstrapAdminCommand.Argument, SeedDemoCommand.Argument];
 var builder = WebApplication.CreateBuilder(
     [.. args.Where(argument => !commands.Contains(argument, StringComparer.Ordinal))]);
 
@@ -93,8 +95,8 @@ builder.Services.AddHealthChecks()
     .AddRabbitMQ(provider => provider.GetRequiredService<RabbitMqHealthConnection>().GetAsync(), name: "rabbitmq", tags: [ReadyTag])
     .AddCheck<S3HealthCheck>("s3", tags: [ReadyTag]);
 
-// Commande d'installation : le bus démarre, aucun serveur HTTP.
-if (bootstrap)
+// Commandes d'installation : le bus démarre, aucun serveur HTTP.
+if (bootstrap || seed)
 {
     builder.Services.AddSingleton<IServer, NoServer>();
 }
@@ -104,7 +106,14 @@ else
     builder.Services.RequireStudentNumberKey();
 }
 
-// Qui sert l'API recopie des comptes, et --bootstrap-admin en crée un ; seul --migrate s'en passe (sorti plus haut).
+if (seed)
+{
+    // Aucune requête dans ce processus : les commandes sont passées au nom de l'installation.
+    builder.Services.Replace(ServiceDescriptor.Scoped<ICurrentUser, SeedActor>());
+    builder.Services.Replace(ServiceDescriptor.Scoped<IScopeGuard, SeedActor>());
+}
+
+// Qui sert l'API recopie des comptes, et --bootstrap-admin ou --seed-demo en créent ; seul --migrate s'en passe (sorti plus haut).
 builder.Services.RequireIdentityProvider();
 
 var app = builder.Build();
@@ -112,6 +121,11 @@ var app = builder.Build();
 if (bootstrap)
 {
     return await BootstrapAdminCommand.RunAsync(app);
+}
+
+if (seed)
+{
+    return await SeedDemoCommand.RunAsync(app);
 }
 
 app.UseExceptionHandler();

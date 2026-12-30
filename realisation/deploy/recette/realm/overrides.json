@@ -1,0 +1,27 @@
+{
+  "displayName": "PNMT-CI (recette)",
+  "displayNameHtml": "PNMT-CI — Environnement de recette : données fictives uniquement",
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "ne-pas-repondre@pnmt.example",
+    "fromDisplayName": "PNMT-CI (recette)",
+    "starttls": "true",
+    "ssl": "false",
+    "auth": "false"
+  },
+  "clients": {
+    "pnmt-portal": {
+      "secret": "${PNMT_PORTAL_CLIENT_SECRET}",
+      "redirectUris": ["https://${PNMT_DOMAIN}/api/auth/callback/keycloak"],
+      "webOrigins": ["https://${PNMT_DOMAIN}"],
+      "attributes": { "post.logout.redirect.uris": "https://${PNMT_DOMAIN}/*" }
+    },
+    "pnmt-backoffice": {
+      "redirectUris": ["https://gestion.${PNMT_DOMAIN}/*"],
+      "webOrigins": ["https://gestion.${PNMT_DOMAIN}"],
+      "attributes": { "post.logout.redirect.uris": "https://gestion.${PNMT_DOMAIN}/*" }
+    },
+    "pnmt-partner-demo": { "enabled": false }
+  }
+}

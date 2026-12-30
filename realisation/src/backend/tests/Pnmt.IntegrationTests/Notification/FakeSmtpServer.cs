@@ -6,7 +6,7 @@ namespace Pnmt.IntegrationTests.Notification;
 
 /// <summary>
 /// Serveur SMTP minimal qui refuse tout destinataire avec la réponse donnée, adresse comprise, comme le font de
-/// nombreux serveurs : MailHog ne sait pas refuser.
+/// nombreux serveurs : Mailpit, tel que les tests le lancent, accepte tout destinataire.
 /// </summary>
 public sealed class FakeSmtpServer : IAsyncDisposable
 {
