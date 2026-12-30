@@ -23,7 +23,23 @@ var builder = WebApplication.CreateSlimBuilder(args);
 var profiles = WorkerProfiles.Parse(builder.Configuration[WorkerProfiles.EnvironmentVariable]);
 
 builder.AddPnmtObservability("pnmt-workers");
-builder.Host.UsePnmtMessaging(builder.Configuration, profiles);
+builder.Host.UsePnmtMessaging(
+    builder.Configuration,
+    [
+        typeof(OrganizationModule).Assembly,
+        typeof(AccessModule).Assembly,
+        typeof(CatalogModule).Assembly,
+        typeof(WorkflowModule).Assembly,
+        typeof(RightsModule).Assembly,
+        typeof(IngestionModule).Assembly,
+        typeof(DigitizationModule).Assembly,
+        typeof(DiscoveryModule).Assembly,
+        typeof(ReportingModule).Assembly,
+        typeof(PreservationModule).Assembly,
+        typeof(NotificationModule).Assembly,
+        typeof(AuditModule).Assembly,
+    ],
+    profiles);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddPnmtCurrentUser();
@@ -42,6 +58,12 @@ builder.Services.AddReportingModule(builder.Configuration);
 builder.Services.AddPreservationModule(builder.Configuration);
 builder.Services.AddNotificationModule(builder.Configuration);
 builder.Services.AddAuditModule(builder.Configuration);
+builder.Services.RequireIdentityProvider();
+if (profiles.Contains(MessagingSetup.ConsumerProfile, StringComparer.Ordinal))
+{
+    builder.Services.RequireNotificationDelivery();
+    builder.Services.AddAccessDailyJobs().AddAuditDailyJobs().AddNotificationDailyJobs();
+}
 
 var app = builder.Build();
 

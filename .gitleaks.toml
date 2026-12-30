@@ -6,8 +6,14 @@ title = "PNMT-CI gitleaks"
 useDefault = true
 
 [allowlist]
-description = "Faux positifs documentes (iteration 00)"
+description = "Faux positifs documentes (iterations 00 et 01)"
 # generic-api-key : le mot-cle 'key' de 'Keycloak' suivi de la chaine 'OCRmyPDF/Tesseract'
-# (liste de la stack dans CLAUDE.md). Valeur exacte uniquement, aucune autre exclusion.
+# (liste de la stack dans CLAUDE.md).
+# generic-api-key : 'ApiClient' suivi de l'UUID du client Keycloak pnmt-api (RealmTests.cs), identifiant
+# public fixe dans docs/keycloak/realm-pnmt-dev.json, pas un secret (REV-01-004).
+# Valeurs exactes uniquement, aucune autre exclusion.
 regexTarget = "secret"
-regexes = ['''^OCRmyPDF/Tesseract$''']
+regexes = [
+  '''^OCRmyPDF/Tesseract$''',
+  '''^8f0c2b6e-4d1a-4c57-9a3e-2b7d5e91c604$''',
+]

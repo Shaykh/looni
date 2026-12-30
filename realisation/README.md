@@ -27,13 +27,15 @@ realisation/
 ├── infra/
 │   └── local-dev/                   # Docker Compose des dépendances locales + .env.example
 ├── deploy/
-│   └── docker/                      # Dockerfiles api, workers, portal, backoffice
+│   ├── docker/                      # Dockerfiles api, workers, portal, backoffice
+│   ├── recette/                     # composition de recette (Caddy, Keycloak, Mailpit), prepare.sh
+│   └── scripts/                     # smoke-recette.sh
 └── docs/
     ├── implementation-notes/        # iteration-NN.md, corrections-transverses.md
     ├── recette/                     # cahiers de recette, matrice de traçabilité
     ├── revues/                      # iteration-NN-gG-revue-R.md
     ├── development/                 # local-onboarding.md
-    ├── deployment/
+    ├── deployment/                  # recette.md
     ├── operations/
     ├── observability/
     └── conception-technique-solution.md   # « tel que réalisé »
@@ -79,8 +81,21 @@ Contrats auxquels l'implémentation reste alignée :
 - DAT §2 (composants), §4 (structure de la solution et d'un module), §6 (messagerie, Outbox, Inbox), §9 et §9.1 (buckets, ADR-002 stockage objet), §15.3 (infrastructure locale), §16 (CI/CD) ;
 - Guide de conception A1 à A14 (backend) et B1 à B7 (web).
 
+## Iteration 01 - Referentiel et identite
+
+Plan : `planning/iteration-01-referentiel-identite.md` · Note : `docs/implementation-notes/iteration-01.md` · Recette : `docs/recette/iteration-01.md`.
+
+Contrats auxquels l'implémentation reste alignée :
+- `docs/api-reference/openapi.yaml` v0.3 (91 opérations, dont 25 dues en 01) ;
+- `docs/events/catalogue-evenements.md` v0.5 (32 événements) ;
+- `docs/keycloak/realm-pnmt-dev.json` (MFA par élévation) ;
+- `PNMT-CI-Securite.md` §2, §3, §5 à §11, §13 ;
+- `PNMT-CI-Specifications-Fonctionnelles-Referentiel-Habilitations.md` (RG-001 à RG-039, US-001 à US-016) et `-Pilotage-Preservation.md` (RG-250 à RG-252) ;
+- DAT §5 à §8.2, §12, §14 à §16 ; Guide A1 à A14 et B1 à B7.
+
 ## Statut
 
 | Itération | Sujet | État |
 |---|---|---|
 | 00 | Socle technique | Close avec réserves (2026-12-24) : CI verte ; validations Docker locales différées (D8) |
+| 01 | Référentiel et identité | Close avec réserves (2026-12-30) : CI verte ; 14 cas de recette manuels reportés, machine de recette à désigner |

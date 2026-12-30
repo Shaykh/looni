@@ -37,5 +37,27 @@ export const errorMessagesFr = {
   'user.role-not-assignable': 'Vous n’êtes pas autorisé à attribuer ce rôle.',
   'batch.not-assigned': 'Ce lot n’est pas affecté à votre organisme.',
   'batch.closed': 'Ce lot est clos.',
+  'user.self-change-forbidden':
+    'Vous ne pouvez pas effectuer cette action sur votre propre compte.',
+  'organization.not-found': 'Cet établissement ou cette unité est introuvable.',
+  'discipline.not-found': 'Cette discipline est introuvable.',
+  'user.not-found': 'Ce compte est introuvable ou ne vous est pas accessible.',
+  'user.role-assignment-not-found': 'Cette attribution de rôle est introuvable.',
+  'affiliation.not-found': 'Cette affiliation est introuvable.',
+  'affiliation.request-not-found': 'Cette demande d’affiliation est introuvable.',
+  'organization.duplicate': 'Ce nom ou ce sigle est déjà utilisé.',
+  'organization.has-active-children': 'Désactivez ou déplacez d’abord les sous-unités actives.',
+  'organization.email-domain-taken':
+    'Ce domaine de courriel est déjà déclaré par un autre établissement.',
+  'discipline.duplicate-code': 'Ce code de discipline est déjà utilisé.',
+  'user.duplicate-email': 'Un compte existe déjà avec cette adresse de courriel.',
+  'user.last-national-admins':
+    'Il doit toujours rester au moins deux administrateurs nationaux actifs.',
+  'user.role-already-assigned': 'Ce rôle est déjà attribué à ce compte sur ce périmètre.',
+  'affiliation.request-pending': 'Vous avez déjà une demande en attente pour cet établissement.',
+  'affiliation.request-already-decided': 'Cette demande d’affiliation a déjà été traitée.',
+  'organization.invalid-move': 'Cette unité ne peut pas être déplacée à cet endroit.',
+  'identity.unavailable':
+    'Le service de gestion des comptes est momentanément indisponible. Réessayez plus tard.',
   'server.error': 'Une erreur interne est survenue. Veuillez réessayer plus tard.',
 } as const satisfies Record<string, string>;

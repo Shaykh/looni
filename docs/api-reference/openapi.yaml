@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PNMT-CI API
-  version: 0.2.0
+  version: 0.3.0
   summary: Plateforme Nationale des Memoires et Theses de Cote d'Ivoire
   license:
     name: A definir par le commanditaire
@@ -12,7 +12,7 @@ info:
     - `x-abac` : condition contextuelle verifiee par le handler.
     - `x-requirements` : exigences du cahier des besoins couvertes.
     Les erreurs suivent RFC 9457 (application/problem+json) avec un `code` stable.
-    Statut : v0.2 - aligne sur PNMT-CI-Specifications-Fonctionnelles v0.1.
+    Statut : v0.3 - aligne sur PNMT-CI-Specifications-Fonctionnelles v0.1, corrections de l'iteration 01.
 servers:
   - url: https://pnmt.example.ci
     description: Production (domaine a definir)
@@ -234,6 +234,7 @@ paths:
       x-requirements: [VALS-004]
       parameters:
         - {name: parentId, in: query, schema: {type: string, format: uuid}}
+        - {name: rootsOnly, in: query, description: Etablissements (racines) seulement ; incompatible avec parentId, schema: {type: boolean, default: false}}
         - {name: type, in: query, schema: {$ref: '#/components/schemas/OrganizationUnitType'}}
       responses:
         '200':
@@ -243,6 +244,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/OrganizationUnit'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/public/v1/disciplines:
     get:
@@ -324,6 +326,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/MyProfile'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     patch:
       tags: [Public - Profil]
       operationId: updateMyProfile
@@ -342,6 +345,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/MyProfile'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/public/v1/me/affiliation-requests:
@@ -370,7 +374,9 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AffiliationRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/public/v1/me/notifications:
     get:
@@ -425,6 +431,7 @@ paths:
       x-requirements: [ETB-001, ETB-003, ETB-004]
       parameters:
         - {name: parentId, in: query, schema: {type: string, format: uuid}}
+        - {name: rootsOnly, in: query, description: Etablissements (racines) seulement ; incompatible avec parentId, schema: {type: boolean, default: false}}
         - {name: type, in: query, schema: {$ref: '#/components/schemas/OrganizationUnitType'}}
         - {name: includeInactive, in: query, schema: {type: boolean, default: false}}
         - {name: q, in: query, schema: {type: string}}
@@ -436,6 +443,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/OrganizationUnit'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
     post:
       tags: [Referentiel]
       operationId: createInstitution
@@ -469,6 +477,8 @@ paths:
       responses:
         '200':
           description: Unite
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OrganizationUnit'}
@@ -489,13 +499,17 @@ paths:
       responses:
         '200':
           description: Unite
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OrganizationUnit'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 
   /api/backoffice/v1/organizations/{unitId}/children:
     post:
@@ -519,6 +533,7 @@ paths:
               schema: {$ref: '#/components/schemas/OrganizationUnit'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/backoffice/v1/organizations/{unitId}/history:
@@ -538,6 +553,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/HistoryEntry'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
 
   /api/backoffice/v1/organizations/{unitId}/settings:
@@ -552,6 +568,8 @@ paths:
       responses:
         '200':
           description: Parametrage
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InstitutionSettings'}
@@ -562,7 +580,7 @@ paths:
       operationId: updateInstitutionSettings
       summary: Modifier le parametrage d'un etablissement
       x-policy: POL-008
-      x-abac: "Etablissement dans la portee"
+      x-abac: "Etablissement dans la portee ; domaines de courriel modifiables par un national-admin seulement (RG-006)"
       x-requirements: [VAL-011, QUA-016]
       parameters: [{$ref: '#/components/parameters/UnitId'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody:
@@ -573,12 +591,17 @@ paths:
       responses:
         '200':
           description: Parametrage
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InstitutionSettings'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 
   /api/backoffice/v1/disciplines:
     post:
@@ -607,6 +630,7 @@ paths:
       tags: [Referentiel]
       operationId: updateDiscipline
       summary: Modifier ou desactiver une discipline
+      description: "Pas d'If-Match : referentiel national sans lecture unitaire (Guide A6, exception)"
       x-policy: POL-006
       parameters:
         - {name: disciplineId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -623,6 +647,8 @@ paths:
               schema: {$ref: '#/components/schemas/Discipline'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   # ---------------------------------------------------------------------------
   # Back-office : utilisateurs et habilitations
@@ -675,6 +701,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
 
   /api/backoffice/v1/users/{userId}:
     get:
@@ -687,6 +714,8 @@ paths:
       responses:
         '200':
           description: Compte
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/User'}
@@ -697,9 +726,9 @@ paths:
       operationId: updateUser
       summary: Modifier, suspendre ou reactiver un compte
       x-policy: POL-004
-      x-abac: "Compte dans la portee, jamais son propre compte"
+      x-abac: "Compte dans la portee, jamais son propre compte ; nom d'un national-admin, nom, statut et date de fin d'un autre institution-admin, retrait d'une date de fin, report au-dela de la date fixee par un national-admin et reactivation d'un compte suspendu ou desactive par un national-admin reserves a national-admin (RG-018) ; entreprise, date de fin, desactivation et reactivation d'un prestataire aussi, sa suspension restant ouverte (RG-023)"
       x-requirements: [USR-001]
-      parameters: [{$ref: '#/components/parameters/UserId'}]
+      parameters: [{$ref: '#/components/parameters/UserId'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody:
         required: true
         content:
@@ -710,15 +739,21 @@ paths:
                 displayName: {type: string, maxLength: 200}
                 status: {type: string, enum: [active, suspended, disabled]}
                 providerCompany: {type: string, maxLength: 200}
-                accountEndDate: {type: string, format: date}
+                accountEndDate: {type: [string, 'null'], format: date, description: "Absent : inchangee ; null : retiree (national-admin seulement ; 422 tant qu'un role prestataire est en cours ; sinon met fin a la qualite de prestataire)"}
       responses:
         '200':
           description: Compte
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/User'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 
   /api/backoffice/v1/users/{userId}/role-assignments:
     post:
@@ -726,7 +761,7 @@ paths:
       operationId: assignRole
       summary: Attribuer un role avec une portee
       x-policy: POL-004
-      x-abac: "Portee cible incluse dans la portee de l'acteur ; role attribuable par l'acteur (Securite 2)"
+      x-abac: "Portee cible incluse dans la portee de l'acteur ; role attribuable par l'acteur (Securite 2) ; jamais son propre compte"
       x-requirements: [USR-003, USR-004, USR-005]
       parameters: [{$ref: '#/components/parameters/UserId'}]
       requestBody:
@@ -743,6 +778,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/backoffice/v1/users/{userId}/role-assignments/{assignmentId}:
     delete:
@@ -750,7 +786,7 @@ paths:
       operationId: revokeRole
       summary: Revoquer une affectation de role
       x-policy: POL-004
-      x-abac: "Affectation dans la portee de l'acteur"
+      x-abac: "Affectation dans la portee de l'acteur, jamais son propre compte"
       x-requirements: [USR-003]
       parameters:
         - $ref: '#/components/parameters/UserId'
@@ -759,6 +795,41 @@ paths:
         '204': {description: Revoquee}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /api/backoffice/v1/users/{userId}/affiliations/{affiliationId}:
+    patch:
+      tags: [Utilisateurs]
+      operationId: updateAffiliation
+      summary: Modifier ou revoquer une affiliation
+      description: "Pas d'If-Match : affiliation sans lecture unitaire (Guide A6, exception)"
+      x-policy: POL-007
+      x-abac: "Etablissement dans la portee ; jamais sa propre affiliation (RG-035)"
+      x-requirements: [ACC-004]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - {name: affiliationId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                status: {type: string, enum: [student, staff, researcher, alumni]}
+                endDate: {type: string, format: date}
+                revoked: {type: boolean}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: Affiliation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Affiliation'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/backoffice/v1/role-assignments/confirmations:
     post:
@@ -788,6 +859,7 @@ paths:
                 properties:
                   confirmed: {type: integer}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   /api/backoffice/v1/affiliation-requests:
     get:
@@ -812,6 +884,7 @@ paths:
                     required: [items]
                     properties:
                       items: {type: array, items: {$ref: '#/components/schemas/AffiliationRequest'}}
+        '403': {$ref: '#/components/responses/Forbidden'}
 
   /api/backoffice/v1/affiliation-requests/{requestId}/decision:
     post:
@@ -819,7 +892,7 @@ paths:
       operationId: decideAffiliationRequest
       summary: Approuver ou refuser une demande d'affiliation
       x-policy: POL-007
-      x-abac: "Etablissement dans la portee"
+      x-abac: "Etablissement dans la portee ; jamais sa propre demande (RG-035)"
       parameters:
         - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -842,6 +915,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
   # ---------------------------------------------------------------------------
   # Back-office : documents
@@ -2204,6 +2278,11 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    PreconditionRequired:
+      description: En-tete If-Match absent
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
     PayloadTooLarge:
       description: Fichier trop volumineux
       content:
@@ -2219,6 +2298,11 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/ValidationProblem'}
+    ServiceUnavailable:
+      description: Service externe indisponible (fournisseur d'identite)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
     TooManyRequests:
       description: Quota depasse
       content:
@@ -2244,10 +2328,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/Problem'
         - type: object
-          required: [errors]
           properties:
             errors:
               type: object
+              description: Messages par champ ; toujours present avec le code validation.failed, absent si le refus ne vise pas un champ
               additionalProperties:
                 type: array
                 items: {type: string}
@@ -2336,6 +2420,8 @@ components:
         parentId: {type: string, format: uuid}
         active: {type: boolean}
         validTo: {type: string, format: date}
+        city: {type: string, maxLength: 100, description: Etablissement racine uniquement}
+        website: {type: string, format: uri, description: Etablissement racine uniquement}
         changeReason: {type: string, maxLength: 1000}
     InstitutionSettings:
       type: object
@@ -2352,7 +2438,7 @@ components:
               kind: {type: string, enum: [supervisor_opinion, validator]}
               unitId: {type: [string, 'null'], format: uuid, description: Unite dont les validateurs traitent ce niveau}
         defaultAccessPolicy: {$ref: '#/components/schemas/AccessPolicyInput'}
-        emailDomains: {type: array, items: {type: string}}
+        emailDomains: {type: array, items: {type: string}, description: "Absent : inchanges ; liste vide : tous retires. Modification reservee a national-admin (RG-006)"}
         additionalRequiredFields: {type: array, items: {type: string}}
     Discipline:
       type: object
@@ -2732,6 +2818,7 @@ components:
         displayName: {type: string}
         roles: {type: array, items: {$ref: '#/components/schemas/RoleAssignment'}}
         affiliations: {type: array, items: {$ref: '#/components/schemas/Affiliation'}}
+        affiliationRequests: {type: array, items: {$ref: '#/components/schemas/AffiliationRequest'}, description: Demandes de l'utilisateur (US-013)}
         guestGrants:
           type: array
           description: Invitations recues (US-093)
@@ -2786,6 +2873,7 @@ components:
         email: {type: string, format: email}
         displayName: {type: string}
         status: {type: string, enum: [active, suspended, disabled]}
+        statusReservedToNational: {type: boolean, description: "Vrai si le compte est arrete et que seul un national-admin peut changer son statut (RG-018, RG-023)"}
         providerCompany: {type: [string, 'null']}
         accountEndDate: {type: [string, 'null'], format: date}
         lastLoginAt: {type: [string, 'null'], format: date-time}
@@ -2821,6 +2909,7 @@ components:
       type: object
       required: [institutionId, status, source]
       properties:
+        id: {type: string, format: uuid, description: "Absent si source = role (affiliation calculee, RG-037)"}
         institutionId: {type: string, format: uuid}
         institutionName: {type: string}
         status: {type: string, enum: [student, staff, researcher, alumni]}
@@ -2834,11 +2923,15 @@ components:
         userId: {type: string, format: uuid}
         userDisplayName: {type: string}
         institutionId: {type: string, format: uuid}
+        institutionName: {type: string}
         affiliationStatus: {type: string, enum: [student, staff, researcher, alumni]}
-        studentNumber: {type: string}
+        studentNumber: {type: string, description: "Renvoye uniquement a l'institution-admin de l'etablissement (RG-039)"}
+        comment: {type: string}
         status: {type: string, enum: [pending, approved, rejected]}
         requestedAt: {type: string, format: date-time}
         decidedAt: {type: [string, 'null'], format: date-time}
+        endDate: {type: [string, 'null'], format: date, description: Date de fin fixee a l'approbation}
+        reason: {type: [string, 'null'], description: Motif de la decision}
 
     # --- numerisation ---
     DigitizationBatchInput:

@@ -1,6 +1,6 @@
 # PNMT-CI — Dossier d'Architecture Technique (DAT)
 
-> Version 0.3 · 2026-12-24 · Statut : **validé (Gate 2), mis à jour en phase 3** (scellement à la validation, décisions Workflow/Catalog, ADR-001) **et en itération 00** (CI GitHub Actions, ADR-002 stockage objet)
+> Version 0.4 · 2026-12-25 · Statut : **validé (Gate 2), mis à jour en phase 3** (scellement à la validation, décisions Workflow/Catalog, ADR-001) **et en itérations 00** (CI GitHub Actions, ADR-002 stockage objet) **et 01** (types d'unités, domaines de courriel, chiffrement, résolution du sujet)
 > Détaille `PNMT-CI-Architecture.md` jusqu'au niveau implémentable. Contrats : `docs/api-reference/openapi.yaml`, `docs/events/catalogue-evenements.md`. Sécurité : `PNMT-CI-Securite.md`. Conventions de code : `PNMT-CI-Guide-Conception-Technique.md`.
 
 ## Table des matières
@@ -295,23 +295,33 @@ Champs spécifiques et obligatoires par type : RG-051, RG-052 (Spécifications D
 
 | Table | Colonnes principales | Index / contraintes |
 |---|---|---|
-| `unit` | `id`, `parent_id` (FK null), `institution_id`, `type`, `name`, `acronym`, `sector` (racine), `city`, `website`, `active`, `valid_from`, `valid_to`, `created_at`, `updated_at` | `ix_unit_parent`, `ix_unit_institution`, unicité (`parent_id`, `name`) parmi actifs |
+| `unit` | `id`, `parent_id` (FK null), `institution_id`, `type`, `name`, `acronym`, `sector` (racine), `city`, `website`, `active`, `valid_from`, `valid_to`, `created_at`, `updated_at` | `ix_unit_parent`, `ix_unit_institution`, unicité parmi actifs, sans tenir compte de la casse : (`parent_id`, `lower(name)`) pour les unités, `lower(name)` et `lower(acronym)` pour les établissements |
 | `unit_closure` | `ancestor_id`, `descendant_id`, `depth` | PK (`ancestor_id`, `descendant_id`), `ix_closure_descendant` |
 | `unit_history` | `id`, `unit_id`, `changed_at`, `changed_by`, `change` (JSONB avant/après), `reason` | `ix_history_unit` |
-| `institution_settings` | `institution_id` (PK), `validation_levels` (JSONB), `default_access_policy` (JSONB), `email_domains` (text[]), `additional_required_fields` (text[]), `version` | — |
+| `institution_settings` | `institution_id` (PK), `validation_levels` (JSONB), `default_access_policy` (JSONB), `additional_required_fields` (text[]), `version` | — |
+| `institution_email_domain` | `domain` (PK), `institution_id` | La clé primaire garantit l'unicité nationale du domaine (RG-007), y compris en saisie simultanée |
 | `discipline` | `id`, `parent_id`, `code` (unique), `label`, `active` | — |
 | `document_type` | `code` (PK), `label`, `schema_version`, `specific_metadata_schema` (JSONB) | — |
 
-Types d'unités et parents autorisés : `university|school|institute` (racine) → `faculty|ufr|school|institute` → `department` → `program` ; `laboratory` et `research_team` sous toute unité non racine ou sous l'établissement.
+Types d'unités et parents autorisés (RG-002, fait foi) :
+
+| Parent | Enfants autorisés |
+|---|---|
+| Établissement (racine : `university`, `school`, `institute`) | `faculty`, `ufr`, `school`, `institute`, `laboratory`, `research_team` |
+| `faculty`, `ufr`, `school`, `institute` (non racine) | `department`, `laboratory`, `research_team` |
+| `department` | `program`, `laboratory`, `research_team` |
+| `laboratory` | `research_team` |
+| `program`, `research_team` | aucun |
 
 ### 8.2 `access`
 
 | Table | Colonnes principales | Index / contraintes |
 |---|---|---|
-| `user_profile` | `id`, `external_id` (sub Keycloak, unique), `email` (unique, citext), `display_name`, `status`, `provider_company`, `account_end_date`, `last_login_at`, `notification_prefs` (JSONB), `created_at` | — |
-| `role_assignment` | `id`, `user_id`, `role`, `scope_unit_id` (null si national/reader), `granted_by`, `granted_at`, `end_date`, `confirmed_at`, `revoked_at` | `ix_ra_user`, `ix_ra_scope`, unicité (`user_id`, `role`, `scope_unit_id`) parmi non révoqués |
-| `affiliation` | `id`, `user_id`, `institution_id`, `status`, `source`, `start_date`, `end_date`, `revoked_at` | `ix_aff_user` |
-| `affiliation_request` | `id`, `user_id`, `institution_id`, `affiliation_status`, `student_number` (personnel), `comment`, `status`, `requested_at`, `decided_by`, `decided_at`, `reason` | `ix_afr_institution_status` |
+| `user_profile` | `id`, `external_id` (sub Keycloak, unique), `email` (unique, citext), `display_name`, `status`, `provider_company`, `account_end_date`, `provider_ended_on` (date du retrait qui met fin à la qualité de prestataire, RG-023), `last_login_at`, `notification_prefs` (JSONB), `created_at` | — |
+| `role_assignment` | `id`, `user_id`, `role`, `scope_unit_id` (null admis pour `national-admin`, `reader`, et pour `depositor` et `supervisor` non attribués par un `institution-admin` : Sécurité §3.1), `granted_by`, `granted_at`, `end_date`, `confirmed_at`, `revoked_at` | `ix_ra_user`, `ix_ra_scope`, unicité (`user_id`, `role`, `scope_unit_id`) parmi non révoqués |
+| `affiliation` | `id`, `user_id`, `institution_id`, `status`, `source`, `start_date`, `end_date`, `revoked_at`, `expiry_published_for`, `expiry_notice_end_dates` (échéance et préavis déjà émis) | `ix_aff_user` |
+| `affiliation_request` | `id`, `user_id`, `institution_id`, `affiliation_status`, `student_number` (personnel, chiffré), `comment`, `status`, `requested_at`, `decided_by`, `decided_at`, `end_date`, `reason` | `ix_afr_institution_status`, unicité (`user_id`, `institution_id`) parmi les demandes en attente |
+| `account_expiry_mark` | `user_id`, `kind`, `end_date` : préavis ou recopie déjà faits pour une date de fin de compte | — |
 | `batch_assignment` | `batch_id`, `user_id` | PK composite |
 
 ### 8.3 `catalog`
@@ -371,8 +381,10 @@ Types d'unités et parents autorisés : `university|school|institute` (racine) �
 - `discovery.index_state` : `document_id`, `indexed_version_id`, `indexed_at`, `index_hash`.
 - `preservation.fixity_check`, `preservation.integrity_alert`, `preservation.preservation_event` (PREMIS simplifié : `event_type` ∈ `ingestion`, `pdfa_conversion`, `format_validation`, `sealing`, `fixity_check`, `replication`, `format_migration`, `restore` (RG-265)).
 - `audit.audit_entry` : voir `PNMT-CI-Securite.md` §10.
+- `notification.notification` : `id`, `source_event_id`, `template_code`, `recipient_user_id`, `status` (`pending`, `sent`, `failed`, `skipped`), `created_at`, `sent_at` ; unicité (`source_event_id`, `template_code`, `recipient_user_id`). Ni adresse, ni objet, ni corps. Purgée après 6 mois (§7) par une tâche quotidienne.
+- `<module>.scheduled_job` (modules `access`, `audit` et `notification` en itération 01) : `name` (PK), `last_run_on` ; dernière exécution complète de chaque tâche quotidienne.
 
-**Chiffrement** : volumes chiffrés (LUKS ou chiffrement du stockage de l'hébergeur) ; pas de chiffrement applicatif de colonnes en V1, sauf `affiliation_request.student_number` et `diffusion_authorization.signed_by` (pgcrypto, clé dans le coffre) — à confirmer avec l'AIPD.
+**Chiffrement** : volumes chiffrés (LUKS ou chiffrement du stockage de l'hébergeur) ; pas de chiffrement applicatif de colonnes en V1, sauf `affiliation_request.student_number` (AES-GCM par l'application, clé en configuration secrète : elle n'apparaît ni dans les requêtes SQL ni dans leurs journaux) et `diffusion_authorization.signed_by` (mécanisme à fixer à l'itération 03, même principe proposé) — à confirmer avec l'AIPD.
 
 ## 9. Stockage des fichiers
 
@@ -557,9 +569,9 @@ Mesurés sur le jeu de référence du pilote (≈ 200 pages transcrites manuelle
 Pipeline d'une requête back-office :
 
 1. **Authentification** : validation du JWT (émetteur, audience `pnmt-api`, signature JWKS mise en cache, expiration).
-2. **Profil** : `CurrentUser` résout `user_profile` par `sub` (création à la première connexion pour `reader`), charge affectations actives et affiliations (cache Redis 60 s, invalidé par `access.role-*`).
-3. **Politique d'endpoint** : `RequireAuthorization("POL-0xx")` — vérifie qu'au moins une affectation active porte un rôle autorisé ; exige `acr=mfa` pour les rôles sensibles.
-4. **Handler** : charge la ressource, appelle `IScopeGuard.EnsureCanManage(resource.OwnerUnitId)` (descendants via `unit_closure`) ou la condition spécifique (créateur, encadrant, prestataire affecté).
+2. **Profil** : `CurrentUser` résout `user_profile` par `sub` (création à la première connexion, avec `reader` et `depositor`, RG-020), charge affectations actives et affiliations. Cache à deux niveaux, 10 s en mémoire locale et 50 s dans Valkey, soit 60 s au plus (US-007), invalidé à chaque changement d'habilitation.
+3. **Politique d'endpoint** : `RequireAuthorization("POL-0xx")` — vérifie qu'au moins un **rôle utilisable** est autorisé : affectation active en base **et** (rôle non sensible **ou** `acr=mfa`). Refus `auth.mfa-required` si la MFA est le seul obstacle, sinon `access.denied`.
+4. **Handler** : charge la ressource, appelle `IScopeGuard.CheckAsync(resource.OwnerUnitId, ct)`, qui renvoie un `Result` (descendants via `unit_closure`), ou la condition spécifique (créateur, encadrant, prestataire affecté).
 5. **Listes** : `IScopeFilter.Apply(query)` ajoute `owner_unit_id IN (SELECT descendant_id FROM organization.unit_closure WHERE ancestor_id = ANY(@scopes))` — exposé par le module Organization via une vue en lecture seule `organization.v_unit_descendants` (seule exception autorisée au principe P2, documentée et testée).
 6. **Contenus** : `IAccessDecisionService.Decide(subject, documentAccessView, action)` — fonction pure, testée par table de vérité.
 
@@ -603,7 +615,7 @@ Pipeline d'une requête back-office :
 
 ### 15.3 Local
 
-`realisation/infra/local-dev/docker-compose.yml` : PostgreSQL, RabbitMQ (management), stockage S3 de développement (ADR-002, + init des buckets), OpenSearch (1 nœud) + Dashboards, Redis, Keycloak (import de `docs/keycloak/realm-pnmt-dev.json`), ClamAV, MailHog (SMTP de test), SFTP. L'API et les workers tournent depuis l'IDE ou en conteneur.
+`realisation/infra/local-dev/docker-compose.yml` : PostgreSQL, RabbitMQ (management), stockage S3 de développement (ADR-002, + init des buckets), OpenSearch (1 nœud) + Dashboards, Redis, Keycloak (import de `docs/keycloak/realm-pnmt-dev.json`), ClamAV, Mailpit (SMTP de test), SFTP. L'API et les workers tournent depuis l'IDE ou en conteneur.
 
 ## 16. Pipeline CI/CD
 
@@ -673,13 +685,14 @@ Versionnement sémantique, tags Git, notes de version générées.
 |---|---|---|
 | Web | ASP.NET Core Minimal APIs, `Microsoft.AspNetCore.OpenApi` | MIT |
 | Authentification | `Microsoft.AspNetCore.Authentication.JwtBearer` | MIT |
-| Persistance | `Microsoft.EntityFrameworkCore`, `Npgsql.EntityFrameworkCore.PostgreSQL`, `EFCore.NamingConventions` | MIT / PostgreSQL |
-| Bus, Outbox, RabbitMQ | `WolverineFx`, `WolverineFx.EntityFrameworkCore`, `WolverineFx.Postgresql`, `WolverineFx.RabbitMQ` | MIT |
+| Persistance | `Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Design` (outil `dotnet-ef`), `Npgsql.EntityFrameworkCore.PostgreSQL`, `EFCore.NamingConventions` | MIT / PostgreSQL |
+| Bus, Outbox, RabbitMQ | `WolverineFx`, `WolverineFx.EntityFrameworkCore`, `WolverineFx.Postgresql`, `WolverineFx.RabbitMQ`, `WolverineFx.FluentValidation` | MIT |
 | Validation | `FluentValidation`, `JsonSchema.Net` (schémas par type) | Apache 2.0 / MIT |
 | Stockage objet | `AWSSDK.S3` (API S3 standard, ADR-002) | Apache 2.0 |
 | Recherche | `OpenSearch.Client` | Apache 2.0 |
-| Cache | `StackExchange.Redis`, `Microsoft.Extensions.Caching.Hybrid` | MIT |
-| Keycloak (admin) | Appels REST typés générés depuis l'OpenAPI admin Keycloak (ou `Keycloak.AuthServices.Sdk`) | MIT |
+| Cache | `StackExchange.Redis`, `Microsoft.Extensions.Caching.Hybrid`, `Microsoft.Extensions.Caching.StackExchangeRedis` | MIT |
+| Courriel | `MailKit` | MIT |
+| Keycloak (admin) | Appels REST typés écrits à la main (`HttpClient`), sans paquet dédié | — |
 | Observabilité | `OpenTelemetry.*`, `Serilog.AspNetCore` (sink OTLP) | Apache 2.0 |
 | Exports | `ClosedXML` (Excel), `QuestPDF` (PDF — licence communautaire gratuite sous un seuil de chiffre d'affaires : **à vérifier** pour le commanditaire, sinon alternative `PdfSharpCore`) | MIT / Community |
 | Résilience | `Microsoft.Extensions.Http.Resilience` (Polly) | MIT / BSD |

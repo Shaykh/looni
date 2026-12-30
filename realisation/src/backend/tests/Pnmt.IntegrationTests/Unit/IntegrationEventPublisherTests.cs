@@ -41,6 +41,16 @@ public sealed class IntegrationEventPublisherTests
     [Fact]
     public Task Type_without_attribute_is_refused() => ShouldRefuseAsync(new UnmarkedEvent(), "is not marked with [IntegrationEvent]");
 
+    [Fact]
+    public async Task Envelope_actor_is_the_internal_user_identifier()
+    {
+        var actor = Guid.CreateVersion7();
+
+        var envelope = await PublishAsync(new ValidEvent(1), actor);
+
+        ((IntegrationEventEnvelope<ValidEvent>)envelope).ActorUserId.ShouldBe(actor);
+    }
+
     private static async Task ShouldRefuseAsync<T>(T payload, string reason)
         where T : notnull
     {
@@ -49,11 +59,12 @@ public sealed class IntegrationEventPublisherTests
         exception.Message.ShouldContain(reason);
     }
 
-    private static async Task<object> PublishAsync<T>(T payload)
+    private static async Task<object> PublishAsync<T>(T payload, Guid? actor = null)
         where T : notnull
     {
         var bus = DispatchProxy.Create<IMessageBus, RecordingBus>();
-        var publisher = new WolverineIntegrationEventPublisher(bus, new AnonymousUser(), TimeProvider.System);
+        var publisher = new WolverineIntegrationEventPublisher(
+            bus, new AnonymousUser { UserId = actor }, TimeProvider.System);
 
         await publisher.PublishAsync(payload, ct: TestContext.Current.CancellationToken);
 
@@ -82,6 +93,12 @@ public sealed class IntegrationEventPublisherTests
         public IReadOnlyCollection<string> Roles => [];
 
         public bool HasMfa => false;
+
+        public Guid? UserId { get; init; }
+
+        public IReadOnlyCollection<string> UsableRoles => [];
+
+        public IReadOnlyCollection<SubjectAffiliation> Affiliations => [];
     }
 
     // Ni scellée ni privée : DispatchProxy en dérive (CA1852).

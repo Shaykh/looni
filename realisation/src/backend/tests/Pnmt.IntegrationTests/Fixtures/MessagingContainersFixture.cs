@@ -1,3 +1,4 @@
+using Npgsql;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 
@@ -37,10 +38,48 @@ public class MessagingContainersFixture : IAsyncLifetime
         };
     }
 
+    /// <summary>
+    /// Base PostgreSQL et virtual host RabbitMQ neufs dans les conteneurs : isole une classe de test d'une autre.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, string?>> CreateIsolatedSettingsAsync()
+    {
+        var name = "t" + Guid.NewGuid().ToString("N")[..12];
+
+        await using (var connection = new NpgsqlConnection(PostgresConnectionString))
+        {
+            await connection.OpenAsync();
+            // Nom généré ci-dessus : un identifiant ne peut pas être paramétré.
+            await using var command = new NpgsqlCommand($"CREATE DATABASE {name}", connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var settings = new Dictionary<string, string?>(GetSettings(), StringComparer.Ordinal)
+        {
+            ["ConnectionStrings:Pnmt"] =
+                new NpgsqlConnectionStringBuilder(PostgresConnectionString) { Database = name }.ConnectionString,
+            ["Pnmt:Messaging:VirtualHost"] = name,
+        };
+        await RabbitMqCtlAsync("add_vhost", name);
+        await RabbitMqCtlAsync("set_permissions", "-p", name, settings["Pnmt:Messaging:UserName"]!, ".*", ".*", ".*");
+
+        return settings;
+    }
+
+    /// <summary>Commande d'administration du broker ; renvoie sa sortie standard.</summary>
+    public async Task<string> RabbitMqCtlAsync(params string[] arguments)
+    {
+        var result = await RabbitMq.ExecAsync(["rabbitmqctl", "--quiet", .. arguments]);
+        return result.ExitCode == 0
+            ? result.Stdout
+            : throw new InvalidOperationException($"rabbitmqctl {arguments[0]} failed: {result.Stderr}");
+    }
+
     public virtual async ValueTask InitializeAsync()
     {
         _postgres = new PostgreSqlBuilder("postgres:17.12")
             .WithDatabase("pnmt")
+            // Un serveur pour toutes les classes : chaque hôte de test garde ses propres connexions.
+            .WithCommand("-c", "max_connections=300")
             .Build();
         _rabbitMq = new RabbitMqBuilder("rabbitmq:4.4.2-management")
             .WithEnvironment("RABBITMQ_DEFAULT_VHOST", VirtualHost)

@@ -412,7 +412,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Modifier ou desactiver une discipline */
+        /**
+         * Modifier ou desactiver une discipline
+         * @description Pas d'If-Match : referentiel national sans lecture unitaire (Guide A6, exception)
+         */
         patch: operations["updateDiscipline"];
         trace?: never;
     };
@@ -484,6 +487,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/v1/users/{userId}/affiliations/{affiliationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Modifier ou revoquer une affiliation
+         * @description Pas d'If-Match : affiliation sans lecture unitaire (Guide A6, exception)
+         */
+        patch: operations["updateAffiliation"];
         trace?: never;
     };
     "/api/backoffice/v1/role-assignments/confirmations": {
@@ -1278,7 +1301,8 @@ export interface components {
             traceId?: string;
         };
         ValidationProblem: components["schemas"]["Problem"] & {
-            errors: {
+            /** @description Messages par champ ; toujours present avec le code validation.failed, absent si le refus ne vise pas un champ */
+            errors?: {
                 [key: string]: string[];
             };
         };
@@ -1364,6 +1388,13 @@ export interface components {
             active?: boolean;
             /** Format: date */
             validTo?: string;
+            /** @description Etablissement racine uniquement */
+            city?: string;
+            /**
+             * Format: uri
+             * @description Etablissement racine uniquement
+             */
+            website?: string;
             changeReason?: string;
         };
         InstitutionSettings: {
@@ -1379,6 +1410,7 @@ export interface components {
                 unitId?: string | null;
             }[];
             defaultAccessPolicy: components["schemas"]["AccessPolicyInput"];
+            /** @description Absent : inchanges ; liste vide : tous retires. Modification reservee a national-admin (RG-006) */
             emailDomains?: string[];
             additionalRequiredFields?: string[];
         };
@@ -1725,6 +1757,8 @@ export interface components {
             displayName: string;
             roles: components["schemas"]["RoleAssignment"][];
             affiliations?: components["schemas"]["Affiliation"][];
+            /** @description Demandes de l'utilisateur (US-013) */
+            affiliationRequests?: components["schemas"]["AffiliationRequest"][];
             /** @description Invitations recues (US-093) */
             guestGrants?: {
                 pnmtId?: string;
@@ -1779,6 +1813,8 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "active" | "suspended" | "disabled";
+            /** @description Vrai si le compte est arrete et que seul un national-admin peut changer son statut (RG-018, RG-023) */
+            statusReservedToNational?: boolean;
             providerCompany?: string | null;
             /** Format: date */
             accountEndDate?: string | null;
@@ -1813,6 +1849,11 @@ export interface components {
             confirmedAt?: string | null;
         };
         Affiliation: {
+            /**
+             * Format: uuid
+             * @description Absent si source = role (affiliation calculee, RG-037)
+             */
+            id?: string;
             /** Format: uuid */
             institutionId: string;
             institutionName?: string;
@@ -1831,15 +1872,25 @@ export interface components {
             userDisplayName?: string;
             /** Format: uuid */
             institutionId: string;
+            institutionName?: string;
             /** @enum {string} */
             affiliationStatus?: "student" | "staff" | "researcher" | "alumni";
+            /** @description Renvoye uniquement a l'institution-admin de l'etablissement (RG-039) */
             studentNumber?: string;
+            comment?: string;
             /** @enum {string} */
             status: "pending" | "approved" | "rejected";
             /** Format: date-time */
             requestedAt: string;
             /** Format: date-time */
             decidedAt?: string | null;
+            /**
+             * Format: date
+             * @description Date de fin fixee a l'approbation
+             */
+            endDate?: string | null;
+            /** @description Motif de la decision */
+            reason?: string | null;
         };
         DigitizationBatchInput: {
             label: string;
@@ -2090,6 +2141,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description En-tete If-Match absent */
+        PreconditionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Fichier trop volumineux */
         PayloadTooLarge: {
             headers: {
@@ -2115,6 +2175,15 @@ export interface components {
             };
             content: {
                 "application/problem+json": components["schemas"]["ValidationProblem"];
+            };
+        };
+        /** @description Service externe indisponible (fournisseur d'identite) */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
             };
         };
         /** @description Quota depasse */
@@ -2372,6 +2441,8 @@ export interface operations {
         parameters: {
             query?: {
                 parentId?: string;
+                /** @description Etablissements (racines) seulement ; incompatible avec parentId */
+                rootsOnly?: boolean;
                 type?: components["schemas"]["OrganizationUnitType"];
             };
             header?: never;
@@ -2389,6 +2460,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrganizationUnit"][];
                 };
             };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     listDisciplines: {
@@ -2490,6 +2562,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     updateMyProfile: {
@@ -2515,6 +2588,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
         };
     };
@@ -2548,7 +2622,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     listMyNotifications: {
@@ -2605,6 +2681,8 @@ export interface operations {
         parameters: {
             query?: {
                 parentId?: string;
+                /** @description Etablissements (racines) seulement ; incompatible avec parentId */
+                rootsOnly?: boolean;
                 type?: components["schemas"]["OrganizationUnitType"];
                 includeInactive?: boolean;
                 q?: string;
@@ -2624,6 +2702,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrganizationUnit"][];
                 };
             };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     createInstitution: {
@@ -2668,6 +2747,7 @@ export interface operations {
             /** @description Unite */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2698,6 +2778,7 @@ export interface operations {
             /** @description Unite */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2706,8 +2787,10 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["ValidationFailed"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     createOrganizationUnit: {
@@ -2736,6 +2819,7 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
         };
     };
@@ -2759,6 +2843,7 @@ export interface operations {
                     "application/json": components["schemas"]["HistoryEntry"][];
                 };
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -2776,6 +2861,7 @@ export interface operations {
             /** @description Parametrage */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2807,6 +2893,7 @@ export interface operations {
             /** @description Parametrage */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2814,8 +2901,11 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["ValidationFailed"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     createDiscipline: {
@@ -2871,6 +2961,8 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     listUsers: {
@@ -2928,6 +3020,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getUser: {
@@ -2944,6 +3037,7 @@ export interface operations {
             /** @description Compte */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2957,7 +3051,10 @@ export interface operations {
     updateUser: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description ETag de la ressource lue (concurrence optimiste) ; obligatoire pour les modifications du back-office */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 userId: components["parameters"]["UserId"];
             };
@@ -2970,8 +3067,11 @@ export interface operations {
                     /** @enum {string} */
                     status?: "active" | "suspended" | "disabled";
                     providerCompany?: string;
-                    /** Format: date */
-                    accountEndDate?: string;
+                    /**
+                     * Format: date
+                     * @description Absent : inchangee ; null : retiree (national-admin seulement ; 422 tant qu'un role prestataire est en cours ; sinon met fin a la qualite de prestataire)
+                     */
+                    accountEndDate?: string | null;
                 };
             };
         };
@@ -2979,6 +3079,7 @@ export interface operations {
             /** @description Compte */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2987,6 +3088,10 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["ValidationFailed"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     assignRole: {
@@ -3016,6 +3121,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     revokeRole: {
@@ -3039,6 +3145,44 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateAffiliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                affiliationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status?: "student" | "staff" | "researcher" | "alumni";
+                    /** Format: date */
+                    endDate?: string;
+                    revoked?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Affiliation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Affiliation"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     confirmRoleAssignments: {
@@ -3068,6 +3212,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     listAffiliationRequests: {
@@ -3094,6 +3239,7 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     decideAffiliationRequest: {
@@ -3132,6 +3278,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     listManagedDocuments: {

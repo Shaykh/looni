@@ -58,7 +58,8 @@
 | Fichier rejeté (dépôt) | Déposant | Oui | `ingestion.file-rejected` |
 | Demande d'affiliation | `institution-admin` de l'établissement | Non | `access.affiliation-requested` |
 | Décision d'affiliation / échéance à 30 jours | Demandeur / titulaire | Oui | `access.affiliation-decided`, `access.affiliation-expiring` |
-| Rôle attribué / révoqué / à confirmer (revue) | Titulaire / `institution-admin` | Oui | `access.role-changed`, `access.review-due` |
+| Compte prestataire expirant dans 30 jours (RG-023, décision du 2026-12-28) | Titulaire | Oui | `access.provider-account-expiring` |
+| Rôle attribué / révoqué (à l'échéance : le courriel indique la date de fin, même ancienne ou pour un compte désactivé ; décision du 2026-12-28) / à confirmer (revue) | Titulaire / `institution-admin` | Oui | `access.role-changed`, `access.review-due` |
 | Lot ouvert / livraison rejetée / items rejetés | Prestataire affecté | Oui | `digitization.batch-opened`, `digitization.items-rejected` |
 | Livraison reçue | `library-manager` du lot | Non | `digitization.delivery-received` |
 | Anomalie d'intégrité | `national-admin`, exploitation | Oui | `preservation.integrity-failed` |

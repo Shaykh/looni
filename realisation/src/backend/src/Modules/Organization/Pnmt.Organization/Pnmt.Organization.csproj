@@ -6,5 +6,6 @@
     <ProjectReference Include="../../../BuildingBlocks/Pnmt.SharedKernel/Pnmt.SharedKernel.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Pnmt.Infrastructure.Common/Pnmt.Infrastructure.Common.csproj" />
     <ProjectReference Include="../Pnmt.Organization.Contracts/Pnmt.Organization.Contracts.csproj" />
+    <ProjectReference Include="../../Access/Pnmt.Access.Contracts/Pnmt.Access.Contracts.csproj" />
   </ItemGroup>
 </Project>

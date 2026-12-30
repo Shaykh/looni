@@ -11,4 +11,8 @@ public static class Role
     public const string Supervisor = "supervisor";
     public const string Depositor = "depositor";
     public const string Reader = "reader";
+
+    /// <summary>Rôle sensible : inutilisable sans second facteur (Sécurité §2, RG-019).</summary>
+    public static bool RequiresSecondFactor(string role) =>
+        role is NationalAdmin or InstitutionAdmin or LibraryManager or Validator or DigitizationProvider;
 }

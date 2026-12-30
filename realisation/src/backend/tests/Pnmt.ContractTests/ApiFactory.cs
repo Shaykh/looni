@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -25,6 +26,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Pnmt:Storage:Endpoint", "http://unused.invalid");
         builder.UseSetting("Pnmt:Storage:AccessKey", "unused");
         builder.UseSetting("Pnmt:Storage:SecretKey", "unused");
+        // Exigée au démarrage de l'API ; tirée à chaque exécution.
+        builder.UseSetting("Pnmt:StudentNumber:Keys:1", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        // Exigée de même ; aucun fournisseur d'identité n'est appelé.
+        builder.UseSetting("Pnmt:Identity:BaseUrl", "http://unused.invalid");
+        builder.UseSetting("Pnmt:Identity:AdminClientSecret", Guid.NewGuid().ToString("N"));
 
         builder.ConfigureTestServices(services =>
         {

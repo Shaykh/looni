@@ -1,6 +1,6 @@
 # PNMT-CI — Catalogue des événements
 
-> Version 0.2 · 2026-12-24 · Statut : **à valider (Gate 3)** — aligné sur les spécifications fonctionnelles v0.1
+> Version 0.5 · 2026-12-30 · Statut : **à valider (Gate 3)** — aligné sur les spécifications fonctionnelles v0.1, corrigé en itération 01
 > Contrat asynchrone de référence : aucun événement n'est publié sans entrée dans ce catalogue (règle de réalisation n° 2). Les tests de contrat vérifient les payloads.
 
 ## 1. Portée
@@ -12,16 +12,20 @@
 - Exchange `pnmt.events` (type `topic`, durable) : tous les événements d'intégration ; clé de routage = `eventName` (ex. `workflow.document-published.v1`).
 - Exchange `pnmt.commands` (type `direct`, durable) : commandes de traitement ; clé de routage = nom de la file.
 - Chaque consommateur a sa propre file quorum `pnmt.<consommateur>.<sujet>` liée aux clés qui l'intéressent, avec une DLQ `…​.dlq`.
+- Limite de relivraison explicite sur chaque file quorum (`x-delivery-limit` = 20) : un message rendu 20 fois au courtier sans acquittement (arrêts répétés du consommateur) va dans la DLQ au lieu d'être détruit. Ce transfert par le courtier est « au plus une fois » (défaut de RabbitMQ).
 - Priorité : les commandes issues des dépôts natifs ont la priorité 5, celles des lots de numérisation de masse 1.
 
 | Événement | Producteur | Consommateurs |
 |---|---|---|
 | `organization.unit-created.v1` | Organization | Discovery (facettes), Reporting |
 | `organization.unit-updated.v1` | Organization | Discovery (réindexation des documents de l'unité), Reporting, Access (cache des portées) |
-| `access.role-assigned.v1` | Access | Notification, Audit |
-| `access.role-revoked.v1` | Access | Notification, Audit |
+| `access.role-assigned.v1` | Access | Notification |
+| `access.role-revoked.v1` | Access | Notification |
 | `access.affiliation-requested.v1` | Access | Notification |
-| `access.affiliation-changed.v1` | Access | Notification, Audit |
+| `access.affiliation-request-decided.v1` | Access | Notification |
+| `access.affiliation-changed.v1` | Access | Notification (aucun gabarit en V1 : événement non consommé) |
+| `access.affiliation-expiring.v1` | Access | Notification |
+| `access.provider-account-expiring.v1` | Access | Notification |
 | `catalog.document-created.v1` | Catalog | Reporting |
 | `catalog.document-updated.v1` | Catalog | Discovery (si publié), Reporting |
 | `catalog.version-added.v1` | Catalog | Reporting |
@@ -36,15 +40,17 @@
 | `workflow.document-validated.v1` | Workflow | Notification, Preservation (scellement du maître), Reporting |
 | `workflow.document-published.v1` | Workflow | Discovery (indexation), Notification, Reporting |
 | `workflow.document-withdrawn.v1` | Workflow | Discovery (désindexation / masquage), Notification, Reporting |
-| `rights.policy-changed.v1` | Rights | Discovery (mise à jour des filtres d'accès), Audit |
+| `rights.policy-changed.v1` | Rights | Discovery (mise à jour des filtres d'accès) |
 | `rights.embargo-expired.v1` | Rights | Workflow (publication), Notification |
-| `rights.guest-granted.v1` | Rights | Notification, Audit |
+| `rights.guest-granted.v1` | Rights | Notification |
 | `digitization.batch-created.v1` | Digitization | Reporting |
 | `digitization.delivery-received.v1` | Digitization | Notification, Reporting |
 | `digitization.item-accepted.v1` | Digitization | Workflow (passage au circuit), Reporting |
 | `digitization.item-rejected.v1` | Digitization | Notification, Reporting |
 | `preservation.integrity-failed.v1` | Preservation | Notification (alerte), Reporting |
 | `preservation.replica-verified.v1` | Preservation | Reporting |
+
+Le journal d'audit ne consomme aucun événement : il est alimenté par le middleware `[Audited]`, dans la transaction de la commande (`PNMT-CI-Securite.md` §10).
 
 ## 3. Enveloppe commune
 
@@ -119,13 +125,22 @@ Notation : *champ* (type, classification). Tous les UUID sont des identifiants i
 - `assignmentId` (uuid, internal), `userId` (uuid, internal), `role` (string, internal), `scopeUnitId` (uuid|null, internal), `endDate` (date|null, internal)
 
 **`access.role-revoked.v1`**
-- `assignmentId` (uuid, internal), `userId` (uuid, internal), `role` (string, internal), `reason` (string, internal : `manual`, `expired`, `periodic_review`, `account_disabled`)
+- `assignmentId` (uuid, internal), `userId` (uuid, internal), `role` (string, internal), `reason` (string, internal : `manual`, `expired`, `periodic_review`, `account_disabled`), `endDate` (date, internal, facultatif : dernier jour de l'affectation si `reason` = `expired`, sinon `null` ou absent)
 
 **`access.affiliation-requested.v1`** — demande d'affiliation déposée (US-011).
 - `requestId` (uuid, internal), `userId` (uuid, internal), `institutionId` (uuid, internal), `affiliationStatus` (string, internal)
 
+**`access.affiliation-request-decided.v1`** — demande approuvée ou refusée (US-012) ; le motif se lit via `IAccessModule` (classification `restricted`).
+- `requestId` (uuid, internal), `userId` (uuid, internal), `institutionId` (uuid, internal), `decision` (string, internal : `approved`, `rejected`)
+
 **`access.affiliation-changed.v1`**
-- `userId` (uuid, internal), `institutionId` (uuid, internal), `change` (string, internal : `granted`, `revoked`, `expired`), `source` (string, internal)
+- `userId` (uuid, internal), `institutionId` (uuid, internal), `change` (string, internal : `granted`, `updated`, `revoked`, `expired` ; `granted` = créée ou renouvelée automatiquement (RG-035), ou demande approuvée ; `updated` = statut ou date de fin modifiés par `updateAffiliation`), `source` (string, internal)
+
+**`access.affiliation-expiring.v1`** — préavis d'échéance, émis une seule fois par affiliation et par date de fin par la tâche planifiée quotidienne (RG-038).
+- `affiliationId` (uuid, internal), `userId` (uuid, internal), `institutionId` (uuid, internal), `endDate` (date, internal)
+
+**`access.provider-account-expiring.v1`** — préavis de fin d'un compte prestataire, émis une seule fois par compte et par date de fin par la tâche planifiée quotidienne (RG-023).
+- `userId` (uuid, internal), `endDate` (date, internal : premier jour où le compte n'ouvre plus de droits)
 
 ### 4.3 Catalog
 
@@ -225,7 +240,7 @@ Notation : *champ* (type, classification). Tous les UUID sont des identifiants i
 | `discovery.index-document.v1` | `pnmt.discovery.index` | Discovery | Worker indexation | `documentId`, `versionId`, `reason` |
 | `discovery.reindex-all.v1` | `pnmt.discovery.reindex` | Administration | Worker indexation | `fromDocumentId?`, `batchSize` |
 | `preservation.check-fixity.v1` | `pnmt.preservation.fixity` | Preservation (planificateur, API) | Worker préservation | `runId`, `storedFileIds[]` |
-| `notification.send.v1` | `pnmt.notification.send` | Notification | Worker notifications | `templateCode`, `recipientUserId` ou `recipientEmail` (classification `personal`), `variables` |
+| `notification.send.v1` | `pnmt.notification.send` | Notification | Worker notifications | `templateCode`, `recipientUserId` ou `recipientEmail` (classification `personal`), `variables` (identifiants, codes et dates seulement : adresse, noms et motif se lisent à l'envoi, via l'interface du module) |
 | `reporting.export.v1` | `pnmt.reporting.export` | Reporting | Worker exports | `exportId`, `format`, `filters`, `requestedBy` |
 
 Gabarits de notification et destinataires : matrice RG-250 (`PNMT-CI-Specifications-Fonctionnelles-Pilotage-Preservation.md` §1.4).

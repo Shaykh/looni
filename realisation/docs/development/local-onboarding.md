@@ -1,23 +1,15 @@
 # PNMT-CI — Démarrage du poste de développement
 
-> Public : développeur qui rejoint le projet. État : fin de l'itération 00 (socle technique, sans fonctionnalité métier). Rédigé avec l'aide de l'IA, à relire.
+> Public : développeur qui rejoint le projet. État : itération 01 (référentiel et identité). Rédigé avec l'aide de l'IA, à relire.
 > Références : `CLAUDE.md`, `realisation/README.md`, `PNMT-CI-Guide-Conception-Technique.md`, `realisation/docs/conception-technique-solution.md`.
 
 Sauf mention contraire, les commandes se lancent depuis la racine du dépôt.
 
-## 0. Ce qui n'a pas encore été vérifié (décision D8)
+## 0. Ce qui est vérifié et ce qui ne l'est pas
 
-Les validations qui exigent Docker ont été différées. Ce guide décrit le dépôt tel qu'il est écrit ; les points suivants **ne sont pas prouvés** :
+Vérifié le 2026-12-30 (Docker dans WSL2) : `docker compose up -d` de tous les services (santé, import du realm, issuer, extensions PostgreSQL, vhost RabbitMQ, buckets, connexion SFTP), courriel de Keycloak reçu dans Mailpit, construction des quatre images.
 
-- `docker compose up -d` complet : santé de tous les services, issuer Keycloak, import du realm, extensions PostgreSQL, vhost RabbitMQ, buckets et verrouillage d'objets ;
-- le service S3 local (RustFS, ADR-002) : buckets et verrouillage créés par `s3-init` ;
-- le démarrage de l'API et des workers contre les dépendances réelles (`/health/ready`) ;
-- les tests d'intégration (Testcontainers) ;
-- la construction des images et le pipeline GitHub Actions.
-
-Aucun serveur web (`dev`, `start`) n'a été lancé pendant les validations du socle : seuls `install`, `gen:api`, `lint`, `format:check`, `typecheck`, `test` et `build` l'ont été.
-
-L'objectif « socle lancé en moins d'une heure » n'a pas été mesuré. Signalez toute étape fausse ou manquante.
+Non vérifié : l'API et les workers lancés par `dotnet run` contre ce Compose, les serveurs web en mode `dev`. L'objectif « socle lancé en moins d'une heure » n'a pas été mesuré. Signalez toute étape fausse ou manquante.
 
 ## 1. Prérequis
 
@@ -98,7 +90,7 @@ Tous les ports du compose sont liés à `127.0.0.1`.
 | Valkey (service `redis`) | `127.0.0.1:6379` |
 | S3 (RustFS) | <http://localhost:9000> |
 | ClamAV | `127.0.0.1:3310` |
-| MailHog | SMTP `127.0.0.1:1025`, console <http://127.0.0.1:8025> |
+| Mailpit | SMTP `127.0.0.1:1025`, console <http://127.0.0.1:8025> |
 | SFTP | `sftp -P 2222 provider-dev@127.0.0.1` |
 
 ## 4. Configurer et lancer l'API et les workers
@@ -110,6 +102,23 @@ Aucun secret n'est dans les `appsettings*.json`. Les valeurs suivantes sont à f
 | `ConnectionStrings:Pnmt` | Chaîne complète, mot de passe compris (`POSTGRES_PASSWORD` du `.env`) |
 | `Pnmt:Messaging:Password` | `RABBITMQ_DEFAULT_PASS` du `.env` |
 | `Pnmt:Storage:AccessKey`, `Pnmt:Storage:SecretKey` | `S3_ACCESS_KEY` et `S3_SECRET_KEY` du `.env`. Obligatoires au démarrage |
+| `Pnmt:Identity:AdminClientSecret` | `PNMT_KC_ADMIN_CLIENT_SECRET` du `.env`. Obligatoire au démarrage de l'API, des workers et de `--bootstrap-admin` (pas de `--migrate`) |
+| `Pnmt:StudentNumber:Keys:1` | Clé de 32 octets en base64. Obligatoire au démarrage de l'API seulement (voir `.env.example`) |
+
+### Courriels (worker `background` seulement)
+
+Un worker de profil `background` refuse de démarrer sans serveur SMTP ni adresses des interfaces ; les autres profils et l'API n'en ont pas besoin. En `Development`, `appsettings.Development.json` vise Mailpit (`127.0.0.1:1025`, console <http://127.0.0.1:8025>) : rien à saisir.
+
+| Clé | Contenu |
+|---|---|
+| `Pnmt:Smtp:Host`, `Port` | Serveur SMTP (port 587 par défaut) |
+| `Pnmt:Smtp:Security` | `StartTls` (défaut), `SslOnConnect`, ou `None` (refusé hors `Development` et `Test`, et avec un identifiant) |
+| `Pnmt:Smtp:UserName`, `Password` | Secrets, facultatifs ensemble (variables d'environnement ou user-secrets) |
+| `Pnmt:Smtp:From` | Adresse d'expédition de la plateforme |
+| `Pnmt:Smtp:TimeoutSeconds` | Délai maximal d'un envoi : 15 par défaut, 30 au plus |
+| `Pnmt:Notification:PortalBaseUrl`, `BackofficeBaseUrl` | Adresses publiques des interfaces, pour les liens |
+
+Un envoi en échec est repris cinq fois (1 s, 10 s, 1 min, 5 min, 5 min) puis placé dans `pnmt.notification.send.dlq` (console RabbitMQ). Une adresse refusée définitivement par le serveur n'est pas reprise : la ligne de `notification.notification` reste `failed`.
 
 ```bash
 API=realisation/src/backend/src/Pnmt.Api
@@ -117,7 +126,10 @@ dotnet user-secrets set "ConnectionStrings:Pnmt" "Host=localhost;Port=5432;Datab
 dotnet user-secrets set "Pnmt:Messaging:Password" "<mot-de-passe>" --project $API
 dotnet user-secrets set "Pnmt:Storage:AccessKey" "<cle>" --project $API
 dotnet user-secrets set "Pnmt:Storage:SecretKey" "<secret>" --project $API
-# Mêmes quatre commandes avec --project realisation/src/backend/src/Pnmt.Workers
+dotnet user-secrets set "Pnmt:Identity:AdminClientSecret" "<secret>" --project $API
+# Mêmes cinq commandes avec --project realisation/src/backend/src/Pnmt.Workers
+# API seulement :
+dotnet user-secrets set "Pnmt:StudentNumber:Keys:1" "<cle-base64>" --project $API
 ```
 
 Il n'y a pas de `launchSettings.json` : **définissez l'environnement**, sans quoi ni `appsettings.Development.json` ni les user-secrets ne sont lus.
@@ -138,7 +150,22 @@ dotnet run --project realisation/src/backend/src/Pnmt.Workers
 
 Sous Git Bash : `ASPNETCORE_ENVIRONMENT=Development dotnet run --project ...`.
 
-L'API et les workers ont besoin de PostgreSQL et de RabbitMQ pour démarrer. Sans le service S3, `/health/ready` de l'API devrait répondre 503 (non vérifié). Tous les endpoints protégés par une politique `POL-xxx` sont refusés (aucun endpoint métier n'existe encore).
+L'API et les workers ont besoin de PostgreSQL et de RabbitMQ pour démarrer. Sans le service S3, `/health/ready` de l'API devrait répondre 503 (non vérifié). Une politique `POL-xxx` d'une itération à venir refuse tout.
+
+### Base, premier administrateur et jeu de démonstration
+
+Trois commandes de l'API, sans serveur HTTP, avec les mêmes réglages. Avant le premier démarrage de l'API et des workers, créez les schémas :
+
+```bash
+export ASPNETCORE_ENVIRONMENT=Development
+API=realisation/src/backend/src/Pnmt.Api
+dotnet run --project $API -- --migrate
+PNMT_BOOTSTRAP_ADMIN_EMAIL=admin@demo.example dotnet run --project $API -- --bootstrap-admin
+Pnmt__Seed__Enabled=true PNMT_SEED_NATIONAL_ADMIN_PASSWORD=<mdp> PNMT_SEED_ACCOUNT_PASSWORD=<mdp> \
+  dotnet run --project $API -- --seed-demo
+```
+
+`--bootstrap-admin` (facultatif) se lance avant `--seed-demo` : il est refusé s'il existe déjà un administrateur national. Mots de passe : 12 caractères au moins, hors liste refusée. Comptes créés : `realisation/docs/deployment/recette.md` §5.
 
 ## 5. Build et tests backend
 
@@ -148,15 +175,15 @@ dotnet test  realisation/src/backend/Pnmt.sln --filter "Category!=Integration"  
 dotnet format realisation/src/backend/Pnmt.sln --verify-no-changes
 ```
 
-### Tests d'intégration (non encore exécutés)
+### Tests d'intégration
 
-Ils utilisent Testcontainers (`postgres:17.12`, `rabbitmq:4.4.2-management`, `rustfs/rustfs:1.1.0`) et exigent un démon Docker accessible depuis le processus `dotnet test`. Aucune variable n'est requise : les identifiants S3 sont générés à chaque exécution. `PNMT_TEST_S3_IMAGE` (facultative) remplace l'image S3, qui doit exposer l'API en HTTP sur le port 9000 et lire `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`.
+Ils utilisent Testcontainers (PostgreSQL, RabbitMQ, RustFS, Valkey, Keycloak, Mailpit) et exigent un démon Docker accessible depuis le processus `dotnet test`. Aucune variable n'est requise : les identifiants S3 sont générés à chaque exécution. `PNMT_TEST_S3_IMAGE` (facultative) remplace l'image S3, qui doit exposer l'API en HTTP sur le port 9000 et lire `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`.
 
 ```bash
 dotnet test realisation/src/backend/Pnmt.sln --filter "Category=Integration"
 ```
 
-`dotnet test` sans filtre lance aussi ces tests : ils échouent sans Docker.
+`dotnet test` sans filtre lance aussi ces tests : ils échouent sans Docker. La campagne complète tourne en CI ; en local, filtrez : `--filter "FullyQualifiedName~IntegrationTests.Notification"`.
 
 ## 6. Web
 
@@ -175,9 +202,29 @@ pnpm -C realisation/src/web build
 ```
 
 - `schema.d.ts` est généré et versionné : ne le modifiez pas à la main.
-- Les frontaux n'ont pas d'authentification et n'appellent pas encore l'API ; aucune variable d'environnement n'est nécessaire.
 - Portail : l'indexation par les moteurs n'est autorisée que si `PNMT_INDEXING_ENABLED=true`.
 - La télémétrie Next.js n'est pas désactivée par le dépôt : définissez `NEXT_TELEMETRY_DISABLED=1`.
+
+### Back-office : connexion
+
+Le back-office demande Keycloak (realm `pnmt`, client public `pnmt-backoffice`) et l'API. Il lit au démarrage `/config.json` (`apiBaseUrl`, `oidcAuthority`, `oidcClientId`) ; `apps/backoffice/public/config.json` porte les valeurs locales ci-dessus. Utilisez <http://localhost:5173> (et non `127.0.0.1`) : c'est l'adresse de retour déclarée dans le realm et l'origine CORS que l'API admet en `Development` (`Pnmt:Cors:Origins`). Un compte à rôle de gestion doit enrôler un second facteur à la première connexion.
+
+Image de déploiement : montez le `config.json` de l'environnement sur `/usr/share/nginx/html/config.json` et donnez à la CSP les origines de l'API et de Keycloak par `PNMT_CSP_CONNECT_SRC="https://api.exemple.ci https://id.exemple.ci"`.
+
+### Portail : connexion et « Mon compte »
+
+Les pages publiques s'affichent sans configuration. La connexion et « Mon compte » demandent Keycloak (realm `pnmt`), l'API et les variables ci-dessous, lues à l'exécution (le build n'en a pas besoin). Copiez `apps/portal/.env.example` en `apps/portal/.env` (ignoré par Git ; `.env.local` ne l'est pas, ne l'utilisez pas).
+
+| Variable | Contenu |
+|---|---|
+| `NEXTAUTH_URL` | Adresse publique du portail (`http://localhost:3000`) ; en `https://`, les cookies sont `Secure` |
+| `NEXTAUTH_SECRET` | Secret de chiffrement de la session (`openssl rand -base64 32`) |
+| `PNMT_KEYCLOAK_ISSUER` | Adresse publique du realm (`http://localhost:8081/realms/pnmt`) |
+| `PNMT_KEYCLOAK_INTERNAL_URL` | Facultative : adresse du realm vue du serveur du portail |
+| `PNMT_PORTAL_CLIENT_SECRET` | Secret du client `pnmt-portal`, généré à l'import : console Keycloak, `Clients` > `pnmt-portal` > `Credentials` |
+| `PNMT_API_BASE_URL` | Adresse de l'API vue du serveur du portail (`http://localhost:8080`) |
+
+Le portail doit être servi sur une adresse déclarée dans le client `pnmt-portal` (`http://localhost:3000` dans le realm de développement).
 
 Contrat OpenAPI : `npx @redocly/cli lint docs/api-reference/openapi.yaml`.
 
@@ -194,13 +241,15 @@ Suivez le Guide de conception (A1 à A14, B1 à B7) et les règles de `realisati
 5. Erreurs en `problem+json` avec un code stable (Guide A7). Événement : entrée au catalogue puis `IIntegrationEventPublisher`, sans donnée personnelle.
 6. Lancer `dotnet test` (contrat compris) puis `gen:api`.
 
-`contract-coverage.json` porte `currentIteration` (0 aujourd'hui) : toute opération d'une itération inférieure ou égale doit être implémentée, sinon le test échoue.
+`contract-coverage.json` porte `currentIteration` (1 aujourd'hui) : toute opération d'une itération inférieure ou égale doit être implémentée, sinon le test échoue.
 
-Avant le premier handler Wolverine placé dans un module (itération 01), l'assembly du module doit être ajoutée à la découverte (`Discovery.IncludeAssembly`) : Wolverine ne découvre aujourd'hui que celle de l'hôte.
+Les handlers Wolverine des modules sont découverts : chaque hôte passe la liste des assemblies de modules à `UsePnmtMessaging`.
 
 ### Module
 
 Les 12 modules du DAT existent. Un module de plus est une décision d'architecture : mettre d'abord à jour le DAT. Il faut ensuite un projet `Pnmt.<Module>` (`Domain/`, `Application/`, `Infrastructure/`, `Endpoints/`, classe `<Module>Module`), un projet `Pnmt.<Module>.Contracts`, leur ajout à `Pnmt.sln`, leur enregistrement dans les deux hôtes et dans la liste de `Pnmt.ArchitectureTests/ArchitectureFixture.cs`. Un module ne référence d'un autre que son projet `Contracts`.
+
+La recette provisoire (images de la plateforme, Keycloak en production, HTTPS) s'installe à part : voir `realisation/docs/deployment/recette.md`.
 
 ## 8. Dépannage
 
@@ -211,8 +260,9 @@ Les 12 modules du DAT existent. Un module de plus est une décision d'architectu
 | OpenSearch s'arrête au démarrage | `vm.max_map_count` (voir §1) |
 | Port déjà utilisé | 5432 (PostgreSQL local), 8080 (API et workers), 3000, 5173 : arrêter le service concurrent ou surcharger `Urls` |
 | `ERR_PNPM_BAD_PM_VERSION` | Installer pnpm 10 globalement (§1) |
-| Testcontainers ne trouve pas Docker sous Windows, Docker étant dans WSL | Exposer le démon WSL ou lancer les tests d'intégration dans WSL. La solution retenue reste à décider (à compléter) |
+| Testcontainers ne trouve pas Docker sous Windows, Docker étant dans WSL | Exposer le démon WSL ou lancer les tests d'intégration dans WSL. Solution utilisée : lancer les tests dans WSL, sur une copie du dépôt placée dans le système de fichiers Linux |
 | L'API s'arrête : `ConnectionStrings:Pnmt is required` ou `Pnmt:Messaging:... are required` | Variable d'environnement de l'hôte non définie ou secrets absents (§4) |
+| `PRECONDITION_FAILED` au démarrage de l'API ou du worker | Files ou échanges RabbitMQ créés par une version antérieure du code : supprimer les files `pnmt.notification.*` et l'échange `pnmt.commands` dans la console RabbitMQ, ou le volume `rabbitmq-data` |
 | `WORKER_PROFILE is not set` | Définir un profil connu (§4) |
 
 Aucune donnée réelle en local : données fictives uniquement. Ne commitez jamais de secret.

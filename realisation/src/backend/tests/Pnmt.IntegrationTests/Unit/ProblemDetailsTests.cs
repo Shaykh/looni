@@ -25,6 +25,7 @@ public sealed class ProblemDetailsTests
     [InlineData(ErrorCategory.PreconditionRequired, 428)]
     [InlineData(ErrorCategory.PayloadTooLarge, 413)]
     [InlineData(ErrorCategory.UnsupportedMediaType, 415)]
+    [InlineData(ErrorCategory.Unavailable, 503)]
     public void Category_maps_to_status(ErrorCategory category, int status) =>
         ProblemDetailsMapping.ToStatusCode(category).ShouldBe(status);
 

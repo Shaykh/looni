@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Pnmt.Infrastructure.Common.Security;
@@ -28,5 +29,32 @@ public sealed class PolicyRegistryTests(ApiFactory factory) : IClassFixture<ApiF
         var options = factory.Services.GetRequiredService<IOptions<AuthorizationOptions>>().Value;
 
         Policies.All.Where(policy => options.GetPolicy(policy) is null).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Only_the_policies_of_iteration_01_are_defined()
+    {
+        var options = factory.Services.GetRequiredService<IOptions<AuthorizationOptions>>().Value;
+        string[] withRoles =
+        [
+            Policies.Pol001, Policies.Pol002, Policies.Pol004, Policies.Pol005, Policies.Pol006, Policies.Pol007,
+            Policies.Pol008, Policies.Pol034,
+        ];
+
+        // POL-003 : tout utilisateur authentifié, sans autre exigence.
+        options.GetPolicy(Policies.Pol003)!.Requirements.ShouldHaveSingleItem()
+            .ShouldBeOfType<DenyAnonymousAuthorizationRequirement>();
+        foreach (var policy in withRoles)
+        {
+            options.GetPolicy(policy)!.Requirements.Select(requirement => requirement.GetType()).ShouldBe(
+                [typeof(DenyAnonymousAuthorizationRequirement), typeof(RolePolicyRequirement)], policy);
+        }
+
+        var others = Policies.All.Except(withRoles, StringComparer.Ordinal).Except([Policies.Pol003], StringComparer.Ordinal).ToArray();
+        others.Length.ShouldBe(26);
+        foreach (var policy in others)
+        {
+            options.GetPolicy(policy)!.Requirements.OfType<NotImplementedPolicyRequirement>().ShouldHaveSingleItem(policy);
+        }
     }
 }

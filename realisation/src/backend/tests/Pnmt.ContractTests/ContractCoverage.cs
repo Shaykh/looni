@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Pnmt.Infrastructure.Common.Security;
 
@@ -13,7 +15,18 @@ internal static partial class ContractCoverage
 
     public static string NormalizeRoute(string route) => RouteParameter().Replace("/" + route.Trim('/'), "{x}");
 
-    /// <summary>Règles 1 et 2 : chaque endpoint sous <c>/api/</c> respecte son opération.</summary>
+    // 401 : ajouté par l'authentification ; 500 : par le gestionnaire global (Guide A6).
+    private static readonly int[] ImplicitResponses = [401, 500];
+
+    /// <summary>Liste comparable de codes de réponse, sans les codes implicites.</summary>
+    public static string ResponseList(IEnumerable<int> statusCodes) => string.Join(',', statusCodes
+        .Except(ImplicitResponses)
+        .Order()
+        .Select(code => code.ToString(CultureInfo.InvariantCulture)));
+
+    /// <summary>
+    /// Règles 1 et 2 : chaque endpoint sous <c>/api/</c> respecte son opération, codes de réponse compris.
+    /// </summary>
     public static IReadOnlyList<string> EndpointGaps(
         IReadOnlyCollection<ContractOperation> contract, IEnumerable<Endpoint> endpoints)
     {
@@ -39,6 +52,14 @@ internal static partial class ContractCoverage
             }
 
             gaps.AddRange(PolicyGaps(endpoint, operation));
+
+            var declared = ResponseList(endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>()
+                .Select(metadata => metadata.StatusCode)
+                .Distinct());
+            if (!string.Equals(declared, operation.Responses, StringComparison.Ordinal))
+            {
+                gaps.Add($"{name}: declares responses '{declared}', contract says '{operation.Responses}' (401 and 500 excepted)");
+            }
         }
 
         return gaps;

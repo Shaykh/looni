@@ -1,18 +1,34 @@
 import '@mantine/core/styles.css';
 
+import { Text } from '@mantine/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
+import { App } from './app/App';
 import { Providers } from './app/Providers';
-import { routes } from './app/routes';
+import { loadConfig } from './config';
+import { createAuthService, createUserManager } from './features/auth/authService';
+import { messages } from './messages/fr';
 
-const router = createBrowserRouter(routes);
+const root = createRoot(document.getElementById('root')!);
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Providers>
-      <RouterProvider router={router} />
-    </Providers>
-  </StrictMode>,
+loadConfig().then(
+  (config) => {
+    const auth = createAuthService(createUserManager(config));
+    root.render(
+      <StrictMode>
+        <Providers banner={config.environmentBanner}>
+          <App auth={auth} apiBaseUrl={config.apiBaseUrl} />
+        </Providers>
+      </StrictMode>,
+    );
+  },
+  () => {
+    root.render(
+      <Providers>
+        <Text component="main" role="alert" p="md">
+          {messages.auth.config}
+        </Text>
+      </Providers>,
+    );
+  },
 );

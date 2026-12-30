@@ -1,11 +1,12 @@
-import { Anchor, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Stack, Text } from '@mantine/core';
 import { Link } from 'react-router';
 import { messages } from '../../messages/fr';
+import { PageTitle } from '../../shared/PageTitle';
 
 export function NotFoundPage() {
   return (
     <Stack>
-      <Title order={1}>{messages.notFoundTitle}</Title>
+      <PageTitle>{messages.notFoundTitle}</PageTitle>
       <Text>{messages.notFoundText}</Text>
       <Anchor component={Link} to="/">
         {messages.backHome}

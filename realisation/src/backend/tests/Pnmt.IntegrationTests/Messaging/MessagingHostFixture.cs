@@ -39,7 +39,7 @@ public sealed class MessagingHostFixture : IAsyncLifetime
                     options => options.UseNpgsql(_containers.PostgresConnectionString),
                     MessagingSetup.StorageSchema);
             });
-        builder.UsePnmtMessaging(configuration);
+        builder.UsePnmtMessaging(configuration, []);
         _host = builder.Build();
 
         await using (var scope = _host.Services.CreateAsyncScope())

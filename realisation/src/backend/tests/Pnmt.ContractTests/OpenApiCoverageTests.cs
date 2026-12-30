@@ -61,9 +61,9 @@ public sealed class OpenApiCoverageTests(ApiFactory factory) : IClassFixture<Api
     {
         var contract = await OpenApiContract.LoadAsync(TestContext.Current.CancellationToken);
 
-        contract.Count.ShouldBeGreaterThanOrEqualTo(90);
+        contract.Count.ShouldBeGreaterThanOrEqualTo(91);
         contract.Single(operation => string.Equals(operation.OperationId, "searchDocuments", StringComparison.Ordinal))
-            .ShouldBe(new ContractOperation("searchDocuments", "GET", "/api/public/v1/search", "POL-030", true));
+            .ShouldBe(new ContractOperation("searchDocuments", "GET", "/api/public/v1/search", "POL-030", true, "200,400"));
         contract.Single(operation => string.Equals(operation.OperationId, "createInstitution", StringComparison.Ordinal)).IsAnonymous.ShouldBeFalse();
     }
 
@@ -117,6 +117,37 @@ public sealed class OpenApiCoverageTests(ApiFactory factory) : IClassFixture<Api
 
         gaps.ShouldHaveSingleItem().ShouldContain("anonymous operation requires");
     }
+
+    [Theory]
+    [InlineData(new[] { 200, 403, 404 })]
+    [InlineData(new[] { 404, 200, 403, 401, 500 })]
+    public void Endpoint_declaring_the_contract_responses_produces_no_gap(int[] declared)
+    {
+        var operation = Managed with { Responses = "200,403,404" };
+
+        var gaps = ContractCoverage.EndpointGaps([operation], [FakeWithResponses(declared)]);
+
+        gaps.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(new[] { 200, 403 }, "declares responses '200,403'")]
+    [InlineData(new[] { 200, 403, 404, 409 }, "declares responses '200,403,404,409'")]
+    [InlineData(new int[0], "declares responses ''")]
+    public void Missing_or_extra_response_code_is_detected(int[] declared, string expected)
+    {
+        var operation = Managed with { Responses = "200,403,404" };
+
+        var gaps = ContractCoverage.EndpointGaps([operation], [FakeWithResponses(declared)]);
+
+        gaps.ShouldHaveSingleItem().ShouldContain(expected);
+    }
+
+    private static RouteEndpoint FakeWithResponses(int[] statusCodes) => Fake(
+        "GET",
+        "/api/v1/things/{id}",
+        "getThing",
+        [new AuthorizeAttribute("POL-001"), .. statusCodes.Select(code => new ProducesResponseTypeMetadata(code))]);
 
     [Fact]
     public void Operation_due_but_not_implemented_is_detected()

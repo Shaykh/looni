@@ -31,5 +31,23 @@ public static class ErrorCodes
     public const string UserRoleNotAssignable = "user.role-not-assignable";
     public const string BatchNotAssigned = "batch.not-assigned";
     public const string BatchClosed = "batch.closed";
+    public const string UserSelfChangeForbidden = "user.self-change-forbidden";
+    public const string OrganizationNotFound = "organization.not-found";
+    public const string DisciplineNotFound = "discipline.not-found";
+    public const string UserNotFound = "user.not-found";
+    public const string UserRoleAssignmentNotFound = "user.role-assignment-not-found";
+    public const string AffiliationNotFound = "affiliation.not-found";
+    public const string AffiliationRequestNotFound = "affiliation.request-not-found";
+    public const string OrganizationDuplicate = "organization.duplicate";
+    public const string OrganizationHasActiveChildren = "organization.has-active-children";
+    public const string OrganizationEmailDomainTaken = "organization.email-domain-taken";
+    public const string DisciplineDuplicateCode = "discipline.duplicate-code";
+    public const string UserDuplicateEmail = "user.duplicate-email";
+    public const string UserLastNationalAdmins = "user.last-national-admins";
+    public const string UserRoleAlreadyAssigned = "user.role-already-assigned";
+    public const string AffiliationRequestPending = "affiliation.request-pending";
+    public const string AffiliationRequestAlreadyDecided = "affiliation.request-already-decided";
+    public const string OrganizationInvalidMove = "organization.invalid-move";
+    public const string IdentityUnavailable = "identity.unavailable";
     public const string ServerError = "server.error";
 }
