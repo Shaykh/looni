@@ -2,7 +2,7 @@
 
 > Statut : **à relire** · Rédigé le 2026-12-25 avec l'aide de l'IA, avant l'implémentation (plan, Task 3). Les libellés d'écran et les noms de tests seront vérifiés sur le code livré avant la campagne (Task 19).
 
-**Périmètre** : US-001 à US-014, US-016 ; US-015 (confirmation manuelle) ; REC-001 · **Environnement** : recette provisoire D-1 (poste actuel, Docker dans WSL2, Q2) · **Version** : `v0.1.0-rc.N`, commit à reporter
+**Périmètre** : US-001 à US-014, US-016 ; US-015 (confirmation manuelle) ; REC-001 · **Environnement** : machine de recette à désigner (D-1) ; le poste actuel est écarté (2026-12-30) · **Version** : commit `d5f9aaf` pour les cas automatiques ; version des cas manuels à reporter
 
 ## Mode d'emploi
 
@@ -71,7 +71,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer « Université Alassane Ouattara », sigle « UAO », secteur public | `201` ; établissement actif, présent dans la liste publique |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-003 — Refuser un sigle ou un nom déjà pris
 
@@ -83,7 +83,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer un autre établissement « UAO », puis « uao », puis deux créations simultanées | `409 organization.duplicate` ; en simultané, une seule réussit |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-004 — Refuser la création d'un établissement à un administrateur d'établissement
 
@@ -95,7 +95,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer un établissement | `403 access.denied` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-005 — Créer une UFR puis un département
 
@@ -107,7 +107,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer une UFR, puis un département sous cette UFR | `201` ; arbre Établissement > UFR > Département |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-006 — Refuser un type d'unité incompatible avec son parent
 
@@ -119,7 +119,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer une UFR sous ce département | `422 organization.invalid-parent-type` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-007 — Refuser la modification d'une unité d'un autre établissement
 
@@ -131,7 +131,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Modifier cette unité | `403 access.out-of-scope` ; unité inchangée |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-008 — Refuser la désactivation d'une unité qui a des enfants actifs
 
@@ -143,7 +143,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Désactiver l'UFR, puis désactiver le département et recommencer | `409 organization.has-active-children`, puis succès |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-009 — Renommer un département
 
@@ -155,7 +155,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Renommer avec un motif ; recommencer sans motif | Nouveau nom dans le référentiel ; sans motif : `422` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-010 — Utiliser l'arbre organisationnel
 
@@ -182,7 +182,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Déplacer une unité sous elle-même, sous un descendant, puis vers l'établissement B | `422 organization.invalid-move` ; vers B : `403 access.out-of-scope` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-012 — Créer un laboratoire et une équipe
 
@@ -194,7 +194,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer un laboratoire sous l'UFR, une équipe sous le laboratoire, puis filtrer la liste par type | Les deux unités sont créées et renvoyées par le filtre |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-013 — Consulter l'historique d'une unité
 
@@ -206,7 +206,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Lire son historique | Deux entrées avec date, auteur, avant/après et motif |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-014 — Refuser un circuit sans niveau de validation
 
@@ -218,7 +218,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Enregistrer un paramétrage sans niveau `validator` | `422 validation.failed` ; paramétrage inchangé |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-015 — Enregistrer un circuit à trois niveaux
 
@@ -230,7 +230,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Enregistrer « avis encadrant + validation département + validation bibliothèque » | Les trois niveaux sont relus dans l'ordre (application au document et figement : itération 03) |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-016 — Refuser un domaine de courriel déjà déclaré
 
@@ -243,7 +243,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 | 1 | Déclarer ce domaine ; puis deux déclarations simultanées d'un domaine libre | `409 organization.email-domain-taken` ; en simultané, une seule réussit |
 | 2 | Avec P-ADM-A, modifier les domaines, puis la seule diffusion par défaut | Premier cas refusé (`403`), second accepté, domaines conservés |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-017 — Paramétrer un établissement à l'écran
 
@@ -269,7 +269,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Modifier sans `If-Match`, puis avec un `ETag` périmé | `428 concurrency.precondition-required`, puis `412 concurrency.stale` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-019 — Désactiver une discipline
 
@@ -281,7 +281,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | La désactiver, puis lire la liste publique | La discipline n'est plus proposée (conservation sur les documents et facettes : itérations 02 et 04) |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-020 — Refuser un code de discipline existant
 
@@ -293,7 +293,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer une discipline avec ce code, casse différente comprise | `409 discipline.duplicate-code` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-021 — Réserver les disciplines à l'administration nationale
 
@@ -305,7 +305,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer puis modifier une discipline | `403 access.denied` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-022 — Maintenir la liste des disciplines
 
@@ -347,7 +347,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer un compte `library-manager` ; recommencer avec le même courriel | `201`, courriel d'activation demandé ; puis `409 user.duplicate-email` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-025 — Limiter un validateur à son UFR
 
@@ -359,7 +359,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Attribuer `validator` sur une UFR, puis contrôler la portée | Portée admise sur l'UFR et ses descendants, refusée ailleurs (filtrage des documents : itération 03) |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-026 — Refuser un rôle non attribuable ou une portée extérieure
 
@@ -371,7 +371,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Attribuer `institution-admin`, puis `validator` sur l'établissement B | `403 user.role-not-assignable`, puis `403 access.out-of-scope` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-027 — Interdire toute action sur son propre compte
 
@@ -383,7 +383,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | S'attribuer un rôle, révoquer le sien, suspendre son compte | `403 user.self-change-forbidden` à chaque fois |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-028 — Appliquer une révocation en une minute au plus
 
@@ -395,7 +395,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Révoquer son rôle, puis rejouer son appel | Accès refusé en 60 s au plus. En 01, prouvé avec `institution-admin` : aucune opération de l'itération n'est ouverte au validateur |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-029 — Refuser la connexion d'un compte suspendu
 
@@ -407,7 +407,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Suspendre le compte, puis tenter une connexion Keycloak | Connexion refusée, sessions fermées, API refusée |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-030 — Conserver deux administrateurs nationaux
 
@@ -420,7 +420,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 | 1 | Révoquer, suspendre ou borner l'un d'eux ; à trois, deux révocations simultanées | `409 user.last-national-admins` ; en simultané, il en reste deux |
 | 2 | Avec deux administrateurs déjà connectés avec leur second facteur et un troisième connecté sans second facteur, révoquer l'un des deux premiers, puis le troisième | Premier cas refusé (`409`), second accepté : seuls comptent les comptes déjà connectés avec leur second facteur |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-031 — Révoquer un rôle et suspendre un compte à l'écran
 
@@ -446,7 +446,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Créer un compte prestataire sans date de fin, puis sans entreprise | `422 validation.failed` avec le champ concerné |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-033 — Désactiver un prestataire à l'échéance
 
@@ -458,7 +458,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Exécuter le traitement quotidien, puis tenter une connexion | Compte désactivé, connexion refusée (accès SFTP : itération 05) |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-034 — Refuser la gestion à un prestataire
 
@@ -470,7 +470,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Appeler les opérations de gestion de l'itération | `403 access.denied` (liste des documents : 02 ; lots : 05) |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-035 — Créer un compte prestataire
 
@@ -495,7 +495,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Confirmer les deux | `200`, `confirmed = 2`, date de confirmation enregistrée (revue automatique : itération 06) |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-037 — Confirmer tout ou rien
 
@@ -507,7 +507,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Confirmer un lot qui contient une affectation hors portée ou personnelle | `403` ; aucune n'est confirmée |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 ### Connexion et inscription
 
@@ -521,7 +521,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Première connexion | Rôles `reader` et `depositor`, affiliation `student` à A jusqu'au 31 octobre |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-039 — S'inscrire avec un courriel non institutionnel
 
@@ -533,7 +533,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Première connexion, puis lire le profil | Aucune affiliation |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-040 — Refuser un mot de passe faible
 
@@ -545,7 +545,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Choisir 8 caractères, puis un mot de passe de la liste interdite | Refus avec la règle affichée |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-041 — S'inscrire depuis le portail
 
@@ -572,7 +572,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Demander `acr_values=mfa` | Enrôlement TOTP imposé, puis `acr=mfa`, conservé au rafraîchissement |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-043 — Enrôler un second facteur sur téléphone
 
@@ -598,7 +598,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Saisir cinq mots de passe erronés, puis le bon | Connexion refusée temporairement ; événements enregistrés |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-045 — Ne pas exiger de second facteur d'un lecteur
 
@@ -610,7 +610,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Se connecter sans `acr_values` | Aucun code demandé ; `acr` différent de `mfa` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-046 — Garder un message neutre à la réinitialisation
 
@@ -622,7 +622,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Demander une réinitialisation pour un courriel connu, puis inconnu | Même message |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-047 — Refuser un lien de réinitialisation déjà utilisé
 
@@ -634,7 +634,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Utiliser le lien deux fois | Second usage refusé |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-048 — Réinitialiser son mot de passe, lien expiré compris
 
@@ -659,7 +659,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Suivre le lien, changer le mot de passe, puis demander `acr_values=mfa` | Aucun enrôlement proposé ; le code du facteur d'origine reste exigé |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-050 — Remplacer un second facteur perdu
 
@@ -686,7 +686,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Demander une affiliation `researcher` à A | `201`, demande en attente ; administrateurs de A notifiés |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-052 — Refuser une seconde demande en attente
 
@@ -698,7 +698,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Déposer une seconde demande, puis deux simultanées à B | `409 affiliation.request-pending` ; en simultané, une seule réussit |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-053 — Approuver une demande
 
@@ -710,7 +710,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Approuver avec une date de fin | Affiliation active, demandeur notifié (accès aux contenus : itération 03) |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-054 — Exiger une date de fin valable
 
@@ -722,7 +722,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Approuver sans date, avec une date passée, puis à plus de 5 ans | `422 validation.failed` ; demande toujours en attente |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-055 — Exiger un motif de refus
 
@@ -734,7 +734,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Refuser sans motif, puis avec motif | `422`, puis refus enregistré ; courriel avec le motif |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-056 — Refuser le traitement d'une demande d'un autre établissement
 
@@ -746,7 +746,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Décider de cette demande ; lister les demandes | `403 access.out-of-scope` ; demande absente de la liste |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-057 — Modifier et révoquer une affiliation
 
@@ -758,7 +758,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Modifier le statut, révoquer, puis reconnecter le titulaire | Statut conservé ; affiliation révoquée non recréée |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-058 — Prévenir avant l'échéance d'une affiliation
 
@@ -770,7 +770,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Exécuter deux fois le traitement quotidien | Un seul préavis ; à l'échéance, affiliation inactive |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-059 — Protéger le numéro d'étudiant
 
@@ -782,7 +782,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Lire la demande avec chaque profil, puis la base | Visible du seul administrateur de A ; illisible en base ; effacé 30 jours après la décision |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-060 — Parcours complet d'une demande d'affiliation
 
@@ -809,7 +809,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Lire le profil | Rôles avec portée, affiliations avec date de fin, demandes |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-062 — Utiliser « Mon compte »
 
@@ -837,7 +837,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Appliquer chaque politique à chaque rôle | Autorisé selon Sécurité §6, sinon `403 access.denied` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-064 — Refuser un rôle sensible sans second facteur
 
@@ -849,7 +849,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Appeler directement l'API | `403 auth.mfa-required` ; les droits de déposant restent utilisables |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-065 — Refuser un appel sans jeton
 
@@ -861,7 +861,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Appeler une opération protégée | `401 auth.required` en problem+json |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-066 — Ignorer un rôle présent dans le jeton seul
 
@@ -873,7 +873,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Appeler une opération protégée par ce rôle | `403 access.denied` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-067 — Tracer les écritures et les refus
 
@@ -885,7 +885,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Réussir une écriture, puis en tenter une refusée | Une entrée `success` complète, une entrée `denied` |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-068 — Interdire la modification du journal
 
@@ -897,7 +897,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Exécuter `UPDATE` puis `DELETE` | Refus de PostgreSQL |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-069 — Ne pas envoyer deux fois un courriel
 
@@ -909,7 +909,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Rejouer le message | Un seul courriel |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-070 — Ne pas exposer de donnée personnelle
 
@@ -921,7 +921,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Examiner événements et journaux d'un parcours complet | Ni nom, ni courriel, ni numéro d'étudiant |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-071 — Utiliser les écrans aux trois tailles
 
@@ -950,7 +950,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 | 3 | Avec P-ADM-A, renommer ce second administrateur, puis un administrateur national | `403` dans les deux cas |
 | 4 | Avec P-ADM-A, réactiver un compte de sa portée suspendu par un administrateur national, puis un compte suspendu par P-ADM-A | `403 access.denied`, puis acceptée |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-073 — Encadrer la gestion d'un prestataire et des dates de fin de compte
 
@@ -965,7 +965,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 | 3 | Avec P-NAT, retirer la date de fin du prestataire, dont le rôle est en cours | `422` |
 | 4 | Avec P-NAT, fixer une date sur un compte ordinaire de A ; avec P-ADM-A, l'avancer, revenir à la date initiale, puis la dépasser d'un jour | Deux premières actions acceptées, dernière refusée (`403 access.denied`) |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-074 — Encadrer sa propre affiliation et la date de fin avancée
 
@@ -979,7 +979,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 | 2 | Avancer la date de fin de l'affiliation de P-ETU, puis se connecter avec P-ETU | La date avancée est conservée |
 | 3 | Fixer une date plus tardive, puis se reconnecter avec P-ETU | Le renouvellement automatique reprend |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-075 — Prévenir un prestataire avant la fin de son compte
 
@@ -992,7 +992,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 | 1 | Exécuter deux fois le traitement quotidien | Un seul courriel au titulaire, avec la date de fin |
 | 2 | Repousser la date de fin, puis atteindre les 30 jours précédant la nouvelle date | Un nouveau courriel |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-076 — Purger l'historique d'envoi
 
@@ -1004,7 +1004,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Exécuter le traitement quotidien | Seuls les envois de plus de 6 mois sont effacés |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-077 — Mettre fin à la qualité de prestataire
 
@@ -1019,7 +1019,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 | 3 | Exécuter le traitement quotidien au-delà de l'ancienne date de fin | Ni préavis, ni désactivation |
 | 4 | Réattribuer le rôle prestataire sans date de fin de compte | Refusée : le compte redevient soumis à RG-023 |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 #### CT-01-078 — Annoncer un rôle échu avec sa date de fin
 
@@ -1031,7 +1031,7 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 |---|---|---|
 | 1 | Exécuter deux fois le traitement quotidien | Un seul courriel par affectation ; chacun indique le rôle, l'unité et la date de fin |
 
-**Statut** : À jouer · **Joué par / le** :
+**Statut** : OK · **Joué par / le** : CI du commit `d5f9aaf`, 2026-12-30
 
 ## Campagne
 
@@ -1047,4 +1047,13 @@ A = « Université fictive des Lagunes » (`UFL-DEMO`), B = « Institut fictif d
 
 ## Synthèse et réserves
 
-À rédiger en Task 19 : cas joués, OK, KO ; réserves acceptées ; décision de recette.
+**Campagne suspendue le 2026-12-30** : cas automatiques constatés, cas manuels reportés faute de machine de recette.
+
+| Cas | Nombre | OK | KO | À jouer |
+|---|---|---|---|---|
+| Automatiques | 64 | 64 | 0 | 0 |
+| Manuels | 14 | 0 | 0 | 14 |
+
+Cas automatiques : CI du commit `d5f9aaf` déclarée verte par l'utilisateur le 2026-12-30 (journaux non consultés par l'assistant) ; l'existence de chaque test cité a été vérifiée dans le code, aucun n'est ignoré.
+
+**Décision (utilisateur, 2026-12-30)** : itération close avec réserves (RES-01-1 à 5, note de réalisation, « Decision de sortie »). Les retours de recette seront traités dans une branche spécifique ; les anomalies `ANO-01-xxx` se consignent ici.

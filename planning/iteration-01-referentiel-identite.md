@@ -576,7 +576,7 @@ Images `ghcr.io/.../pnmt-*` d'un tag `v0.1.0-rc.N` ; tâche `migrate` avant l'AP
 
 Construction et démarrage des 4 images, `actionlint`, Compose local, import du realm, épinglage par digest de `atmoz/sftp` et `amazon/aws-cli`. Consigner chaque résultat dans la note.
 
-- [ ] **Step 5: Vérifier**
+- [ ] **Step 5: Vérifier** (essayé dans WSL ; reporté sur la machine de recette, RES-01-2)
 
 Run: `bash realisation/deploy/scripts/smoke-recette.sh https://<hote-de-recette>`
 Expected: tous les contrôles OK sur un environnement installé depuis zéro en suivant `recette.md`. Le déploiement sur la machine cible est lancé par l'utilisateur.
@@ -590,7 +590,7 @@ Expected: tous les contrôles OK sur un environnement installé depuis zéro en 
 
 Commandes nouvelles (`--migrate`, `--bootstrap-admin`, `--seed-demo`, `dotnet ef`), modules réalisés, données, sécurité effective, limites ; note complétée (Etat constate, Limites restantes) ; taille constatée, pour recaler les estimations du planning.
 
-- [ ] **Step 2: Vérifier**
+- [x] **Step 2: Vérifier**
 
 Run: toutes les commandes de « Tests et validations »
 Expected: tout passe ; aucun document ne décrit comme livré ce qui ne l'est pas.
@@ -600,11 +600,11 @@ Expected: tout passe ; aucun document ne décrit comme livré ce qui ne l'est pa
 **Files:**
 - Modify: `realisation/docs/recette/iteration-01.md`, `matrice-tracabilite.md`, `realisation/docs/implementation-notes/iteration-01.md`
 
-- [ ] **Step 1: Campagne**
+- [ ] **Step 1: Campagne** (64 cas automatiques OK ; 14 cas manuels reportés, RES-01-1)
 
 CT manuels joués par l'utilisateur ou la MOA sur la recette, version `v0.1.0-rc.N` ; CT automatiques constatés sur la CI du même commit. Anomalies `ANO-01-xxx` classées, corrigées puis rejouées, ou acceptées explicitement en réserve.
 
-- [ ] **Step 2: Synthèse et décision**
+- [x] **Step 2: Synthèse et décision** (close avec réserves, 2026-12-30)
 
 Synthèse (joués, OK, KO, réserves), statut de chaque US dans la matrice, « Decision de sortie » de la note, statut dans `planning/README.md`.
 
@@ -615,10 +615,10 @@ Synthèse (joués, OK, KO, réserves), statut de chaque US dans la matrice, « D
 | # | Dépendance ou question | Nécessaire pour | Statut |
 |---|---|---|---|
 | Q1 | **Branche d'intégration** : `develop`, `main` ou `master` ? Recommandation : garder `develop` pour l'intégration et une seule branche stable (`main`), supprimer `master`, ajouter `develop` aux déclencheurs de `ci.yml` | Task 1 | **Tranché (2026-12-25)** : `main` par défaut, `develop` pour l'intégration |
-| Q2 | **Machine de recette (D-1)** : hébergeur, nom de domaine, accès | Task 17 | **Tranché (2026-12-25)** : poste actuel (Docker dans WSL2) |
+| Q2 | **Machine de recette (D-1)** : hébergeur, nom de domaine, accès | Task 17 | **Révisé (2026-12-30)** : pas sur le poste actuel ; machine à désigner (réserve RES-01-2) |
 | Q3 | **Accord du client sur l'usage de l'IA (D-7)** | Démarrage | **Levé (2026-12-25)** : accord acquis |
 | Q4 | Validation de D7 et D12, qui modifient des contrats déjà validés | Task 2 | Validé avec ce plan |
-| Q5 | Docker sur le poste (réserve D8 de l'itération 00) | Task 17 Step 4 | À confirmer ; la CI suffit pour les tâches 4 à 13 |
+| Q5 | Docker sur le poste (réserve D8 de l'itération 00) | Task 17 Step 4 | Levé (2026-12-30), essais dans WSL |
 | — | Nomenclature officielle des disciplines (RG-009) | Itération 02 | À demander à la MOA ; non bloquant en 01 |
 | — | Validation MOA de l'affiliation et de H1 (D-4) | Avant 02 | Atelier prévu au planning |
 

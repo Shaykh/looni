@@ -5,7 +5,7 @@
 
 > **Données fictives uniquement.** Ne saisissez aucune donnée personnelle réelle (nom, courriel, numéro d'étudiant, document) : la recette n'est pas un environnement de production, l'analyse d'impact (AIPD) n'est pas faite, les courriels sont capturés dans une boîte commune. Le portail, le back-office et les pages Keycloak l'affichent (bandeau « Environnement de recette : données fictives uniquement ») ; Mailpit et la console d'administration Keycloak ne l'affichent pas : transmettez-le à chaque recetteur.
 
-La recette est provisoire et tourne sur un poste (Windows, Docker dans WSL2, 8 Go de mémoire). Elle n'est pas jouée en conditions réseau réelles.
+La machine de recette reste à désigner. Cette procédure a été éprouvée sur un poste Windows (Docker dans WSL2, 8 Go de mémoire), pas encore sur un serveur Linux ni en conditions réseau réelles : sur un serveur, ignorez ce qui est propre à Windows et WSL, et prévoyez l'accès réseau (§6).
 
 Sauf mention contraire, les commandes se lancent **dans un terminal WSL (Ubuntu)**, depuis `realisation/deploy/recette`.
 

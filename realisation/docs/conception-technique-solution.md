@@ -137,7 +137,7 @@ Décisions de l'itération 00 (D1 à D8) et de l'itération 01 : dans leurs plan
 
 ## 11. Limites connues
 
-- Recette sur un poste de développement : ni réseau réel, ni navigateur d'un autre poste éprouvés ; images GHCR non encore publiées.
+- Recette non installée : machine à désigner. Composition éprouvée par des essais dans WSL seulement, sans navigateur réel ; images GHCR non encore publiées.
 - Rôle PostgreSQL limité à l'ajout pour l'audit : non créé.
 - Un compte orphelin reste possible dans Keycloak si la compensation échoue, ou après un arrêt brutal entre Keycloak et la base (procédure dans la note, Task 10).
 - Un courriel peut partir deux fois si le worker s'arrête juste après l'acceptation par le serveur SMTP.

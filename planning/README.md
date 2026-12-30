@@ -1,6 +1,6 @@
 # PNMT-CI — Planning par itérations
 
-> Version 0.2 · 2026-12-24 · Statut : **découpage validé ; itération 00 close avec réserves ; itération 01 en cours**
+> Version 0.3 · 2026-12-30 · Statut : **découpage validé ; itérations 00 et 01 closes avec réserves ; itération 02 à planifier**
 
 ## 1. Rôle du dossier
 
@@ -53,7 +53,7 @@ Taille indicative : S ≈ 2 semaines, M ≈ 3 semaines, L ≈ 4 semaines pour un
 | NN | Sujet | Objectif | US / exigences | Dépendances | Taille | Statut |
 |---|---|---|---|---|---|---|
 | 00 | **Socle technique** | Arborescence `realisation/`, solution .NET compilable avec les 12 modules vides et les building blocks (SharedKernel, Outbox Wolverine, OpenTelemetry, problem+json), monorepo web (portail + back-office + client généré), infra locale Docker Compose, harnais de tests (architecture, intégration Testcontainers, couverture du contrat), CI GitHub Actions minimale, sous-agents, onboarding | — (socle) | Phase 3 validée ; dépôt GitHub créé | M | **Close avec réserves** (2026-12-24, validation de l'utilisateur) : validations Docker locales D8 reportées |
-| 01 | **Référentiel et identité** | Arbre organisationnel, disciplines, Keycloak (realm, MFA conditionnelle), comptes, rôles avec portée, inscription, affiliations, registre des politiques et garde de portée, journal d'audit (écriture), écrans back-office correspondants ; environnement de recette | US-001 à US-014, US-016 ; US-015 (confirmation manuelle) ; POL-001 à 008, POL-034 ; REC-001 | 00 ; environnement de recette (D-1) | L | **En cours** : réalisation terminée, campagne de recette à jouer (`iteration-01-referentiel-identite.md`) |
+| 01 | **Référentiel et identité** | Arbre organisationnel, disciplines, Keycloak (realm, MFA conditionnelle), comptes, rôles avec portée, inscription, affiliations, registre des politiques et garde de portée, journal d'audit (écriture), écrans back-office correspondants ; environnement de recette | US-001 à US-014, US-016 ; US-015 (confirmation manuelle) ; POL-001 à 008, POL-034 ; REC-001 | 00 ; environnement de recette (D-1) | L | **Close avec réserves** (2026-12-30, décision de l'utilisateur) : 14 cas de recette manuels reportés (`iteration-01-referentiel-identite.md`) |
 | 02 | **Dépôt, catalogage et ingestion** | Assistant de dépôt (8 types, schémas JSON), fichiers et annexes, chaîne d'ingestion (quarantaine, ClamAV, empreintes, OCRmyPDF/Tesseract, PDF/A, veraPDF, miniatures) avec format d'extraction normalisé (ADR-001), complétude, doublons, historique, politique de diffusion par défaut | US-020 à US-027, US-036, US-040, US-041 ; REC-002 | 01 | L | À planifier |
 | 03 | **Circuit de validation et droits de diffusion** | Workflow (soumission, avis encadrant, multi-niveaux, correction, rejet), décision d'accès, politiques de diffusion, autorisations, licences, embargo et levée automatique, invitations, scellement des maîtres, notifications courriel du circuit | US-028 à US-035, US-037, US-045 à US-050, US-101, US-102 ; REC-007 | 02 | L | À planifier |
 | 04 | **Recherche et portail public** | Indexation OpenSearch (métadonnées + texte, filtres d'accès), recherche, facettes, fiche, visionneuse, téléchargement (filigrane), indications d'accès, navigation, citation, partage, référencement, derniers travaux, statistiques publiques, retrait et remise en ligne ; option « rester connecté » du portail (30 jours, sans effet sur le back-office ; reportée de l'itération 01) | US-051, US-052, US-075 à US-084, US-086 à US-088, US-090, US-092, US-093 ; REC-004 à REC-006, REC-008, REC-009 | 03 | L | À planifier |
@@ -89,7 +89,7 @@ Les itérations 04 et 05 peuvent être menées en parallèle par deux binômes a
 
 | # | Dépendance / décision | Nécessaire pour | Proposition |
 |---|---|---|---|
-| D-1 | Environnement de **recette** avant l'infrastructure cible | 01 à 08 | Une VM (Docker Compose) hébergée par ASI ou le commanditaire, **données fictives uniquement**, stockage S3 léger de développement (ADR-002) ; bascule vers Kubernetes et Ceph RGW à l'itération 09 |
+| D-1 | Environnement de **recette** avant l'infrastructure cible — **ouvert** : machine à désigner (2026-12-30) | 01 à 08 | Une VM (Docker Compose) hébergée par ASI ou le commanditaire, **données fictives uniquement**, stockage S3 léger de développement (ADR-002) ; bascule vers Kubernetes et Ceph RGW à l'itération 09 |
 | D-2 | **Infrastructure cible** (datacenter national, site secondaire) — question Q2 | 07, 09, 10 | Désignation de l'hébergeur avant la fin de l'itération 04 |
 | D-3 | **Pilote de numérisation** (≈ 500 documents, référentiel de qualité OCR, ADR-001) | Calibrage de 05, décision hybride | Lancé en parallèle dès la fin de l'itération 02 (chaîne d'ingestion disponible) |
 | D-4 | **Validation MOA** des hypothèses des spécifications (champs par type, autorisation de diffusion, affiliation, seuils qualité) | 02, 03, 05 | Atelier avec les bibliothèques pilotes avant le démarrage de l'itération 02 |
@@ -121,3 +121,4 @@ Les itérations 04 et 05 peuvent être menées en parallèle par deux binômes a
 | 2026-12-25 | Itération 01 **démarrée** à la demande de l'utilisateur (plan validé) |
 | 2026-12-25 | Décisions : `main` branche par défaut ; recette provisoire D-1 sur le poste actuel ; **D-7 levé** (accord du client sur l'usage de l'IA acquis, déclaré par l'utilisateur) |
 | 2026-12-30 | Itération 01 : groupes 1 à 5 commités, CI verte ; environnement de recette et jeu de démonstration réalisés ; Mailpit remplace MailHog (décision de l'utilisateur) ; campagne de recette à jouer |
+| 2026-12-30 | Itération 01 **close avec réserves** par l'utilisateur : CI verte (`d5f9aaf`), 64 cas automatiques OK, 14 cas manuels non joués ; la recette ne se fera pas sur le poste actuel (machine à désigner, D-1) ; retours de recette traités dans une branche spécifique ; l'itération 02 peut démarrer |

@@ -1084,7 +1084,7 @@ Non levé ici : API et workers lancés par `dotnet run` contre le Compose local 
 
 Documents mis à jour le 2026-12-30 : `CLAUDE.md` (commandes), `realisation/README.md`, `planning/README.md`, `conception-technique-solution.md` (réécrit, v0.2), `local-onboarding.md`, Guide B3 et catalogue §2 (règles issues des constats de la Task 17).
 
-**Validation (2026-12-30, Windows et WSL)** : contrat valide ; `schema.d.ts` sans écart ; backend 0 avertissement, format conforme, 629 tests hors intégration sur 629 ; web lint, format, types et build conformes, 209 tests sur 209 ; topologie et courriels en intégration ciblée, 14 sur 14 ; licences conformes ; aucun `.env` suivi. Campagne d'intégration complète : à constater sur la CI.
+**Validation (2026-12-30, Windows et WSL)** : contrat valide ; `schema.d.ts` sans écart ; backend 0 avertissement, format conforme, 629 tests hors intégration sur 629 ; web lint, format, types et build conformes, 209 tests sur 209 ; topologie et courriels en intégration ciblée, 14 sur 14 ; licences conformes ; aucun `.env` suivi. Campagne d'intégration complète : verte sur la CI du commit `d5f9aaf`.
 
 **Revue du groupe 6** : `iteration-01-g6-revue-1.md`, REV-01-064 à 070 (0 bloquant, 2 majeurs, 5 mineurs), tous corrigés par l'orchestrateur le 2026-12-30. Pas de second tour : corrections limitées à deux scripts et à la documentation, prouvées par l'essai ci-dessous.
 
@@ -1098,6 +1098,8 @@ Documents mis à jour le 2026-12-30 : `CLAUDE.md` (commandes), `realisation/READ
 
 **Audit npm** : une vulnérabilité modérée, `minimatch` 11 (GHSA-p9q2-3w37-w9wr), par `typescript-eslint` (outil de lint, absent des applications livrées). Sous le seuil bloquant de la CI (`high`) ; correction en 11.0.25, à prendre avec la mise à jour des dépendances.
 
+**Clôture des tâches 17 et 18** : validée par l'utilisateur le 2026-12-30. CI du commit `d5f9aaf` verte (déclarée par l'utilisateur, 2026-12-30), campagne d'intégration comprise. L'installation sur la machine de recette (Task 17, Step 5) et la campagne manuelle (Task 19) sont reportées, voir « Decision de sortie ».
+
 ## Etat constate
 
 - 25 opérations du contrat sur 25 dues implémentées ; 9 politiques définies ; quatre modules réalisés (Organization, Access, Audit, Notification) ; 10 migrations.
@@ -1107,10 +1109,26 @@ Documents mis à jour le 2026-12-30 : `CLAUDE.md` (commandes), `realisation/READ
 
 ## Limites restantes
 
-- Recette sur le poste de développement (Q2) : pas de conditions réseau réelles.
+- Recette non jouée : machine à désigner (décision du 2026-12-30, qui remplace Q2). L'environnement n'a été éprouvé que par des essais dans WSL.
 - Appel externe (Keycloak, S3) non annulé avec la transaction : la création de compte est compensée (Task 10) ; un compte orphelin reste possible si la compensation échoue (procédure en Task 10).
 - Tous les profils de worker reçoivent le secret d'administration Keycloak, car tout hôte peut reprendre une recopie laissée par un autre (fourni par la composition de recette).
 - Schéma `wolverine` créé au démarrage des hôtes et non par `--migrate` ; rôle PostgreSQL à `INSERT` seul pour l'audit non créé : aucun modèle de droits n'est défini, à trancher avant la production.
-- Recette jouée sur l'autorité privée et le domaine d'essai ; images GHCR non encore publiées (aucun tag).
+- Essais faits avec l'autorité privée et le domaine d'essai ; images GHCR non encore publiées (aucun tag).
 
 ## Decision de sortie
+
+**Décision de l'utilisateur (2026-12-30)** : itération 01 **close avec réserves**. La recette ne se fera pas sur le poste actuel (Q2 révisé). Les retours de recette seront traités dans une branche spécifique, distincte de l'itération 02, qui peut démarrer.
+
+| # | Réserve | À lever |
+|---|---|---|
+| RES-01-1 | **14 cas manuels non joués**, dont CT-01-001 (REC-001, critère 1 du plan) ; 25 critères de la matrice restent « À jouer » | Campagne sur la machine de recette, par l'utilisateur ou la MOA |
+| RES-01-2 | **Machine de recette (D-1)** non désignée ; installation en suivant `recette.md` non faite sur la cible (critère 11, Task 17 Step 5) | Désignation de la machine, puis installation et `smoke-recette.sh` |
+| RES-01-3 | Interfaces non vérifiées dans un navigateur réel : import de l'autorité, enrôlement TOTP sur téléphone, lecteur d'écran, trois tailles d'écran (critère 10 prouvé par tests automatiques seulement) | Même campagne |
+| RES-01-4 | Images non publiées sur GHCR ; mise à jour et retour arrière entre deux versions non essayés | Premier tag `v0.1.0-rc.N` |
+| RES-01-5 | API et workers par `dotnet run` contre le Compose local non essayés (reliquat D8) | Démarrage d'un poste de développement |
+
+**Acquis** : 64 cas automatiques sur 64 et campagne d'intégration complète verts en CI (commit `d5f9aaf`, déclaré par l'utilisateur) ; environnement de recette installé, semé, sauvegardé et restauré à l'essai dans WSL.
+
+**Risque accepté** : l'itération 02 s'appuie sur des écrans et des parcours de compte qu'aucune personne n'a encore éprouvés ; un défaut trouvé tard peut demander de reprendre du code déjà étendu. Jouer au moins CT-01-001, 023, 041 et 043 dès qu'une machine est disponible.
+
+**Conditions de démarrage de l'itération 02** (plan) : garde de portée et affiliations utilisables, rempli ; plan de l'itération 02, à rédiger ; atelier MOA D-4 (champs par type, affiliation, H1), à tenir ou à reporter explicitement ; nomenclature des disciplines (RG-009), à recevoir ou report à accepter.

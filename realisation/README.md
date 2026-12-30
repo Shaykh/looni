@@ -98,4 +98,4 @@ Contrats auxquels l'implémentation reste alignée :
 | Itération | Sujet | État |
 |---|---|---|
 | 00 | Socle technique | Close avec réserves (2026-12-24) : CI verte ; validations Docker locales différées (D8) |
-| 01 | Référentiel et identité | Tâches 1 à 18 réalisées ; campagne de recette (tâche 19) à jouer |
+| 01 | Référentiel et identité | Close avec réserves (2026-12-30) : CI verte ; 14 cas de recette manuels reportés, machine de recette à désigner |
